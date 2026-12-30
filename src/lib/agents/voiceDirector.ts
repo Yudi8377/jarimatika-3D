@@ -181,6 +181,16 @@ class VoiceDirector {
     }
   }
 
+  private resolvePublicUrl(url: string): string {
+    if (!url.startsWith('/')) return url;
+    const base = import.meta.env.BASE_URL || '/';
+    const normBase = base.endsWith('/') ? base : `${base}/`;
+    if (normBase !== '/' && url.startsWith(normBase)) {
+      return url;
+    }
+    return `${normBase}${url.slice(1)}`;
+  }
+
   public async playStudioClip(
     url: string,
     speaker: SpeakerId,
@@ -188,11 +198,13 @@ class VoiceDirector {
   ): Promise<boolean> {
     this.stop();
     const myToken = this.token;
-    const base = import.meta.env.BASE_URL || '/';
-    const resolved = url.startsWith('/')
-      ? `${base.endsWith('/') ? base : `${base}/`}${url.slice(1)}`
-      : url;
-    return this.playAudioUrl(resolved, speaker, 'Suara Studio Neural (Alami)', caption, myToken);
+    return this.playAudioUrl(
+      this.resolvePublicUrl(url),
+      speaker,
+      'Suara Studio Neural (Alami)',
+      caption,
+      myToken,
+    );
   }
 
   private playAudioUrl(
@@ -208,11 +220,7 @@ class VoiceDirector {
         resolve(false);
         return;
       }
-      const base = import.meta.env.BASE_URL || '/';
-      const resolvedUrl =
-        !revokeOnEnd && url.startsWith('/')
-          ? `${base.endsWith('/') ? base : `${base}/`}${url.slice(1)}`
-          : url;
+      const resolvedUrl = revokeOnEnd ? url : this.resolvePublicUrl(url);
       const audio = new Audio(resolvedUrl);
       this.activeAudio = audio;
       if (revokeOnEnd) this.activeObjectUrl = url;
