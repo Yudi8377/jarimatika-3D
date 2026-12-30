@@ -5,7 +5,7 @@ import {
   solve,
   formatProblem,
   getHandLabels,
-  fingersToDigit,
+  formatFingerPadLabel,
   type FingerArray,
   type Operation,
   type PoseStep,
@@ -46,41 +46,6 @@ function defaultScratchPose(op: Operation): { left: FingerArray; right: FingerAr
     return { left: [...OPEN_FIVE], right: [...FIST] };
   }
   return { left: [...FIST], right: [...FIST] };
-}
-
-function formatScratchHand(
-  op: Operation,
-  fingers: FingerArray,
-  side: 'left' | 'right',
-): string {
-  const up = fingers.filter(Boolean).length;
-  const folded = 5 - up;
-  if (op === 'multiplication') {
-    return folded > 0 ? `Angka ${5 + folded}` : '5';
-  }
-  if (op === 'multiplication_11_15') {
-    return folded > 0 ? `Angka ${10 + folded}` : '10';
-  }
-  if (op === 'multiplication_16_20') {
-    return folded > 0 ? `Angka ${15 + folded}` : '15';
-  }
-  if (op === 'trig_finger' && side === 'left') {
-    const angles = [90, 60, 45, 30, 0];
-    const bentIdx = fingers.findIndex((u) => !u);
-    return bentIdx >= 0 ? `Sudut ${angles[bentIdx]}°` : '0°–90°';
-  }
-  if (op === 'integers') {
-    const val = fingersToDigit(fingers);
-    return side === 'left' ? (val > 0 ? `−${val}` : '0') : val > 0 ? `+${val}` : '0';
-  }
-  if (op === 'calculus_derivative' || op === 'calculus_integral') {
-    return side === 'left' ? `Pangkat ${up}` : `Koef ${up}`;
-  }
-  const canonical = fingersToDigit(fingers);
-  if (side === 'left') {
-    return canonical > 0 ? String(canonical * 10) : up > 0 ? `${up} jari` : '';
-  }
-  return canonical > 0 ? String(canonical) : up > 0 ? `${up} jari` : '';
 }
 
 export function Practice() {
@@ -426,8 +391,8 @@ export function Practice() {
       : showPreviewPoseBeforeAnswer
         ? { leftLabel: '', rightLabel: '' }
         : {
-            leftLabel: formatScratchHand(validOp, practiceLeft, 'left'),
-            rightLabel: formatScratchHand(validOp, practiceRight, 'right'),
+            leftLabel: formatFingerPadLabel(validOp, practiceLeft, 'left'),
+            rightLabel: formatFingerPadLabel(validOp, practiceRight, 'right'),
           };
 
   const accuracy = score.total ? Math.round((score.correct / score.total) * 100) : 0;

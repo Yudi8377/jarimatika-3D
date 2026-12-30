@@ -5,6 +5,8 @@ import {
   solve,
   formatProblem,
   getHandLabels,
+  formatFingerPadLabel,
+  type FingerArray,
   type Operation,
   type PoseStep,
 } from '../lib/jarimatika';
@@ -25,6 +27,36 @@ const ACCENT: Record<string, string> = {
   violet: 'bg-violet-500',
   cyan: 'bg-cyan-500',
 };
+
+const FIST: FingerArray = [false, false, false, false, false];
+const OPEN_FIVE: FingerArray = [true, true, true, true, true];
+const FINGER_SHORT = ['Jempol', 'Telunjuk', 'Tengah', 'Manis', 'Kelingking'] as const;
+
+function defaultSandboxPose(op: Operation): { left: FingerArray; right: FingerArray } {
+  if (
+    op === 'multiplication' ||
+    op === 'multiplication_11_15' ||
+    op === 'multiplication_16_20' ||
+    op === 'division'
+  ) {
+    return { left: [...OPEN_FIVE], right: [...OPEN_FIVE] };
+  }
+  if (op === 'trig_finger') {
+    return { left: [...OPEN_FIVE], right: [...FIST] };
+  }
+  return { left: [...FIST], right: [...FIST] };
+}
+
+function initialLearnProblem(
+  levelId: string,
+  op: Operation,
+  extraOps: OperationDef[] = [],
+) {
+  if (op === 'counting') {
+    return { a: 10, b: 0 };
+  }
+  return generateProblem(levelId, op, extraOps);
+}
 
 function getLegend(opId: Operation, isDynamic?: boolean): string {
   if (isDynamic) {
@@ -49,7 +81,7 @@ function getLegend(opId: Operation, isDynamic?: boolean): string {
     case 'angle_classify':
       return 'Gunakan patokan ibu jari & telunjuk (90° siku-siku) untuk membandingkan besar sudut.';
     case 'counting':
-      return 'Angka 1–9 di tangan kanan, angka 10 ditunjukkan 1 jari tangan kiri.';
+      return 'Angka 1–4 = telunjuk s.d. kelingking kanan; 5 = ibu jari kanan; 6–9 = gabung ibu jari; 10 = 1 jari kiri.';
     default:
       return 'Tangan kiri = puluhan (×10), tangan kanan = satuan (1–9).';
   }
@@ -95,6 +127,56 @@ function getMethodTutorial(
   opId: Operation,
   opDef?: OperationDef,
 ): { title: string; steps: string[] } {
+  if (opDef?.templateKind) {
+    switch (opDef.templateKind) {
+      case 'limit_poly':
+        return {
+          title: 'Tutorial Limit Fungsi Polinomial dari Awal: lim x→a (bx + c)',
+          steps: [
+            '1. Mulai dari kedua tangan terkepal (0). Tangan Kanan = nilai pendekatan x = a, Tangan Kiri = koefisien b.',
+            '2. Substitusikan langsung x = a ke dalam bentuk bx + c dengan mengalikan b × a.',
+            '3. Tambahkan konstanta c lalu tunjukkan hasil akhirnya dalam formasi puluhan kiri + satuan kanan.',
+          ],
+        };
+      case 'factorial_perm':
+        return {
+          title: 'Tutorial Faktorial & Peluang (n!) dari Awal',
+          steps: [
+            '1. Mulai dari kedua tangan terkepal (0). Buka n jari Tangan Kanan sebagai tanda banyaknya faktor.',
+            '2. Kalikan mundur berturut-turut mulai dari n hingga 1 (contoh: 4! = 4 × 3 × 2 × 1 = 24).',
+            '3. Tunjukkan hasil akhir faktorial menggunakan puluhan kiri + satuan kanan Jarimatika.',
+          ],
+        };
+      case 'arith_seq':
+        return {
+          title: 'Tutorial Barisan Aritmatika (Uₙ = a + (n−1)b) dari Awal',
+          steps: [
+            '1. Mulai dari kedua tangan terkepal (0). Simpan suku awal a di kiri dan beda b di kanan.',
+            '2. Hitung banyaknya lompatan (n − 1) kali beda b (contoh suku ke-4 butuh 3 lompatan +b).',
+            '3. Jumlahkan a + (n − 1)×b dan tampilkan nilainya di kedua tangan.',
+          ],
+        };
+      case 'radian_deg':
+        return {
+          title: 'Tutorial Konversi Sudut Radian ↔ Derajat dari Awal',
+          steps: [
+            '1. Pegang kunci utama: π radian = 180° (setengah putaran lurus).',
+            '2. Untuk mengubah π/k rad ke derajat, bagi 180° dengan penyebut k.',
+            '3. Tampilkan hasil sudut derajat pada formasi puluhan kiri + satuan kanan Jarimatika.',
+          ],
+        };
+      case 'percent_discount':
+        return {
+          title: 'Tutorial Diskon & Aritmatika Sosial dengan 10 Jari',
+          steps: [
+            '1. Buka jari kiri mewakili harga puluhan ribu dan jari kanan mewakili persentase diskon (1 jari = 10%).',
+            '2. Hitung besar potongan = (persen × harga) ÷ 100.',
+            '3. Kurangi harga awal dengan potongan lalu tampilkan harga akhir di kedua tangan.',
+          ],
+        };
+    }
+  }
+
   switch (opId) {
     case 'calculus_derivative':
       return {
@@ -129,9 +211,9 @@ function getMethodTutorial(
       return {
         title: 'Tutorial Eksponen (2ⁿ) & Logaritma (²log) dari Awal',
         steps: [
-          '1. Mulai dari kedua tangan terkepal (0). Basis perpangkatan adalah 2.',
-          '2. Untuk 2ⁿ, buka n jari di Tangan Kanan (setiap 1 jari = dikali 2) lalu tampilkan hasilnya.',
-          '3. Untuk ²log(m), tampilkan bilangan m lalu hitung berapa kali 2 dikalikan (n jari) hingga mencapai m.',
+          '1. Mulai dari kedua tangan terkepal (0). Setiap 1 jari yang dibuka menggandakan nilai (× 2): 1→2, 2→4, 3→8, 4→16.',
+          '2. Untuk 2ⁿ, buka jari satu per satu hingga jari ke-n lalu tampilkan hasil pada kedua tangan.',
+          '3. Untuk ²log(m), hitung berapa jari kelipatan 2 yang dibutuhkan sampai tepat mencapai nilai m.',
         ],
       };
     case 'multiplication':
@@ -161,6 +243,78 @@ function getMethodTutorial(
           '3. Kalikan jari berdiri sebagai satuan lalu tambahkan ke 200 + puluhan terlipat.',
         ],
       };
+    case 'division':
+      return {
+        title: 'Tutorial Jarimatika Pembagian (Kebalikan Perkalian 6–10) dari Awal',
+        steps: [
+          '1. Buka penuh 5 jari di kedua tangan (masing-masing bernilai dasar 5).',
+          '2. Bentuk pembagi di Tangan Kanan dengan melipat (pembagi − 5) jari dari kelingking.',
+          '3. Lipat jari Tangan Kiri sehingga (terlipat×10) + (berdiri kiri × berdiri kanan) = bilangan yang dibagi → hasil bagi = 5 + terlipat kiri.',
+        ],
+      };
+    case 'kpk_fpb':
+      return {
+        title: 'Tutorial KPK & FPB dengan Bantuan Jari dari Awal',
+        steps: [
+          '1. Tampilkan bilangan pertama dan kedua pada tangan kiri dan kanan untuk mengenali kelipatan serta pembaginya.',
+          '2. Untuk KPK, daftar kelipatan kedua bilangan hingga bertemu angka persekutuan paling kecil yang sama.',
+          '3. Untuk FPB, cari faktor pembagi terbesar yang sama-sama habis membagi kedua bilangan, lalu tampilkan hasilnya.',
+        ],
+      };
+    case 'fraction_percent':
+      return {
+        title: 'Tutorial Persentase 10 Jari (10%–90%) dari Awal',
+        steps: [
+          '1. Ingat aturan 10 Jari = 100%, sehingga setiap 1 jari mewakili 10% (atau 1/10 bagian).',
+          '2. Buka jari kiri sesuai persen (misal 30% = 3 jari) dan jari kanan sesuai puluhan bilangan (misal 40 = 4 jari).',
+          '3. Kalikan kedua jumlah jari itu lalu tampilkan hasilnya sebagai puluhan kiri + satuan kanan.',
+        ],
+      };
+    case 'angle_classify':
+      return {
+        title: 'Tutorial Mengenal 4 Jenis Sudut Pakai Jari dari Awal',
+        steps: [
+          '1. Bentuk patokan utama Siku-siku 90°: buka ibu jari + telunjuk membentuk huruf L tegak lurus.',
+          '2. Bukaan lebih sempit dari huruf L (< 90°) = Sudut Lancip; lebih lebar dari huruf L (90°–180°) = Sudut Tumpul.',
+          '3. Kedua tangan terbuka sejajar lurus (180°) = Sudut Lurus.',
+        ],
+      };
+    case 'integers':
+      return {
+        title: 'Tutorial Operasi Bilangan Bulat Positif & Negatif (±) dari Awal',
+        steps: [
+          '1. Mulai dari kedua tangan terkepal (0). Tangan Kanan = nilai Positif (+), Tangan Kiri = nilai Negatif (−).',
+          '2. Tunjukkan bilangan awal sesuai tandanya (negatif di kiri, positif di kanan).',
+          '3. Pasangkan nilai berlawanan agar saling meniadakan; sisi yang tersisa menunjukkan hasil positif/negatif.',
+        ],
+      };
+    case 'power_root':
+      return {
+        title: 'Tutorial Kuadrat (n²) & Akar Kuadrat (√) Kembar Jari dari Awal',
+        steps: [
+          '1. Kuadrat a² berarti jari kembar a × a — untuk 6²–10² pakai trik lipat (a − 5), untuk 11²–15² pakai basis 100.',
+          '2. Untuk akar kuadrat √m, cari pasangan jari kembar yang hasil kalinya tepat sama dengan m.',
+          '3. Tampilkan hasil kuadrat/akar pada formasi puluhan kiri + satuan kanan.',
+        ],
+      };
+    case 'linear_algebra':
+      return {
+        title: 'Tutorial Aljabar Linear (ax + b = c) Pakai Jari dari Awal',
+        steps: [
+          '1. Tunjukkan koefisien a di Tangan Kiri dan konstanta b di Tangan Kanan.',
+          '2. Pindahkan konstanta b ke sisi kanan: hitung c − b lalu tampilkan selisihnya dengan jari.',
+          '3. Bagi selisih tersebut dengan koefisien a untuk memperoleh nilai x pada Tangan Kanan.',
+        ],
+      };
+    case 'angle_geometry':
+      return {
+        title: 'Tutorial Sudut Berpenyiku (90°) & Berpelurus (180°) dari Awal',
+        steps: [
+          '1. Kenali patokan: Penyiku = huruf L total 90°, Pelurus = garis lurus total 180° (dua tangan terbuka).',
+          '2. Kurangi angka patokan (90° atau 180°) dengan besar sudut yang diketahui pada soal.',
+          '3. Tampilkan hasil pasangan sudutnya menggunakan formasi puluhan kiri + satuan kanan.',
+        ],
+      };
     case 'addition':
     case 'subtraction':
       return {
@@ -172,17 +326,17 @@ function getMethodTutorial(
           '1. Mulai dari posisi tangan kepal (0). Tangan Kanan = Satuan (1–9, jempol = 5), Tangan Kiri = Puluhan (10–90, jempol = 50).',
           '2. Bentuk bilangan pertama pada kedua tangan.',
           opId === 'addition'
-            ? '3. Tambahkan puluhan di Tangan Kiri lalu satuan di Tangan Kanan (simpan 10 ke kiri jika satuan ≥ 10).'
-            : '3. Kurangi puluhan di Tangan Kiri lalu satuan di Tangan Kanan (pinjam 10 dari kiri jika satuan kurang).',
+            ? '3. Hitung tambah satu per satu atau puluhan dulu lalu satuan (saat lewat 4→5 tukar jadi ibu jari; ≥ 10 simpan ke kiri).'
+            : '3. Hitung kurang satu per satu atau puluhan dulu lalu satuan (saat turun 5→4 buka 4 jari kecil; jika kurang pinjam 10 dari kiri).',
         ],
       };
     case 'counting':
       return {
         title: 'Tutorial Berhitung Dasar 1–10 dari Awal',
         steps: [
-          '1. Mulai dari kepalan tertutup (0).',
-          '2. Angka 1–4 pakai telunjuk s.d. kelingking kanan; angka 5 pakai ibu jari kanan; 6–9 gabung ibu jari + jari lainnya.',
-          '3. Untuk angka 10, tutup Tangan Kanan (0) dan buka telunjuk Tangan Kiri (10).',
+          '1. Mulai dari kepalan tertutup (0), lalu buka jari satu per satu: telunjuk (1), tengah (2), manis (3), kelingking (4).',
+          '2. Aturan angka 5: tutup keempat jari kecil tadi dan angkat IBU JARI kanan saja sebagai nilai 5.',
+          '3. Angka 6–9: ibu jari kanan tetap terbuka sambil menambah telunjuk s.d. kelingking; angka 10: tutup kanan (0) dan buka telunjuk kiri (10).',
         ],
       };
     default:
@@ -191,7 +345,7 @@ function getMethodTutorial(
         steps: [
           '1. Ikuti posisi awal tangan pada Langkah 1 di layar 3D.',
           '2. Amati perubahan jari Tangan Kiri dan Tangan Kanan pada setiap langkah animasi.',
-          '3. Klik "Ulangi dari Awal" kapan saja untuk memutar ulang gerakan jari step-by-step.',
+          '3. Klik "Putar Animasi dari Awal" kapan saja untuk memutar ulang gerakan jari step-by-step.',
         ],
       };
   }
@@ -237,11 +391,20 @@ export function Learn() {
     : allOperations[0].id;
   const opDef = getOperation(level.id, validOp, extraOps);
 
-  const [problem, setProblem] = useState(() => generateProblem(level.id, validOp, extraOps));
+  const [problem, setProblem] = useState(() =>
+    initialLearnProblem(level.id, validOp, extraOps),
+  );
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [playbackNonce, setPlaybackNonce] = useState(0);
   const [showGuide, setShowGuide] = useState(true);
+  const [sandboxMode, setSandboxMode] = useState(false);
+  const [sandboxLeft, setSandboxLeft] = useState<FingerArray>(
+    () => defaultSandboxPose(validOp).left,
+  );
+  const [sandboxRight, setSandboxRight] = useState<FingerArray>(
+    () => defaultSandboxPose(validOp).right,
+  );
   const suppressCleanupStopRef = useRef(false);
 
   useEffect(() => voiceDirector.subscribe(setVoiceState), []);
@@ -267,10 +430,14 @@ export function Learn() {
   useEffect(() => {
     if (validOp !== opId) {
       voiceDirector.stop();
+      const pose = defaultSandboxPose(validOp);
+      setSandboxMode(false);
+      setSandboxLeft(pose.left);
+      setSandboxRight(pose.right);
       setStepIndex(0);
       setIsPlaying(true);
       setOp(validOp);
-      setProblem(generateProblem(level.id, validOp, extraOps));
+      setProblem(initialLearnProblem(level.id, validOp, extraOps));
     }
   }, [validOp, opId, level.id, extraOps, setOp]);
 
@@ -305,7 +472,7 @@ export function Learn() {
 
   // Lockstep synchronized auto-play: 3D hand animation + AI companion voice run together per step
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || sandboxMode) return;
     let cancelled = false;
 
     const runStep = async () => {
@@ -319,7 +486,7 @@ export function Learn() {
         if (cancelled) return;
         await new Promise<void>((r) => window.setTimeout(r, 420));
       } else {
-        const delayMs = safeIdx === 0 ? 1200 : 1750;
+        const delayMs = safeIdx === 0 ? 1100 : validOp === 'counting' ? 1400 : 1750;
         await new Promise<void>((r) => window.setTimeout(r, delayMs));
       }
 
@@ -341,10 +508,14 @@ export function Learn() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, safeIdx, autoGuide, solution.steps.length, validOp, problem, playbackNonce, voiceMode, voicePace]);
+  }, [isPlaying, sandboxMode, safeIdx, autoGuide, solution.steps.length, validOp, problem, playbackNonce, voiceMode, voicePace]);
 
-  function startFreshProblem(nextProblem: { a: number; b: number; variant?: string }) {
+  function startFreshProblem(nextProblem: { a: number; b: number; variant?: string }, targetOp = validOp) {
     voiceDirector.stop();
+    const pose = defaultSandboxPose(targetOp);
+    setSandboxMode(false);
+    setSandboxLeft(pose.left);
+    setSandboxRight(pose.right);
     setStepIndex(0);
     setIsPlaying(true);
     setPlaybackNonce((n) => n + 1);
@@ -352,11 +523,16 @@ export function Learn() {
   }
 
   function newProblem() {
+    if (validOp === 'counting') {
+      const nextNum = problem.a >= 10 ? 5 : problem.a + 1;
+      startFreshProblem({ a: nextNum, b: 0 });
+      return;
+    }
     startFreshProblem(generateProblem(level.id, validOp, extraOps));
   }
   function changeOp(op: Operation) {
     setOp(op);
-    startFreshProblem(generateProblem(level.id, op, extraOps));
+    startFreshProblem(initialLearnProblem(level.id, op, extraOps), op);
   }
   function changeLevel(id: string) {
     const lvl = getLevel(id);
@@ -368,7 +544,7 @@ export function Learn() {
     const merged = [...lvl.operations, ...lvlExtras];
     const nextOp = merged.some((o) => o.id === validOp) ? validOp : merged[0].id;
     setOp(nextOp);
-    startFreshProblem(generateProblem(id, nextOp, lvlExtras));
+    startFreshProblem(initialLearnProblem(id, nextOp, lvlExtras), nextOp);
   }
 
   function speakCurrentStep() {
@@ -381,6 +557,7 @@ export function Learn() {
   function jumpToStep(idx: number) {
     const bounded = Math.max(0, Math.min(solution.steps.length - 1, idx));
     if (isPlaying && autoGuide) suppressCleanupStopRef.current = true;
+    setSandboxMode(false);
     setIsPlaying(false);
     setStepIndex(bounded);
     if (autoGuide) {
@@ -393,31 +570,25 @@ export function Learn() {
     }
   }
 
-  const { leftLabel, rightLabel } = getHandLabels(validOp, problem.a, problem.b, step, safeIdx);
-  const { leftTitle, rightTitle } = getHandTitles(
-    validOp,
-    safeIdx,
-    solution.result,
-    opDef?.addedByAgent,
-  );
-  const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
-  const problemText = formatProblem(
-    validOp,
-    problem.a,
-    problem.b,
-    validOp !== 'counting' && validOp !== 'angle_classify' && validOp !== 'linear_algebra',
-    problem.variant,
-    opDef?.templateKind,
-  );
-
   function replayFromStart() {
     voiceDirector.stop();
+    setSandboxMode(false);
+    if (validOp === 'counting' && problem.a !== 10) {
+      setProblem({ a: 10, b: 0 });
+    }
     setStepIndex(0);
     setIsPlaying(true);
     setPlaybackNonce((n) => n + 1);
   }
 
   function togglePlay() {
+    if (sandboxMode) {
+      setSandboxMode(false);
+      setStepIndex(0);
+      setIsPlaying(true);
+      setPlaybackNonce((n) => n + 1);
+      return;
+    }
     if (isPlaying) {
       voiceDirector.stop();
       setIsPlaying(false);
@@ -435,10 +606,65 @@ export function Learn() {
     setAutoGuide(next);
     if (!next) {
       voiceDirector.stop();
-    } else if (!isPlaying) {
+    } else if (!isPlaying && !sandboxMode) {
       speakCurrentStep();
     }
   }
+
+  function toggleSandboxMode() {
+    if (sandboxMode) {
+      setSandboxMode(false);
+      return;
+    }
+    voiceDirector.stop();
+    setIsPlaying(false);
+    setSandboxLeft([...step.left]);
+    setSandboxRight([...step.right]);
+    setSandboxMode(true);
+  }
+
+  function toggleSandboxLeft(idx: number) {
+    setSandboxLeft((prev) => {
+      const next: FingerArray = [...prev];
+      next[idx] = !next[idx];
+      return next;
+    });
+  }
+
+  function toggleSandboxRight(idx: number) {
+    setSandboxRight((prev) => {
+      const next: FingerArray = [...prev];
+      next[idx] = !next[idx];
+      return next;
+    });
+  }
+
+  const stepLabels = getHandLabels(validOp, problem.a, problem.b, step, safeIdx);
+  const { leftLabel, rightLabel } = sandboxMode
+    ? {
+        leftLabel: formatFingerPadLabel(validOp, sandboxLeft, 'left'),
+        rightLabel: formatFingerPadLabel(validOp, sandboxRight, 'right'),
+      }
+    : stepLabels;
+
+  const { leftTitle, rightTitle } = sandboxMode
+    ? { leftTitle: 'Tangan Kiri (Klik Jari)', rightTitle: 'Tangan Kanan (Klik Jari)' }
+    : getHandTitles(validOp, safeIdx, solution.result, opDef?.addedByAgent);
+
+  const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
+  const problemText =
+    validOp === 'counting'
+      ? problem.a === 10
+        ? 'Tutorial Berhitung 1–10'
+        : `Menghitung 1–${problem.a}`
+      : formatProblem(
+          validOp,
+          problem.a,
+          problem.b,
+          validOp !== 'angle_classify' && validOp !== 'linear_algebra',
+          problem.variant,
+          opDef?.templateKind,
+        );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -516,7 +742,9 @@ export function Learn() {
                   onClick={replayFromStart}
                   className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 transition hover:bg-amber-400"
                 >
-                  ▶ Putar Animasi dari Awal
+                  {validOp === 'counting'
+                    ? '▶ Putar Animasi 1–10 dari Awal'
+                    : '▶ Putar Animasi dari Awal'}
                 </button>
               </div>
               <ul className="grid gap-1 sm:grid-cols-2">
@@ -536,63 +764,176 @@ export function Learn() {
         <div className="glass rounded-2xl p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-400">Soal</p>
+              <p className="text-xs uppercase tracking-wide text-slate-400">
+                {validOp === 'counting' ? 'Materi & Animasi Jari' : 'Soal'}
+              </p>
               <p className="text-2xl font-extrabold text-white">{problemText}</p>
             </div>
-            <div className="flex items-center gap-2">
-              {isPlaying && (
+            <div className="flex flex-wrap items-center gap-2">
+              {sandboxMode && (
+                <span className="rounded-full bg-cyan-500/20 px-2.5 py-1 text-[11px] font-semibold text-cyan-200">
+                  🖐️ Mode Coba Sendiri
+                </span>
+              )}
+              {isPlaying && !sandboxMode && (
                 <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
                   ▶ {autoGuide ? 'Animasi + Suara' : 'Animasi'} Langkah {safeIdx + 1}/
                   {solution.steps.length}
                 </span>
               )}
-              {isLast && (
+              {isLast && !sandboxMode && (
                 <div className="rounded-xl bg-emerald-500/15 px-3 py-1 text-sm font-bold text-emerald-300">
-                  Jawab: {solution.answerDisplay}
+                  {validOp === 'counting' ? `Target: ${solution.answerDisplay}` : `Jawab: ${solution.answerDisplay}`}
                 </div>
               )}
             </div>
           </div>
 
+          {/* Dedicated 1–10 Counting Quick Picker when in counting tutorial */}
+          {validOp === 'counting' && (
+            <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+              <button
+                type="button"
+                onClick={() => startFreshProblem({ a: 10, b: 0 })}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                  problem.a === 10
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'bg-white/10 text-amber-200 hover:bg-white/20'
+                }`}
+              >
+                📖 Lengkap 1–10
+              </button>
+              <span className="mx-1 text-slate-500">|</span>
+              <span className="text-[11px] text-slate-400">Hitung sampai:</span>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => startFreshProblem({ a: num, b: 0 })}
+                  className={`h-7 min-w-[28px] rounded-md px-2 text-xs font-bold transition ${
+                    problem.a === num
+                      ? 'bg-brand-500 text-white'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/15'
+                  }`}
+                >
+                  {num}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="scene-canvas h-[390px] border border-white/10 bg-black/20">
             <Scene3D
-              left={step.left}
-              right={step.right}
+              left={sandboxMode ? sandboxLeft : step.left}
+              right={sandboxMode ? sandboxRight : step.right}
               leftLabel={leftLabel}
               rightLabel={rightLabel}
               leftTitle={leftTitle}
               rightTitle={rightTitle}
-              leftHighlight={step.highlight === 'left' || step.highlight === 'both'}
-              rightHighlight={step.highlight === 'right' || step.highlight === 'both'}
+              leftHighlight={!sandboxMode && (step.highlight === 'left' || step.highlight === 'both')}
+              rightHighlight={!sandboxMode && (step.highlight === 'right' || step.highlight === 'both')}
+              interactive={sandboxMode}
+              onToggleLeftFinger={toggleSandboxLeft}
+              onToggleRightFinger={toggleSandboxRight}
             />
           </div>
 
-          {/* Step progress dots */}
-          <div className="mt-3 flex items-center gap-1.5">
-            {solution.steps.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => jumpToStep(idx)}
-                title={`Langkah ${idx + 1}`}
-                className={`h-2 flex-1 rounded-full transition ${
-                  idx === safeIdx
-                    ? 'bg-amber-400'
-                    : idx < safeIdx
-                      ? 'bg-emerald-500/70'
-                      : 'bg-white/10 hover:bg-white/25'
-                }`}
-              />
-            ))}
-          </div>
+          {sandboxMode ? (
+            <div className="mt-3 rounded-xl border border-cyan-400/25 bg-slate-950/60 p-2.5 text-[11px]">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-cyan-200">
+                  🖐️ Coba Bentuk Jari Sendiri — klik langsung jari 3D atau tombol di bawah:
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSandboxLeft([...OPEN_FIVE]);
+                      setSandboxRight([...OPEN_FIVE]);
+                    }}
+                    className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-200 transition hover:bg-white/20"
+                  >
+                    🖐️ Buka Semua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSandboxLeft([...FIST]);
+                      setSandboxRight([...FIST]);
+                    }}
+                    className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-200 transition hover:bg-white/20"
+                  >
+                    ✊ Kepal Semua
+                  </button>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="mr-1 font-semibold text-slate-400">Kiri:</span>
+                  {FINGER_SHORT.map((name, i) => (
+                    <button
+                      key={`sl-${name}`}
+                      type="button"
+                      onClick={() => toggleSandboxLeft(i)}
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium transition ${
+                        sandboxLeft[i]
+                          ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/50'
+                          : 'bg-white/5 text-slate-400 hover:bg-white/10'
+                      }`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="mr-1 font-semibold text-slate-400">Kanan:</span>
+                  {FINGER_SHORT.map((name, i) => (
+                    <button
+                      key={`sr-${name}`}
+                      type="button"
+                      onClick={() => toggleSandboxRight(i)}
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium transition ${
+                        sandboxRight[i]
+                          ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50'
+                          : 'bg-white/5 text-slate-400 hover:bg-white/10'
+                      }`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Step progress dots */}
+              <div className="mt-3 flex items-center gap-1.5">
+                {solution.steps.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => jumpToStep(idx)}
+                    title={`Langkah ${idx + 1}`}
+                    className={`h-2 flex-1 rounded-full transition ${
+                      idx === safeIdx
+                        ? 'bg-amber-400'
+                        : idx < safeIdx
+                          ? 'bg-emerald-500/70'
+                          : 'bg-white/10 hover:bg-white/25'
+                    }`}
+                  />
+                ))}
+              </div>
 
-          {/* Active step pill */}
-          <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-50">
-            <span className="mr-2 font-bold text-amber-300">
-              Langkah {safeIdx + 1}/{solution.steps.length}:
-            </span>
-            {step.text}
-          </div>
+              {/* Active step pill */}
+              <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-50">
+                <span className="mr-2 font-bold text-amber-300">
+                  Langkah {safeIdx + 1}/{solution.steps.length}:
+                </span>
+                {step.text}
+              </div>
+            </>
+          )}
 
           {/* Synchronized Voice + Teleprompter Status Bar */}
           {voiceState.playing && (
@@ -617,7 +958,7 @@ export function Learn() {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <button
               onClick={() => jumpToStep(safeIdx - 1)}
-              disabled={safeIdx === 0}
+              disabled={sandboxMode || safeIdx === 0}
               className="rounded-lg border border-white/10 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5 disabled:opacity-40"
             >
               ← Sebelumnya
@@ -626,12 +967,29 @@ export function Learn() {
               <button
                 onClick={togglePlay}
                 className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                  isPlaying
+                  isPlaying && !sandboxMode
                     ? 'border border-amber-400/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
                     : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
                 }`}
               >
-                {isPlaying ? '⏸ Jeda' : isLast ? '▶ Putar Lagi' : '▶ Putar Otomatis'}
+                {sandboxMode
+                  ? '▶ Putar Tutorial'
+                  : isPlaying
+                    ? '⏸ Jeda'
+                    : isLast
+                      ? '▶ Putar Lagi'
+                      : '▶ Putar Otomatis'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleSandboxMode}
+                className={`rounded-lg border px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+                  sandboxMode
+                    ? 'border-cyan-400 bg-cyan-500/25 text-cyan-100'
+                    : 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20'
+                }`}
+              >
+                {sandboxMode ? '✓ Sedang Coba Jari' : '🖐️ Coba Sendiri'}
               </button>
               <button
                 type="button"
@@ -654,12 +1012,12 @@ export function Learn() {
                 onClick={newProblem}
                 className="rounded-lg bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-400"
               >
-                Soal Baru
+                {validOp === 'counting' ? 'Angka Lain' : 'Soal Baru'}
               </button>
             </div>
             <button
               onClick={() => jumpToStep(safeIdx + 1)}
-              disabled={isLast}
+              disabled={sandboxMode || isLast}
               className="rounded-lg bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-amber-400 disabled:opacity-40"
             >
               Langkah Berikutnya →
@@ -690,7 +1048,11 @@ export function Learn() {
 
           <div className="flex-1">
             {tab === 'companion' ? (
-              <AICompanionPanel context={agentContext} externalAutoVoice />
+              <AICompanionPanel
+                context={agentContext}
+                externalAutoVoice={!sandboxMode}
+                suppressAutoGuide={sandboxMode}
+              />
             ) : (
               <StepPanel
                 steps={solution.steps}
@@ -711,7 +1073,7 @@ export function Learn() {
           const targetLvl = mod.levelIds.includes(level.id) ? level.id : mod.levelIds[0];
           setLevel(targetLvl);
           setOp(mod.slug);
-          setProblem(generateProblem(targetLvl, mod.slug, [moduleToOperationDef(mod)]));
+          startFreshProblem(generateProblem(targetLvl, mod.slug, [moduleToOperationDef(mod)]), mod.slug);
         }}
       />
     </div>

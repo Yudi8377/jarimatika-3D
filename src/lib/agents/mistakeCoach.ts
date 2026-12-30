@@ -190,21 +190,31 @@ export function buildMistakeAnalysis(
           diag = `Angka satuanmu (${chosenNum % 10}) keliru: ${aU} + ${bU} = ${aU + bU}${carry ? `, jadi tulis ${solution.result % 10} di kanan dan simpan 10 ke kiri` : ` di tangan kanan`}.`;
         }
       }
+      const smallPaud = aT === 0 && bT === 0 && solution.result <= 10;
       return {
         headline: isCorrect
           ? `Benar! ${a} + ${b} = ${ans}`
           : `Jawabanmu (${chosenText}) belum tepat — hasil ${a} + ${b} adalah ${ans}`,
         diagnosis: diag,
-        detailedBreakdown: [
-          `1. Pisahkan puluhan dan satuan: ${a} = ${aT} + ${aU}, dan ${b} = ${bT} + ${bU}.`,
-          `2. Jumlahkan puluhan di tangan kiri: ${aT} + ${bT} = ${aT + bT}.`,
-          carry
-            ? `3. Jumlahkan satuan di tangan kanan: ${aU} + ${bU} = ${aU + bU} (≥ 10), simpan 10 ke tangan kiri (+1 jari → ${(aT + bT + 10)}), sisa ${(aU + bU) % 10} di kanan → ${ans}.`
-            : `3. Jumlahkan satuan di tangan kanan: ${aU} + ${bU} = ${aU + bU}. Gabungkan menjadi ${ans}.`,
-        ],
-        memoryTrick:
-          'Trik Penjumlahan Jarimatika: Kiri dulu baru Kanan! Setiap kali satuan kanan menyentuh 10 atau lebih, segera tukar 10 satuan menjadi +1 jari puluhan di Kiri.',
-        exampleSimilar: `Contoh serupa: 27 + 16 → puluhan 20+10=30, satuan 7+6=13 → simpan 10 ke kiri jadi 40 + 3 = 43.`,
+        detailedBreakdown: smallPaud
+          ? [
+              `1. Buka ${a} jari terlebih dahulu pada tangan kanan.`,
+              `2. Hitung maju dengan membuka ${b} jari lagi satu per satu (ingat angka 5 memakai ibu jari).`,
+              `3. Jumlah jari yang terbuka menjadi ${ans}.`,
+            ]
+          : [
+              `1. Pisahkan puluhan dan satuan: ${a} = ${aT} + ${aU}, dan ${b} = ${bT} + ${bU}.`,
+              `2. Jumlahkan puluhan di tangan kiri: ${aT} + ${bT} = ${aT + bT}.`,
+              carry
+                ? `3. Jumlahkan satuan di tangan kanan: ${aU} + ${bU} = ${aU + bU} (≥ 10), simpan 10 ke tangan kiri (+1 jari → ${(aT + bT + 10)}), sisa ${(aU + bU) % 10} di kanan → ${ans}.`
+                : `3. Jumlahkan satuan di tangan kanan: ${aU} + ${bU} = ${aU + bU}. Gabungkan menjadi ${ans}.`,
+            ],
+        memoryTrick: smallPaud
+          ? 'Trik Jari PAUD: mulai dari angka pertama lalu hitung maju satu-satu! Saat menyentuh 5 tukar 4 jari kecil menjadi jempol (5); saat menyentuh 10 buka telunjuk kiri.'
+          : 'Trik Penjumlahan Jarimatika: Kiri dulu baru Kanan! Setiap kali satuan kanan menyentuh 10 atau lebih, segera tukar 10 satuan menjadi +1 jari puluhan di Kiri.',
+        exampleSimilar: smallPaud
+          ? 'Contoh serupa: 3 + 4 → buka 3 jari, tambah 1 (4), tambah 1 lagi tukar jempol (5), tambah 2 lagi → 7.'
+          : 'Contoh serupa: 27 + 16 → puluhan 20+10=30, satuan 7+6=13 → simpan 10 ke kiri jadi 40 + 3 = 43.',
       };
     }
 
@@ -214,8 +224,11 @@ export function buildMistakeAnalysis(
       const aU = a % 10;
       const bU = b % 10;
       const needBorrow = aU < bU;
+      const smallPaud = aT === 0 && bT === 0;
       let diag = `Pada pengurangan ${a} − ${b}, kurangi puluhan terlebih dahulu lalu satuan.`;
-      if (!isCorrect && chosenNum !== null) {
+      if (smallPaud && !isCorrect) {
+        diag = `Pada pengurangan ${a} − ${b}, mulai dari ${a} jari lalu tutup mundur ${b} jari satu per satu — tersisa ${ans}.`;
+      } else if (!isCorrect && chosenNum !== null) {
         if (needBorrow && chosenNum % 10 === bU - aU) {
           diag = `Hati-hati! Satuan kanan (${aU}) lebih kecil dari pengurang (${bU}). Jangan dibalik menjadi ${bU} − ${aU} = ${bU - aU}, melainkan PINJAM 10 dari tangan kiri (${10 + aU} − ${bU} = ${10 + aU - bU})!`;
         } else if (Math.abs(chosenNum - solution.result) === 10) {
@@ -229,16 +242,25 @@ export function buildMistakeAnalysis(
           ? `Benar! ${a} − ${b} = ${ans}`
           : `Jawabanmu (${chosenText}) belum tepat — hasil ${a} − ${b} adalah ${ans}`,
         diagnosis: diag,
-        detailedBreakdown: [
-          `1. Bentuk bilangan awal ${a} (${aT} di kiri, ${aU} di kanan).`,
-          `2. Kurangi puluhan di tangan kiri: ${aT} − ${bT} = ${aT - bT}.`,
-          needBorrow
-            ? `3. Satuan ${aU} < ${bU}, jadi pinjam 10 dari kiri (${aT - bT} → ${aT - bT - 10}), lalu hitung (10 + ${aU}) − ${bU} = ${10 + aU - bU}. Hasil = ${ans}.`
-            : `3. Kurangi satuan di tangan kanan: ${aU} − ${bU} = ${aU - bU}. Hasil = ${ans}.`,
-        ],
-        memoryTrick:
-          'Trik Pinjam Jarimatika: Jika satuan kanan TIDAK CUKUP dikurangi, jangan pernah dibalik! Langsung pinjam 1 jari kiri (+10 ke kanan), lalu kurangi seperti biasa.',
-        exampleSimilar: `Contoh serupa: 42 − 18 → puluhan 40−10=30; karena 2 < 8 pinjam 10 jadi 20 di kiri dan 12−8=4 di kanan → 24.`,
+        detailedBreakdown: smallPaud
+          ? [
+              `1. Buka ${a} jari terlebih dahulu pada tangan kanan.`,
+              `2. Tutup mundur sebanyak ${b} jari satu per satu (jika turun melewati 5, tutup jempol dan buka 4 jari kecil).`,
+              `3. Sisa jari yang masih berdiri adalah ${ans}.`,
+            ]
+          : [
+              `1. Bentuk bilangan awal ${a} (${aT} di kiri, ${aU} di kanan).`,
+              `2. Kurangi puluhan di tangan kiri: ${aT} − ${bT} = ${aT - bT}.`,
+              needBorrow
+                ? `3. Satuan ${aU} < ${bU}, jadi pinjam 10 dari kiri (${aT - bT} → ${aT - bT - 10}), lalu hitung (10 + ${aU}) − ${bU} = ${10 + aU - bU}. Hasil = ${ans}.`
+                : `3. Kurangi satuan di tangan kanan: ${aU} − ${bU} = ${aU - bU}. Hasil = ${ans}.`,
+            ],
+        memoryTrick: smallPaud
+          ? 'Trik Pengurangan PAUD: hitung mundur sambil menutup jari! Ingat saat turun dari 5 ke 4, jempol ditutup lalu 4 jari kecil dibuka.'
+          : 'Trik Pinjam Jarimatika: Jika satuan kanan TIDAK CUKUP dikurangi, jangan pernah dibalik! Langsung pinjam 1 jari kiri (+10 ke kanan), lalu kurangi seperti biasa.',
+        exampleSimilar: smallPaud
+          ? 'Contoh serupa: 7 − 3 → buka 7 (jempol + 2), tutup 2 jadi 5 (jempol), tutup jempol & buka 4 jadi 4 → hasil 4.'
+          : 'Contoh serupa: 42 − 18 → puluhan 40−10=30; karena 2 < 8 pinjam 10 jadi 20 di kiri dan 12−8=4 di kanan → 24.',
       };
     }
 

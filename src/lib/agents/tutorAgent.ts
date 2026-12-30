@@ -29,6 +29,8 @@ export function buildTutorStepNarration(
       : `Langkah ${stepNum}. `;
   } else if (isLast) {
     prefix = isPaud ? `Nah, langkah terakhir. ` : `Langkah terakhir, langkah ${stepNum}. `;
+  } else if (ctx.opId === 'counting') {
+    prefix = '';
   }
 
   const { text } = ctx.step;
