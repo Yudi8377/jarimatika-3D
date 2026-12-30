@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   useSession,
+  claimPersonalTrial,
   fetchProfile,
   fetchProgress,
   joinSchoolClassroom,
@@ -219,6 +220,27 @@ export function Profile() {
             <p className="mt-1 text-sm text-slate-400">{user.email}</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {profile?.license_tier === 'free' && !profile?.trial_claimed_at && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await claimPersonalTrial();
+                  if (res.claimed && user) {
+                    const p = await fetchProfile(user.id);
+                    setProfile(p);
+                    if (p?.school_license_code) setLicenseCode(p.school_license_code);
+                    setSaveMsg(
+                      `Trial 14 hari aktif! Kunci: ${res.license_key} (s.d. ${res.expires_at})`,
+                    );
+                  } else {
+                    setSaveMsg(res.reason || 'Gagal mengaktifkan trial.');
+                  }
+                }}
+                className="rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/30"
+              >
+                🎁 Aktifkan Trial 14 Hari
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setCheckoutOpen(true)}
@@ -535,6 +557,11 @@ export function Profile() {
         profile={profile}
         userEmail={user.email}
         onOrderCreated={(newOrd) => setOrders((prev) => [newOrd, ...prev])}
+        onTrialClaimed={() => {
+          void fetchProfile(user.id).then((p) => {
+            if (p) setProfile(p);
+          });
+        }}
       />
     </div>
   );

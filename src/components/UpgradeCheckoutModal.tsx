@@ -11,7 +11,7 @@ import {
   PricingPlan,
   submitOrderToSupabase,
 } from '../lib/pricing';
-import type { Profile } from '../lib/auth';
+import { claimPersonalTrial, type Profile } from '../lib/auth';
 import type { AccountType } from '../lib/rbac';
 
 interface Props {
@@ -20,6 +20,7 @@ interface Props {
   profile?: Profile | null;
   userEmail?: string;
   onOrderCreated?: (order: BillingOrder) => void;
+  onTrialClaimed?: (licenseKey: string) => void;
 }
 
 export const UpgradeCheckoutModal: React.FC<Props> = ({
@@ -28,6 +29,7 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
   profile,
   userEmail,
   onOrderCreated,
+  onTrialClaimed,
 }) => {
   const initialAccountType: AccountType =
     profile?.account_type === 'school' ? 'school' : 'personal';
@@ -46,10 +48,13 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [createdOrder, setCreatedOrder] = useState<BillingOrder | null>(null);
+  const [claimingTrial, setClaimingTrial] = useState(false);
+  const [trialResult, setTrialResult] = useState<{ key: string; expiresAt: string; seats: number } | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setCreatedOrder(null);
+    setTrialResult(null);
     setErrorMsg('');
     const nextAcct: AccountType = profile?.account_type === 'school' ? 'school' : 'personal';
     setAccountTab(nextAcct);
@@ -159,7 +164,27 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
           </button>
         </div>
 
-        {createdOrder ? (
+        {trialResult ? (
+          <div className="space-y-4 rounded-2xl border border-amber-400/40 bg-amber-950/30 p-5">
+            <span className="inline-block rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-300">
+              🎁 Lisensi Trial 14 Hari Aktif
+            </span>
+            <h3 className="text-2xl font-black text-white font-mono">{trialResult.key}</h3>
+            <p className="text-xs text-slate-200">
+              Seluruh fitur Jarimatika 3D aktif untuk <b>{trialResult.seats} kursi</b> hingga{' '}
+              <b>{trialResult.expiresAt}</b>.
+            </p>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-black text-slate-950 hover:bg-amber-400"
+              >
+                Mulai Belajar Sekarang
+              </button>
+            </div>
+          </div>
+        ) : createdOrder ? (
           <div className="space-y-4 rounded-2xl border border-emerald-500/40 bg-emerald-950/30 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -220,6 +245,44 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12">
+            {/* Self-Service 14-Day Trial Banner */}
+            {(!profile || (profile.license_tier === 'free' && !profile.trial_claimed_at)) && (
+              <div className="lg:col-span-12 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs">
+                <div>
+                  <span className="font-bold text-amber-200">
+                    🎁 Ingin mencoba semua fitur lengkap dulu?
+                  </span>
+                  <p className="mt-0.5 text-slate-300">
+                    Aktifkan <b>Lisensi Trial 14 Hari Gratis</b> (1 kursi Personal atau 30 kursi
+                    Sekolah) langsung tanpa transfer.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={claimingTrial}
+                  onClick={async () => {
+                    setErrorMsg('');
+                    setClaimingTrial(true);
+                    const res = await claimPersonalTrial();
+                    setClaimingTrial(false);
+                    if (res.claimed && res.license_key) {
+                      setTrialResult({
+                        key: res.license_key,
+                        expiresAt: res.expires_at || '14 hari',
+                        seats: res.seats || 1,
+                      });
+                      onTrialClaimed?.(res.license_key);
+                    } else {
+                      setErrorMsg(res.reason || 'Gagal mengaktifkan trial.');
+                    }
+                  }}
+                  className="rounded-xl bg-amber-500 px-4 py-2 font-black text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+                >
+                  {claimingTrial ? 'Mengaktifkan…' : '🎁 Aktifkan Trial 14 Hari'}
+                </button>
+              </div>
+            )}
+
             {/* Left: Plan Selection */}
             <div className="space-y-4 lg:col-span-7">
               <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-800 bg-slate-950 p-1.5">

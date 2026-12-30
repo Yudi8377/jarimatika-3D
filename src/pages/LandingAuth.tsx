@@ -677,7 +677,7 @@ export function LandingAuth({
                           setLicenseCode(e.target.value.toUpperCase());
                           setLicenseCheck(null);
                         }}
-                        placeholder="Kode Lisensi Sekolah (opsional, mis. JRM-SCH-2026-SMAN5B)"
+                        placeholder="Kode Lisensi Sekolah / Trial (cth: JRM-TRL-2026-SDDEMO)"
                         className="flex-1 rounded-lg border border-slate-600 bg-slate-900/70 px-3 py-2 font-mono text-xs text-white outline-none focus:border-cyan-400"
                       />
                       <button
@@ -698,7 +698,7 @@ export function LandingAuth({
                         }`}
                       >
                         {licenseCheck.valid
-                          ? `✅ Valid: ${licenseCheck.holder_name} · Paket ${licenseCheck.plan_tier} (Sisa ${licenseCheck.seats_remaining} kursi)`
+                          ? `✅ Valid (${licenseCheck.is_trial ? 'TRIAL' : licenseCheck.plan_tier}): ${licenseCheck.holder_name} · Sisa ${licenseCheck.seats_remaining} kursi${licenseCheck.expires_at ? ` · s.d. ${licenseCheck.expires_at}` : ''}`
                           : `⚠️ ${licenseCheck.reason}`}
                       </div>
                     )}

@@ -15,6 +15,7 @@ export interface Profile {
   auth_provider_hint: string;
   school_license_code: string | null;
   classroom_code?: string | null;
+  trial_claimed_at?: string | null;
   created_at: string;
 }
 
@@ -26,6 +27,8 @@ export interface LicenseCheckResult {
   education_levels?: string[];
   seats_remaining?: number;
   status?: string;
+  is_trial?: boolean;
+  expires_at?: string;
 }
 
 export function useSession() {
@@ -162,6 +165,26 @@ export async function verifySchoolLicense(code: string): Promise<LicenseCheckRes
   } catch {
     return { valid: false, reason: 'Koneksi verifikasi lisensi gagal.' };
   }
+}
+
+export async function claimPersonalTrial(): Promise<{
+  claimed: boolean;
+  reason?: string;
+  license_key?: string;
+  license_tier?: string;
+  seats?: number;
+  expires_at?: string;
+}> {
+  const { data, error } = await supabase.rpc('claim_personal_trial');
+  if (error) return { claimed: false, reason: error.message };
+  return (data ?? { claimed: false, reason: 'Gagal mengaktifkan lisensi trial.' }) as {
+    claimed: boolean;
+    reason?: string;
+    license_key?: string;
+    license_tier?: string;
+    seats?: number;
+    expires_at?: string;
+  };
 }
 
 export interface ProgressRow {
