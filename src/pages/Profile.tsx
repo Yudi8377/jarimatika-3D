@@ -18,7 +18,7 @@ import { UpgradeCheckoutModal } from '../components/UpgradeCheckoutModal';
 import { fetchMyBillingOrders, type BillingOrder } from '../lib/pricing';
 
 const OP_LABEL: Record<string, string> = {
-  counting: 'Menghitung (1–10)',
+  counting: 'Menghitung (1–100)',
   addition: 'Penjumlahan',
   subtraction: 'Pengurangan',
   multiplication: 'Perkalian 6–10',

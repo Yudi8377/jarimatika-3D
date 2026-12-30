@@ -52,12 +52,17 @@ export function normalizeIndonesianMathSpeech(raw: string): string {
       .replace(/\bdsb\./gi, 'dan sebagainya')
       .replace(/\bsin\s*\/\s*cos/gi, 'sinus dan kosinus')
       // Calculus, limit & logarithm notation first
+      .replace(/\bturunan\s*\(?\s*f'\(([^)]+)\)\s*\)?/gi, 'turunan f aksen $1')
       .replace(/f'\(([^)]+)\)/gi, 'turunan f aksen $1')
       .replace(/f\(([^)]+)\)/gi, 'fungsi f $1')
       .replace(/\blim\s+x\s*→\s*(\d+)(?:\s+dari)?/gi, 'limit x mendekati $1 dari')
+      .replace(/\bintegral\s*∫\s*/gi, 'integral ')
       .replace(/∫\s*/g, 'integral ')
       .replace(/\bdx\b/gi, 'd x')
       .replace(/\+\s*C\b/g, ' ditambah konstanta C')
+      .replace(/\blogaritma\s+([⁰¹²³⁴⁵⁶⁷⁸⁹]+)log\(([^)]+)\)/gi, (_m, baseSup, arg) => {
+        return `logaritma basis ${decodeSuperscript(baseSup)} dari ${arg}`;
+      })
       .replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)log\(([^)]+)\)/g, (_m, baseSup, arg) => {
         return `logaritma basis ${decodeSuperscript(baseSup)} dari ${arg}`;
       })
@@ -116,6 +121,12 @@ export function normalizeIndonesianMathSpeech(raw: string): string {
       .replace(/(\d+)\s*\/\s*(\d+)/g, '$1 per $2')
       .replace(/([a-zA-Z]+)\s*\/\s*([a-zA-Z]+)/g, '$1 atau $2')
       // Parenthesized expressions & arithmetic operators
+      .replace(/−\s*\(\s*−\s*\)/g, 'tanda kurang bertemu negatif')
+      .replace(/×\s*[….]+\s*×/g, ' dikali hingga dikali ')
+      .replace(/\bmenjadi\s*→\s*/gi, 'menjadi ')
+      .replace(/→\s*menjadi\b/gi, ', menjadi')
+      .replace(/\bsama\s+dengan\s*=\s*/gi, 'sama dengan ')
+      .replace(/=\s*sama\s+dengan\b/gi, ', sama dengan')
       .replace(/\(\s*(\d+)\s*[−-]\s*(\d+)\s*\)/g, ', yaitu $1 dikurangi $2,')
       .replace(/\(\s*(\d+)\s*\+\s*(\d+)\s*\)/g, ', yaitu $1 ditambah $2,')
       .replace(/(\d+)\s*×\s*(\d+)/g, '$1 dikali $2')
@@ -133,6 +144,7 @@ export function normalizeIndonesianMathSpeech(raw: string): string {
       .replace(/>/g, ' lebih besar dari ')
       .replace(/=/g, ', sama dengan ')
       .replace(/→/g, ', menjadi ')
+      .replace(/\b([a-zA-Z]{2,})[,\s]+\1\b/gi, '$1')
       .replace(/([a-zA-Z]+)[–-]([a-zA-Z0-9]+)/g, '$1 $2')
       .replace(/[()]/g, ', ')
       .replace(/\s*—\s*/g, '. ')

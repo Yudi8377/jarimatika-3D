@@ -238,7 +238,7 @@ export const EDUCATION_ACCESS_MATRIX: EducationTierAccess[] = [
     fase: 'Fase Fondasi',
     ageRange: '4–6 tahun',
     primaryRole: 'Siswa PAUD & Orang Tua',
-    unlockedOps: 'Berhitung 1–10, Tambah & Kurang Dasar (≤10)',
+    unlockedOps: 'Berhitung 1–100, Tambah & Kurang Dasar (≤10)',
     voiceStyle: 'Suara lambat & sangat lembut (Kak Nara)',
     accessScope: 'Terpandu (aman untuk anak, tanpa fitur admin/billing)',
     canUseCloudAI: 'Audio Studio Terverifikasi',

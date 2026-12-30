@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PoseStep } from '../lib/jarimatika';
 import type { MistakeAnalysis } from '../lib/agents/mistakeCoach';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
@@ -31,8 +31,23 @@ export function StepPanel({
   const voiceMode = useAppStore((s) => s.voiceMode);
   const voicePace = useAppStore((s) => s.voicePace);
   const cloudConfig = useAppStore((s) => s.cloudConfig);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const activeStepRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => voiceDirector.subscribe(setVoiceState), []);
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    const activeEl = activeStepRef.current;
+    if (!container || !activeEl) return;
+    const cTop = container.scrollTop;
+    const cBottom = cTop + container.clientHeight;
+    const elTop = activeEl.offsetTop - container.offsetTop;
+    const elBottom = elTop + activeEl.offsetHeight;
+    if (elTop < cTop || elBottom > cBottom) {
+      container.scrollTo({ top: Math.max(0, elTop - 48), behavior: 'smooth' });
+    }
+  }, [current]);
 
   if (!steps.length) return null;
   const step = steps[current];
@@ -94,7 +109,7 @@ export function StepPanel({
         </div>
       </div>
 
-      <div className="thin-scroll flex-1 space-y-2.5 overflow-y-auto pr-1">
+      <div ref={scrollRef} className="thin-scroll flex-1 space-y-2.5 overflow-y-auto pr-1">
         {analysis && (
           <div
             className={`rounded-xl border p-3 text-xs leading-relaxed ${
@@ -143,6 +158,7 @@ export function StepPanel({
             return (
               <button
                 key={i}
+                ref={active ? activeStepRef : null}
                 onClick={() => {
                   onSelect(i);
                 }}

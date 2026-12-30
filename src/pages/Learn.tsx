@@ -81,7 +81,7 @@ function getLegend(opId: Operation, isDynamic?: boolean): string {
     case 'angle_classify':
       return 'Gunakan patokan ibu jari & telunjuk (90° siku-siku) untuk membandingkan besar sudut.';
     case 'counting':
-      return 'Angka 1–4 = telunjuk s.d. kelingking kanan; 5 = ibu jari kanan; 6–9 = gabung ibu jari; 10 = 1 jari kiri.';
+      return 'Tangan kanan = satuan 1–9 (ibu jari = 5); tangan kiri = puluhan 10–90 (ibu jari = 50); 100 = tutup semua jari sebagai 1 ratusan.';
     default:
       return 'Tangan kiri = puluhan (×10), tangan kanan = satuan (1–9).';
   }
@@ -332,11 +332,12 @@ function getMethodTutorial(
       };
     case 'counting':
       return {
-        title: 'Tutorial Berhitung Dasar 1–10 dari Awal',
+        title: 'Tutorial Berhitung Dasar 1–100 dari Awal',
         steps: [
-          '1. Mulai dari kepalan tertutup (0), lalu buka jari satu per satu: telunjuk (1), tengah (2), manis (3), kelingking (4).',
-          '2. Aturan angka 5: tutup keempat jari kecil tadi dan angkat IBU JARI kanan saja sebagai nilai 5.',
-          '3. Angka 6–9: ibu jari kanan tetap terbuka sambil menambah telunjuk s.d. kelingking; angka 10: tutup kanan (0) dan buka telunjuk kiri (10).',
+          '1. Satuan 1–9 di tangan kanan: buka telunjuk sampai kelingking (1–4), tukar ke ibu jari kanan saja untuk 5, lalu gabung jari kecil untuk 6–9.',
+          '2. Puluhan 10–90 di tangan kiri: polanya sama dikali 10 — telunjuk kiri bernilai 10 sampai kelingking 40, lalu ibu jari kiri saja bernilai 50 hingga 90.',
+          '3. Angka 11–99: gabungkan puluhan di tangan kiri dengan satuan di tangan kanan secara bersamaan.',
+          '4. Angka 100: setelah kedua tangan penuh di angka 99, tutup kedua tangan sebagai tanda berpindah ke satu ratusan = 100.',
         ],
       };
     default:
@@ -398,6 +399,7 @@ export function Learn() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [playbackNonce, setPlaybackNonce] = useState(0);
   const [showGuide, setShowGuide] = useState(true);
+  const [customCountStr, setCustomCountStr] = useState('25');
   const [sandboxMode, setSandboxMode] = useState(false);
   const [sandboxLeft, setSandboxLeft] = useState<FingerArray>(
     () => defaultSandboxPose(validOp).left,
@@ -524,7 +526,10 @@ export function Learn() {
 
   function newProblem() {
     if (validOp === 'counting') {
-      const nextNum = problem.a >= 10 ? 5 : problem.a + 1;
+      const nextNum =
+        problem.variant === 'full100' || problem.variant === 'tens' || problem.variant?.startsWith('decade:')
+          ? 24
+          : Math.floor(Math.random() * 100) + 1;
       startFreshProblem({ a: nextNum, b: 0 });
       return;
     }
@@ -573,7 +578,11 @@ export function Learn() {
   function replayFromStart() {
     voiceDirector.stop();
     setSandboxMode(false);
-    if (validOp === 'counting' && problem.a !== 10) {
+    if (
+      validOp === 'counting' &&
+      !problem.variant &&
+      problem.a !== 10
+    ) {
       setProblem({ a: 10, b: 0 });
     }
     setStepIndex(0);
@@ -654,9 +663,20 @@ export function Learn() {
   const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
   const problemText =
     validOp === 'counting'
-      ? problem.a === 10
-        ? 'Tutorial Berhitung 1–10'
-        : `Menghitung 1–${problem.a}`
+      ? problem.variant === 'tens'
+        ? 'Puluhan 10–100'
+        : problem.variant === 'full100'
+          ? 'Berhitung Lengkap 1–100'
+          : problem.variant?.startsWith('decade:')
+            ? (() => {
+                const start = parseInt(problem.variant.slice('decade:'.length), 10) || 11;
+                return `Berhitung ${start}–${Math.min(100, start + 9)}`;
+              })()
+            : problem.a === 10
+              ? 'Tutorial Berhitung 1–10'
+              : problem.a < 10
+                ? `Menghitung 1–${problem.a}`
+                : `Bentuk Angka ${problem.a}`
       : formatProblem(
           validOp,
           problem.a,
@@ -743,7 +763,11 @@ export function Learn() {
                   className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 transition hover:bg-amber-400"
                 >
                   {validOp === 'counting'
-                    ? '▶ Putar Animasi 1–10 dari Awal'
+                    ? problem.variant === 'full100'
+                      ? '▶ Putar Animasi 1–100'
+                      : problem.variant === 'tens'
+                        ? '▶ Putar Puluhan 10–100'
+                        : '▶ Putar Animasi dari Awal'
                     : '▶ Putar Animasi dari Awal'}
                 </button>
               </div>
@@ -789,36 +813,114 @@ export function Learn() {
             </div>
           </div>
 
-          {/* Dedicated 1–10 Counting Quick Picker when in counting tutorial */}
+          {/* Dedicated 1–100 Counting Quick Picker when in counting tutorial */}
           {validOp === 'counting' && (
-            <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
-              <button
-                type="button"
-                onClick={() => startFreshProblem({ a: 10, b: 0 })}
-                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-                  problem.a === 10
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'bg-white/10 text-amber-200 hover:bg-white/20'
-                }`}
-              >
-                📖 Lengkap 1–10
-              </button>
-              <span className="mx-1 text-slate-500">|</span>
-              <span className="text-[11px] text-slate-400">Hitung sampai:</span>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+            <div className="mb-3 space-y-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
-                  key={num}
                   type="button"
-                  onClick={() => startFreshProblem({ a: num, b: 0 })}
-                  className={`h-7 min-w-[28px] rounded-md px-2 text-xs font-bold transition ${
-                    problem.a === num
-                      ? 'bg-brand-500 text-white'
-                      : 'bg-white/5 text-slate-300 hover:bg-white/15'
+                  onClick={() => startFreshProblem({ a: 10, b: 0 })}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                    !problem.variant && problem.a === 10
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-white/10 text-amber-200 hover:bg-white/20'
                   }`}
                 >
-                  {num}
+                  📖 1–10
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => startFreshProblem({ a: 100, b: 0, variant: 'tens' })}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                    problem.variant === 'tens'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-white/10 text-amber-200 hover:bg-white/20'
+                  }`}
+                >
+                  🔟 Puluhan 10–100
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startFreshProblem({ a: 100, b: 0, variant: 'full100' })}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                    problem.variant === 'full100'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-white/10 text-amber-200 hover:bg-white/20'
+                  }`}
+                >
+                  🎯 Lengkap 1–100
+                </button>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const num = Math.max(1, Math.min(100, parseInt(customCountStr, 10) || 1));
+                    setCustomCountStr(String(num));
+                    startFreshProblem({ a: num, b: 0 });
+                  }}
+                  className="ml-auto flex items-center gap-1"
+                >
+                  <label htmlFor="counting-jump" className="text-[11px] text-slate-400">
+                    Angka (1–100):
+                  </label>
+                  <input
+                    id="counting-jump"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={customCountStr}
+                    onChange={(e) => setCustomCountStr(e.target.value)}
+                    className="w-16 rounded-md border border-slate-600 bg-slate-900 px-2 py-1 text-xs font-bold text-white outline-none focus:border-brand-400"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-md bg-brand-500 px-2 py-1 text-[11px] font-bold text-white transition hover:bg-brand-400"
+                  >
+                    Lihat
+                  </button>
+                </form>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-[11px] text-slate-400">Satuan:</span>
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => startFreshProblem({ a: num, b: 0 })}
+                    className={`h-6 min-w-[26px] rounded px-1.5 text-[11px] font-bold transition ${
+                      !problem.variant && problem.a === num
+                        ? 'bg-brand-500 text-white'
+                        : 'bg-white/5 text-slate-300 hover:bg-white/15'
+                    }`}
+                  >
+                    {num}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-[11px] text-slate-400">Kelompok 11–100:</span>
+                {[11, 21, 31, 41, 51, 61, 71, 81, 91].map((start) => {
+                  const key = `decade:${start}`;
+                  const active = problem.variant === key;
+                  return (
+                    <button
+                      key={start}
+                      type="button"
+                      onClick={() =>
+                        startFreshProblem({ a: Math.min(100, start + 9), b: 0, variant: key })
+                      }
+                      className={`rounded px-2 py-0.5 text-[11px] font-semibold transition ${
+                        active
+                          ? 'bg-cyan-500 text-slate-950'
+                          : 'bg-white/5 text-slate-300 hover:bg-white/15'
+                      }`}
+                    >
+                      {start}–{Math.min(100, start + 9)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -1026,7 +1128,7 @@ export function Learn() {
         </div>
 
         {/* Multi-Agent AI Companion + Step List */}
-        <div className="glass flex flex-col rounded-2xl p-4">
+        <div className="glass flex max-h-[700px] flex-col rounded-2xl p-4">
           <div className="mb-3 flex rounded-xl bg-white/5 p-1 text-xs font-semibold">
             <button
               onClick={() => setTab('companion')}
@@ -1046,7 +1148,7 @@ export function Learn() {
             </button>
           </div>
 
-          <div className="flex-1">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {tab === 'companion' ? (
               <AICompanionPanel
                 context={agentContext}

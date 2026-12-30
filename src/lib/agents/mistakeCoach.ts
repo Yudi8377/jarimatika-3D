@@ -47,7 +47,7 @@ export function buildMistakeAnalysis(
               ? `Kamu sudah mengalikan ${b} × ${a} = ${b * a}, namun lupa menambahkan konstanta + 3.`
               : `Untuk limit polinomial lim x→${a} (${b}x + 3), langsung masukkan nilai x = ${a} menggantikan huruf x.`,
           detailedBreakdown: [
-            `1. Ganti x dengan ${a}: (${b} × ${a}) + 3.`,
+            `1. Ganti x dengan ${a} sehingga menjadi (${b} × ${a}) + 3.`,
             `2. Hitung perkalian terlebih dahulu: ${b} × ${a} = ${b * a}.`,
             `3. Tambahkan 3 sehingga hasilnya ${res}.`,
           ],
@@ -70,7 +70,7 @@ export function buildMistakeAnalysis(
               : `Tanda seru (!) berarti perkalian beruntun dari ${n} turun sampai 1, bukan penjumlahan.`,
           detailedBreakdown: [
             `1. Buka ${n} jari sebagai penanda jumlah faktor yang dikalikan.`,
-            `2. Kalikan bertahap: ${n === 3 ? '3 × 2 = 6, lalu 6 × 1 = 6' : '4 × 3 = 12, 12 × 2 = 24, lalu 24 × 1 = 24'}.`,
+            `2. Kalikan bertahap: ${n === 3 ? '3 × 2 = 6, lalu 6 × 1 = 6' : '4 × 3 = 12, lalu hasilnya × 2 = 24, dan 24 × 1 = 24'}.`,
           ],
           memoryTrick:
             'Trik Faktorial Cepat: cukup hafalkan patokan 3! = 6, lalu untuk 4! tinggal kalikan 4 × 6 = 24, dan 5! = 5 × 24 = 120.',
@@ -94,7 +94,7 @@ export function buildMistakeAnalysis(
             `3. Jumlahkan dengan awal: ${a} + ${3 * b} = ${res}.`,
           ],
           memoryTrick:
-            'Trik Barisan Aritmatika: jumlah lompatan selalu KURANG SATU dari nomor suku (suku ke-4 → 3 lompatan, suku ke-10 → 9 lompatan).',
+            'Trik Barisan Aritmatika: jumlah lompatan selalu kurang satu dari nomor suku, misalnya pada U₄ hanya ada 3 lompatan dan U₁₀ ada 9 lompatan.',
           exampleSimilar: `Contoh serupa: a = 5, b = 3 → U₄ = 5 + (3 × 3) = 14.`,
         };
       }
@@ -143,34 +143,53 @@ export function buildMistakeAnalysis(
 
   switch (opId) {
     case 'counting': {
+      const tensDigit = Math.floor(a / 10);
+      const tensVal = tensDigit * 10;
+      const unitsVal = a % 10;
       const diag = isCorrect
         ? `Kamu berhasil membaca formasi ${a} jari Jarimatika dengan benar!`
-        : chosenNum !== null && a >= 5 && chosenNum === a - 4
-          ? `Kamu menjawab ${chosenText}, padahal jempol di tangan kanan nilainya 5 (bukan 1)! Jadi jempol + ${a - 5} jari lainnya bernilai 5 + ${a - 5} = ${a}.`
-          : a === 10 && !isCorrect
-            ? `Angka 10 tidak lagi memakai tangan kanan (yang penuh di angka 9), melainkan ditunjukkan oleh 1 jari telunjuk di tangan kiri!`
-            : `Perhatikan baik-baik jari yang terbuka pada layar: jawabanmu ${chosenText}, sedangkan jumlah nilai jarinya adalah ${a}.`;
+        : a <= 10
+          ? chosenNum !== null && a >= 5 && chosenNum === a - 4
+            ? `Kamu menjawab ${chosenText}, padahal jempol di tangan kanan bernilai 5 bukan 1! Jadi jempol ditambah ${a - 5} jari lainnya menjadi ${a}.`
+            : a === 10
+              ? `Angka 10 tidak lagi memakai tangan kanan yang penuh di angka 9, melainkan ditunjukkan oleh satu jari telunjuk di tangan kiri!`
+              : `Perhatikan baik-baik jari yang terbuka pada layar: jawabanmu ${chosenText}, sedangkan jumlah nilai jarinya adalah ${a}.`
+          : a === 100
+            ? `Setelah angka 99 penuh di kedua tangan, kedua tangan ditutup sebagai simbol satu ratusan yaitu 100.`
+            : `Tangan kiri menunjukkan puluhan ${tensVal} dan tangan kanan menunjukkan satuan ${unitsVal}, sehingga total nilainya adalah ${a}.`;
       return {
         headline: isCorrect
           ? `Hebat! Nilai jari pada gambar adalah ${a}`
           : `Jawabanmu (${chosenText}) belum tepat — nilai jari yang benar adalah ${a}`,
         diagnosis: diag,
-        detailedBreakdown: [
-          a === 10
-            ? '1. Tangan kanan tertutup (0), dan 1 jari telunjuk tangan kiri terbuka bernilai 10.'
-            : a >= 5
-              ? `1. Ibu jari (jempol) tangan kanan yang terbuka bernilai 5.`
-              : `1. Tidak ada jempol yang terbuka, semua jari yang berdiri bernilai 1 tiap jari.`,
-          a === 10
-            ? '2. Jadi total nilainya tepat 10.'
-            : a >= 5
-              ? `2. Tambahkan ${a - 5} jari lainnya (1 + 1...): 5 + ${a - 5} = ${a}.`
-              : `2. Hitung pelan satu per satu dari telunjuk hingga kelingking: berjumlah ${a}.`,
-        ],
+        detailedBreakdown:
+          a === 100
+            ? [
+                '1. Nilai maksimal dua tangan adalah 99 (puluhan 90 di kiri + satuan 9 di kanan).',
+                '2. Setelah 99, kedua tangan ditutup untuk menandai nilai 100.',
+              ]
+            : a > 10
+              ? [
+                  `1. Baca puluhan di tangan kiri: ${tensVal}${tensDigit >= 5 ? ' (jempol kiri bernilai 50)' : ''}.`,
+                  `2. Baca satuan di tangan kanan: ${unitsVal}${unitsVal >= 5 ? ' (jempol kanan bernilai 5)' : ''}.`,
+                  `3. Gabungkan kiri dan kanan: ${tensVal} + ${unitsVal} = ${a}.`,
+                ]
+              : [
+                  a === 10
+                    ? '1. Tangan kanan tertutup pada angka 0, dan telunjuk tangan kiri terbuka bernilai 10.'
+                    : a >= 5
+                      ? `1. Ibu jari (jempol) tangan kanan yang terbuka bernilai 5.`
+                      : `1. Tidak ada jempol yang terbuka, setiap jari kecil bernilai 1.`,
+                  a === 10
+                    ? '2. Jadi total nilainya tepat 10.'
+                    : a >= 5
+                      ? `2. Tambahkan ${a - 5} jari kecil lainnya sehingga 5 + ${a - 5} = ${a}.`
+                      : `2. Hitung satu per satu dari telunjuk hingga kelingking, berjumlah ${a}.`,
+                ],
         memoryTrick: paudTone
-          ? 'Trik Ingat Jari PAUD: 4 jari biasa bernilai 1 sampai 4, tapi JEMPOL itu spesial nilainya 5! Jempol + 1 telunjuk = 6.'
-          : 'Trik Dasar Jarimatika: jari biasa = 1, JEMPOL kanan = 5, JEMPOL kiri = 50, telunjuk kiri = 10.',
-        exampleSimilar: 'Contoh serupa: jempol kanan + 2 jari (telunjuk & tengah) = 5 + 2 = 7.',
+          ? 'Trik Ingat Jari 1–100: Tangan kanan untuk satuan 1–9 (jempol = 5), tangan kiri untuk puluhan 10–90 (jempol kiri = 50), lalu 100 menandai masuk ke ratusan!'
+          : 'Trik Dasar Jarimatika 1–100: Kiri = Puluhan (telunjuk 10, jempol 50) + Kanan = Satuan (telunjuk 1, jempol 5).',
+        exampleSimilar: 'Contoh serupa: telunjuk dan tengah kiri (20) + jempol kanan dan telunjuk (6) menjadi 26.',
       };
     }
 
@@ -249,7 +268,7 @@ export function buildMistakeAnalysis(
               `3. Sisa jari yang masih berdiri adalah ${ans}.`,
             ]
           : [
-              `1. Bentuk bilangan awal ${a} (${aT} di kiri, ${aU} di kanan).`,
+              `1. Bentuk bilangan awal ${a}: tangan kiri bernilai ${aT} dan tangan kanan bernilai ${aU}.`,
               `2. Kurangi puluhan di tangan kiri: ${aT} − ${bT} = ${aT - bT}.`,
               needBorrow
                 ? `3. Satuan ${aU} < ${bU}, jadi pinjam 10 dari kiri (${aT - bT} → ${aT - bT - 10}), lalu hitung (10 + ${aU}) − ${bU} = ${10 + aU - bU}. Hasil = ${ans}.`
@@ -370,7 +389,7 @@ export function buildMistakeAnalysis(
           : `Jawabanmu (${chosenText}) belum tepat — hasil ${a} ÷ ${b} adalah ${ans}`,
         diagnosis: isCorrect
           ? `Pembagian ${a} ÷ ${b} berpasangan dengan ${b} × ${q} = ${a}.`
-          : `Ingat pembagian adalah kebalikan perkalian: cari bilangan yang jika dikalikan ${b} tepat menghasilkan ${a}, yaitu ${q} (${b} × ${q} = ${a}).`,
+          : `Ingat pembagian adalah kebalikan perkalian: cari bilangan yang jika dikalikan ${b} tepat menghasilkan ${a}, yaitu ${q}, karena ${b} × ${q} = ${a}.`,
         detailedBreakdown: [
           `1. Pegang pembagi ${b} di tangan kanan dengan melipat ${b - 5} jari (berdiri ${10 - b}).`,
           `2. Coba pasangan di tangan kiri: saat melipat ${q - 5} jari (angka ${q}), berdiri ${10 - q} jari.`,
@@ -394,15 +413,15 @@ export function buildMistakeAnalysis(
           ? `Benar! ${mode}(${a}, ${b}) = ${ans}`
           : `Jawabanmu (${chosenText}) belum tepat — ${mode}(${a}, ${b}) adalah ${ans}`,
         diagnosis: isSwapped
-          ? `Kamu tertukar antara KPK dan FPB! ${mode === 'KPK' ? `KPK adalah kelipatan (nilainya ≥ ${Math.max(a, b)}), bukan pembagi kecil.` : `FPB adalah faktor pembagi bersama (nilainya ≤ ${Math.min(a, b)}), bukan kelipatan besar.`}`
+          ? `Kamu tertukar antara KPK dan FPB! ${mode === 'KPK' ? `Nilai KPK adalah kelipatan (≥ ${Math.max(a, b)}), bukan pembagi kecil.` : `Nilai FPB adalah faktor pembagi bersama (≤ ${Math.min(a, b)}), bukan kelipatan besar.`}`
           : mode === 'KPK'
             ? `KPK(${a}, ${b}) adalah bilangan positif terkecil yang habis dibagi ${a} sekaligus habis dibagi ${b}, yaitu ${ans}.`
             : `FPB(${a}, ${b}) adalah pembagi terbesar yang sama-sama habis membagi ${a} dan ${b}, yaitu ${ans}.`,
         detailedBreakdown:
           mode === 'KPK'
             ? [
-                `1. Tulis kelipatan ${a}: ${a}, ${a * 2}, ${a * 3}, ${a * 4}...`,
-                `2. Tulis kelipatan ${b}: ${b}, ${b * 2}, ${b * 3}, ${b * 4}...`,
+                `1. Tulis kelipatan ${a} yaitu ${a}, ${a * 2}, ${a * 3}, ${a * 4}...`,
+                `2. Tulis kelipatan ${b} yaitu ${b}, ${b * 2}, ${b * 3}, ${b * 4}...`,
                 `3. Angka terkecil yang muncul di kedua daftar adalah ${ans}.`,
               ]
             : [
@@ -479,12 +498,12 @@ export function buildMistakeAnalysis(
         detailedBreakdown: [
           `1. Mulai dari ${a}: ${a < 0 ? `buka ${Math.abs(a)} jari KIRI (negatif)` : `buka ${a} jari KANAN (positif)`}.`,
           variant === 'sub' && b < 0
-            ? `2. Karena dikurangi negatif ${bStr}, ubah tanda menjadi +${Math.abs(b)} (tambah di sisi positif).`
+            ? `2. Karena dikurangi ${bStr}, ubah tanda menjadi +${Math.abs(b)} (tambah di sisi positif).`
             : `2. Operasi ${opStr} ${bStr} menggabungkan nilai positif dan negatif secara berpasangan.`,
           `3. Sisa jari yang tidak berpasangan menunjukkan hasil akhir: ${ans}.`,
         ],
         memoryTrick:
-          'Trik Bilangan Bulat: Kanan = Untung (+), Kiri = Utang (−). Jika melihat dua tanda minus berdekatan `− (−)`, ubah langsung jadi `+`!',
+          'Trik Bilangan Bulat: Kanan = Untung (+), Kiri = Utang (−). Jika tanda kurang bertemu bilangan negatif `− (−)`, ubah langsung jadi `+`!',
         exampleSimilar: `Contoh serupa: −6 + 4 = −2 (utang 6 dibayar 4, sisa utang 2); 3 − (−2) = 3 + 2 = 5.`,
       };
     }
@@ -644,11 +663,11 @@ export function buildMistakeAnalysis(
           : `Buka ${n} jari dan kalikan 2 berturut-turut untuk tiap jari: hasilnya adalah ${val}.`,
         detailedBreakdown: [
           `1. Pangkat ${n} berarti mengalikan angka 2 sebanyak ${n} kali berturut-turut.`,
-          `2. Naikkan nilai tiap jari (×2): ${Array.from({ length: n }, (_, i) => Math.pow(2, i + 1)).join(' → ')}.`,
+          `2. Naikkan nilai tiap jari bertahap mulai dari ${Array.from({ length: n }, (_, i) => Math.pow(2, i + 1)).join(' → ')}.`,
           `3. Hasil akhir 2${sup} = ${val}.`,
         ],
         memoryTrick:
-          'Trik Pangkat 2: Setiap membuka 1 jari baru, kalikan nilai sebelumnya dengan 2 (2 → 4 → 8 → 16 → 32 → 64). Jangan pernah kali 2 dengan pangkatnya!',
+          'Trik Pangkat 2: Setiap membuka 1 jari baru, kalikan nilai sebelumnya dengan 2, yaitu barisan 2 → 4 → 8 → 16 → 32 → 64. Jangan pernah kali 2 dengan pangkatnya!',
         exampleSimilar: `Contoh serupa: 2⁴ = 2 × 2 × 2 × 2 = 16 (4 jari).`,
       };
     }
@@ -688,7 +707,7 @@ export function buildMistakeAnalysis(
       const newPow = b + 1;
       const k = a * newPow;
       const integrand = formatTerm(k, b, false);
-      let diag = `Pada integral ∫ ${integrand} dx, naikkan pangkat satu tingkat (${b} + 1 = ${newPow}), lalu bagi koefisien (${k} ÷ ${newPow} = ${a}) dan tambah + C.`;
+      let diag = `Pada ∫ ${integrand} dx, naikkan pangkat satu tingkat (${b} + 1 = ${newPow}), lalu bagi koefisien (${k} ÷ ${newPow} = ${a}) dan tambah + C.`;
       if (!isCorrect) {
         if (chosenText === `${formatTerm(k, newPow, true)} + C`) {
           diag = `Pangkat sudah naik tepat menjadi ${newPow}, tetapi kamu LUPA membagi koefisien ${k} dengan pangkat baru (${k} ÷ ${newPow} = ${a})!`;
@@ -708,7 +727,7 @@ export function buildMistakeAnalysis(
           `4. Tambahkan konstanta + C sehingga menjadi ${ans}.`,
         ],
         memoryTrick:
-          'Mantra Jari Integral (∫ dx): Kebalikan turunan! "BUKA 1 jari pangkat (n + 1), lalu BAGI koefisien dengan pangkat baru itu, dan akhiri dengan + C".',
+          'Mantra Jari Integral: Kebalikan turunan! "BUKA 1 jari pangkat (n + 1), lalu BAGI koefisien dengan pangkat baru itu, dan akhiri dengan + C".',
         exampleSimilar: `Contoh serupa: ∫ 9x² dx → pangkat naik 2+1=3, koefisien 9÷3=3 → 3x³ + C.`,
       };
     }

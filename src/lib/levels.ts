@@ -40,7 +40,7 @@ export const LEVELS: LevelDef[] = [
     fase: 'Fase Fondasi',
     emoji: '🖐️',
     description:
-      'Kenali angka 1–10 serta penjumlahan dan pengurangan dasar menggunakan jari untuk melatih motorik halus.',
+      'Kenali angka 1–100 serta penjumlahan dan pengurangan dasar menggunakan jari untuk melatih motorik halus.',
     accent: 'rose',
     operations: [
       {
@@ -49,8 +49,8 @@ export const LEVELS: LevelDef[] = [
         symbol: '🔢',
         fase: 'Fondasi',
         category: 'Bilangan',
-        hint: 'Tunjukkan banyaknya jari untuk angka 1–10.',
-        range: { a: [1, 10], b: [0, 0] },
+        hint: 'Tunjukkan banyaknya jari untuk satuan 1–9, puluhan 10–90, hingga 100.',
+        range: { a: [1, 99], b: [0, 0] },
       },
       {
         id: 'addition',
@@ -445,6 +445,11 @@ export function generateProblem(
   }
 
   switch (op) {
+    case 'counting': {
+      const r = Math.random();
+      const a = r < 0.45 ? randInt(1, 10) : r < 0.8 ? randInt(11, 50) : randInt(51, 99);
+      return { a, b: 0 };
+    }
     case 'division': {
       const q = randInt(6, 10);
       const divisor = randInt(6, 10);

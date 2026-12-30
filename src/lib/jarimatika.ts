@@ -179,51 +179,228 @@ function wrapNum(result: number, steps: PoseStep[]): Solution {
   };
 }
 
-export function solveCounting(n: number): Solution {
-  const clamped = Math.max(1, Math.min(10, Math.floor(n)));
-  const steps: PoseStep[] = [
-    {
+function makeCountingPose(k: number, isEnd = false): PoseStep {
+  if (k === 0) {
+    return {
       left: FIST,
       right: FIST,
-      text: 'Posisi awal nol (0): kepalkan kedua tangan. Tangan kanan untuk satuan (1–9), tangan kiri untuk puluhan (10–90).',
+      text: 'Posisi awal angka 0: kepalkan kedua tangan. Tangan kanan untuk satuan 1 sampai 9, tangan kiri untuk puluhan 10 sampai 90.',
       highlight: 'both',
       leftLabel: '0',
       rightLabel: '0',
-    },
-  ];
+    };
+  }
+  if (k === 100) {
+    return {
+      left: FIST,
+      right: FIST,
+      text: 'Angka 100: kedua tangan penuh di angka 99, lalu tutup semua jari sebagai tanda berpindah ke satu ratusan yaitu 100.',
+      highlight: 'both',
+      leftLabel: '100',
+      rightLabel: '1 Ratusan',
+    };
+  }
+  const t = Math.floor(k / 10);
+  const u = k % 10;
+  const hands = numberToHands(k);
+  const leftLabel = t > 0 ? String(t * 10) : '';
+  const rightLabel = String(u);
 
-  const countText: Record<number, string> = {
-    1: 'Satu (1)! Angkat jari telunjuk tangan kanan.',
-    2: 'Dua (2)! Tambah jari tengah tangan kanan.',
-    3: 'Tiga (3)! Tambah jari manis tangan kanan.',
-    4: 'Empat (4)! Tambah jari kelingking kanan — keempat jari kecil terbuka.',
-    5: 'Lima (5)! Aturan Jarimatika: tutup empat jari kecil tadi, lalu angkat IBU JARI kanan saja sebagai nilai 5.',
-    6: 'Enam (6)! Ibu jari (5) tetap terbuka, ditambah jari telunjuk (1).',
-    7: 'Tujuh (7)! Tambah jari tengah tangan kanan (5 + 2 = 7).',
-    8: 'Delapan (8)! Tambah jari manis tangan kanan (5 + 3 = 8).',
-    9: 'Sembilan (9)! Tambah jari kelingking sehingga kelima jari tangan kanan terbuka (5 + 4 = 9).',
+  const unitDescriptions: Record<number, string> = {
+    1: 'Angka 1: angkat jari telunjuk tangan kanan.',
+    2: 'Angka 2: tambah jari tengah tangan kanan.',
+    3: 'Angka 3: tambah jari manis tangan kanan.',
+    4: 'Angka 4: tambah jari kelingking tangan kanan.',
+    5: 'Angka 5: tutup empat jari kecil lalu angkat ibu jari kanan saja.',
+    6: 'Angka 6: ibu jari kanan bernilai 5 tetap terbuka, ditambah jari telunjuk.',
+    7: 'Angka 7: tambah jari tengah tangan kanan.',
+    8: 'Angka 8: tambah jari manis tangan kanan.',
+    9: 'Angka 9: tambah jari kelingking sehingga kelima jari kanan terbuka.',
   };
 
-  const upperUnit = Math.min(9, clamped);
-  for (let k = 1; k <= upperUnit; k++) {
-    steps.push({
-      left: FIST,
-      right: digitToFingers(k),
-      text: countText[k],
-      highlight: 'right',
-      leftLabel: '',
-      rightLabel: String(k),
-    });
+  let text = '';
+  let highlight: 'left' | 'right' | 'both' = t > 0 && u > 0 ? 'both' : t > 0 ? 'left' : 'right';
+
+  if (k <= 9) {
+    text = unitDescriptions[k];
+  } else if (k === 10) {
+    text =
+      'Angka 10: tangan kanan maksimal di angka 9, maka tutup semua jari kanan lalu buka jari telunjuk kiri bernilai 10.';
+    highlight = 'both';
+  } else if (u === 0) {
+    if (t === 5) {
+      text =
+        'Angka 50: tutup seluruh jari kanan dan empat jari kecil kiri, lalu angkat ibu jari kiri saja bernilai 50.';
+    } else {
+      text = `Angka ${k}: tutup jari kanan dan tambah satu jari puluhan di tangan kiri sehingga bernilai ${k}.`;
+    }
+    highlight = 'left';
+  } else if (u === 1) {
+    text = `Angka ${k}: puluhan kiri tetap ${t * 10}, lalu angkat jari telunjuk kanan.`;
+    highlight = 'right';
+  } else if (u === 2) {
+    text = `Angka ${k}: tambah jari tengah tangan kanan.`;
+    highlight = 'right';
+  } else if (u === 3) {
+    text = `Angka ${k}: tambah jari manis tangan kanan.`;
+    highlight = 'right';
+  } else if (u === 4) {
+    text = `Angka ${k}: tambah jari kelingking tangan kanan.`;
+    highlight = 'right';
+  } else if (u === 5) {
+    text = `Angka ${k}: tutup empat jari kecil kanan lalu angkat ibu jari kanan bernilai 5.`;
+    highlight = 'right';
+  } else if (u === 6) {
+    text = `Angka ${k}: ibu jari kanan tetap terbuka, tambah jari telunjuk kanan.`;
+    highlight = 'right';
+  } else if (u === 7) {
+    text = `Angka ${k}: tambah jari tengah tangan kanan.`;
+    highlight = 'right';
+  } else if (u === 8) {
+    text = `Angka ${k}: tambah jari manis tangan kanan.`;
+    highlight = 'right';
+  } else {
+    text = `Angka ${k}: tambah jari kelingking hingga lima jari kanan terbuka penuh.`;
+    highlight = 'right';
   }
 
-  if (clamped === 10) {
+  if (isEnd && k > 10 && k < 100 && u > 0) {
+    text += ` Totalnya ${t * 10} ditambah ${u} menjadi ${k}.`;
+  }
+
+  return {
+    left: hands.left,
+    right: hands.right,
+    text,
+    highlight,
+    leftLabel,
+    rightLabel,
+  };
+}
+
+export function solveCounting(n: number, variant?: string): Solution {
+  if (variant === 'tens') {
+    const steps: PoseStep[] = [makeCountingPose(0)];
+    for (let t = 1; t <= 9; t++) {
+      const val = t * 10;
+      const hands = numberToHands(val);
+      const tenMsg: Record<number, string> = {
+        10: 'Puluhan 10: angkat jari telunjuk tangan kiri.',
+        20: 'Puluhan 20: tambah jari tengah tangan kiri.',
+        30: 'Puluhan 30: tambah jari manis tangan kiri.',
+        40: 'Puluhan 40: tambah jari kelingking tangan kiri.',
+        50: 'Puluhan 50: tutup empat jari kecil kiri, lalu angkat ibu jari kiri saja bernilai 50.',
+        60: 'Puluhan 60: ibu jari kiri bernilai 50 tetap terbuka, tambah telunjuk kiri.',
+        70: 'Puluhan 70: tambah jari tengah tangan kiri.',
+        80: 'Puluhan 80: tambah jari manis tangan kiri.',
+        90: 'Puluhan 90: tambah jari kelingking hingga kelima jari kiri terbuka penuh.',
+      };
+      steps.push({
+        left: hands.left,
+        right: FIST,
+        text: tenMsg[val],
+        highlight: 'left',
+        leftLabel: String(val),
+        rightLabel: '0',
+      });
+    }
+    steps.push(makeCountingPose(100, true));
+    return wrapNum(100, steps);
+  }
+
+  if (variant === 'full100') {
+    const steps: PoseStep[] = [makeCountingPose(0)];
+    for (let k = 1; k <= 100; k++) {
+      steps.push(makeCountingPose(k, k === 100));
+    }
+    return wrapNum(100, steps);
+  }
+
+  if (variant && variant.startsWith('decade:')) {
+    const startRaw = parseInt(variant.slice('decade:'.length), 10);
+    const start = Number.isFinite(startRaw) ? Math.max(1, Math.min(91, startRaw)) : 11;
+    const end = Math.min(100, start + 9);
+    const baseTen = Math.max(0, start - 1);
+    const steps: PoseStep[] = [];
+    if (baseTen === 0) {
+      steps.push(makeCountingPose(0));
+    } else {
+      const h = numberToHands(baseTen);
+      steps.push({
+        left: h.left,
+        right: h.right,
+        text: `Mulai dari angka ${baseTen}: tangan kiri menunjukkan puluhan ${baseTen}, tangan kanan tertutup.`,
+        highlight: 'left',
+        leftLabel: String(baseTen),
+        rightLabel: '0',
+      });
+    }
+    for (let k = start; k <= end; k++) {
+      steps.push(makeCountingPose(k, k === end));
+    }
+    return wrapNum(end, steps);
+  }
+
+  const clamped = Math.max(1, Math.min(100, Math.floor(n)));
+  const steps: PoseStep[] = [makeCountingPose(0)];
+
+  if (clamped <= 10) {
+    for (let k = 1; k <= clamped; k++) {
+      steps.push(makeCountingPose(k, k === clamped));
+    }
+    return wrapNum(clamped, steps);
+  }
+
+  if (clamped === 100) {
     steps.push({
-      left: digitToFingers(1),
+      left: digitToFingers(9),
       right: FIST,
-      text: 'Sepuluh (10)! Karena tangan kanan maksimal 9, tutup semua jari tangan kanan (0) dan buka jari telunjuk tangan kiri sebagai puluhan 10.',
+      text: 'Buka kelima jari tangan kiri sebagai puluhan 90.',
       highlight: 'left',
-      leftLabel: '10',
+      leftLabel: '90',
       rightLabel: '0',
+    });
+    steps.push({
+      left: digitToFingers(9),
+      right: digitToFingers(9),
+      text: 'Buka kelima jari tangan kanan sebagai satuan 9 sehingga mencapai angka maksimal 99.',
+      highlight: 'both',
+      leftLabel: '90',
+      rightLabel: '9',
+    });
+    steps.push(makeCountingPose(100, true));
+    return wrapNum(100, steps);
+  }
+
+  const t = Math.floor(clamped / 10);
+  const u = clamped % 10;
+  steps.push({
+    left: digitToFingers(t),
+    right: FIST,
+    text:
+      t === 5
+        ? 'Langkah puluhan: angkat ibu jari kiri saja bernilai 50.'
+        : t > 5
+          ? `Langkah puluhan: buka ibu jari kiri bernilai 50 dan ${t - 5} jari kiri lainnya sehingga bernilai ${t * 10}.`
+          : `Langkah puluhan: buka ${t} jari tangan kiri sehingga bernilai ${t * 10}.`,
+    highlight: 'left',
+    leftLabel: String(t * 10),
+    rightLabel: '0',
+  });
+
+  if (u > 0) {
+    steps.push({
+      left: digitToFingers(t),
+      right: digitToFingers(u),
+      text:
+        u === 5
+          ? `Langkah satuan: angkat ibu jari kanan bernilai 5. Gabungan ${t * 10} dan 5 adalah ${clamped}.`
+          : u > 5
+            ? `Langkah satuan: buka ibu jari kanan bernilai 5 dan ${u - 5} jari kanan lainnya bernilai ${u}. Jadi totalnya ${clamped}.`
+            : `Langkah satuan: buka ${u} jari tangan kanan bernilai ${u}. Gabungan ${t * 10} dan ${u} adalah ${clamped}.`,
+      highlight: 'both',
+      leftLabel: String(t * 10),
+      rightLabel: String(u),
     });
   }
 
@@ -238,7 +415,7 @@ export function solveAddition(a: number, b: number): Solution {
   steps.push({
     left: FIST,
     right: FIST,
-    text: `Posisi awal penjumlahan ${a} + ${b}: kedua tangan terkepal (0). Tangan kiri = puluhan, tangan kanan = satuan.`,
+    text: `Posisi awal penjumlahan ${a} + ${b}: kedua tangan terkepal pada angka 0. Tangan kiri untuk puluhan, tangan kanan untuk satuan.`,
     highlight: 'both',
     leftLabel: '0',
     rightLabel: '0',
@@ -259,11 +436,11 @@ export function solveAddition(a: number, b: number): Solution {
   if (a <= 9 && b <= 5 && result <= 10) {
     for (let k = a + 1; k <= result; k++) {
       const h = numberToHands(k);
-      let msg = `Tambah 1 jari kanan → menjadi ${k}.`;
+      let msg = `Tambah 1 jari kanan menjadi ${k}.`;
       if (k === 5) {
-        msg = 'Tambah 1 jadi 5! Tutup 4 jari kecil dan angkat ibu jari kanan saja (nilai 5).';
+        msg = 'Tambah 1 jadi 5! Tutup 4 jari kecil dan angkat ibu jari kanan saja bernilai 5.';
       } else if (k === 10) {
-        msg = 'Tambah 1 jadi 10! Tutup tangan kanan (0) dan buka jari telunjuk tangan kiri (puluhan 10).';
+        msg = 'Tambah 1 jadi 10! Tutup tangan kanan lalu buka jari telunjuk kiri untuk puluhan 10.';
       }
       if (k === result) {
         msg += ` Jadi ${a} + ${b} = ${result}.`;
@@ -327,7 +504,7 @@ export function solveSubtraction(a: number, b: number): Solution {
   steps.push({
     left: FIST,
     right: FIST,
-    text: `Posisi awal pengurangan ${a} − ${b}: kedua tangan terkepal (0). Tangan kiri = puluhan, tangan kanan = satuan.`,
+    text: `Posisi awal pengurangan ${a} − ${b}: kedua tangan terkepal pada angka 0. Tangan kiri untuk puluhan, tangan kanan untuk satuan.`,
     highlight: 'both',
     leftLabel: '0',
     rightLabel: '0',
@@ -349,13 +526,13 @@ export function solveSubtraction(a: number, b: number): Solution {
     for (let k = a - 1; k >= result; k--) {
       const prev = k + 1;
       const h = numberToHands(k);
-      let msg = `Kurangi 1 jari kanan → tersisa ${k}.`;
+      let msg = `Kurangi 1 jari kanan hingga tersisa ${k}.`;
       if (prev === 10 && k === 9) {
-        msg = 'Kurangi 1 dari 10 → 9: tutup telunjuk kiri (10) dan buka kelima jari tangan kanan (9).';
+        msg = 'Kurangi 1 dari 10 menjadi 9: tutup telunjuk kiri dan buka kelima jari tangan kanan.';
       } else if (prev === 5 && k === 4) {
-        msg = 'Kurangi 1 dari 5 → 4: tutup ibu jari kanan (5), lalu buka keempat jari kecil = 4.';
+        msg = 'Kurangi 1 dari 5 menjadi 4: tutup ibu jari kanan lalu buka keempat jari kecil.';
       } else if (k === 0) {
-        msg = 'Kurangi 1 lagi → 0 (kedua tangan tertutup).';
+        msg = 'Kurangi 1 lagi menjadi 0, kedua tangan tertutup.';
       }
       if (k === result) {
         msg += ` Jadi ${a} − ${b} = ${result}.`;
@@ -624,7 +801,7 @@ export function solveKpkFpb(a: number, b: number, variant = 'kpk'): Solution {
       {
         left: digitToFingers(Math.min(9, a)),
         right: FIST,
-        text: `Bilangan pertama = ${a} (tangan kiri ${a} jari). Daftar kelipatan ${a}: ${multA}.`,
+        text: `Bilangan pertama = ${a} (tangan kiri ${a} jari). Daftar kelipatan ${a} yaitu ${multA}.`,
         highlight: 'left',
         leftLabel: a,
         rightLabel: '',
@@ -632,7 +809,7 @@ export function solveKpkFpb(a: number, b: number, variant = 'kpk'): Solution {
       {
         left: bHands.left,
         right: bHands.right,
-        text: `Bilangan kedua = ${b} (kelipatan ${b}: ${multB}). Kelipatan persekutuan terkecil yang sama adalah ${l}.`,
+        text: `Bilangan kedua = ${b} (kelipatan ${b} yaitu ${multB}). Kelipatan persekutuan terkecil yang sama adalah ${l}.`,
         highlight: 'both',
         leftLabel: b >= 10 ? Math.floor(b / 10) * 10 : '',
         rightLabel: b >= 10 ? b % 10 : b,
@@ -1094,7 +1271,7 @@ export function solveExponentLog(exp: number, _b: number, variant = 'pow2'): Sol
       {
         left: valHands.left,
         right: valHands.right,
-        text: `Target nilai adalah ${val} (${Math.floor(val / 10) ? `${Math.floor(val / 10) * 10} di kiri + ` : ''}${val % 10} di kanan). Mulai kalikan 2 sambil mengangkat 1 jari per langkah.`,
+        text: `Target nilai adalah ${val}, ditunjukkan oleh ${Math.floor(val / 10) ? `${Math.floor(val / 10) * 10} di kiri dan ` : ''}${val % 10} di kanan. Mulai kalikan 2 sambil mengangkat 1 jari per langkah.`,
         highlight: 'both',
         leftLabel: `²log(${val})`,
         rightLabel: '?',
@@ -1237,7 +1414,7 @@ export function solveCalculusIntegral(m: number, n: number): Solution {
       {
         left: FIST,
         right: FIST,
-        text: `Posisi awal integral ∫ ${integrandTerm} dx: kedua tangan terkepal (0). Tangan kiri untuk pangkat, tangan kanan untuk koefisien hasil.`,
+        text: `Posisi awal ∫ ${integrandTerm} dx: kedua tangan terkepal pada angka 0. Tangan kiri untuk pangkat, tangan kanan untuk koefisien hasil.`,
         highlight: 'both',
         leftLabel: '0',
         rightLabel: '0',
@@ -1326,7 +1503,7 @@ export function solveDynamicTemplate(
         {
           left: digitToFingers(0),
           right: digitToFingers(n),
-          text: `Buka ${n} jari tangan kanan untuk menghitung perkalian mundur ${n} × ${n - 1} × … × 1.`,
+          text: `Buka ${n} jari tangan kanan untuk menghitung perkalian mundur ${Array.from({ length: n }, (_, i) => n - i).join(' × ')}.`,
           highlight: 'right',
           leftLabel: '',
           rightLabel: `${n}!`,
@@ -1449,7 +1626,7 @@ export function solve(
   }
   switch (op) {
     case 'counting':
-      return solveCounting(a);
+      return solveCounting(a, variant);
     case 'addition':
       return solveAddition(a, b);
     case 'subtraction':
@@ -1513,8 +1690,15 @@ export function formatProblem(
     }
   }
   switch (op) {
-    case 'counting':
+    case 'counting': {
+      if (variant === 'tens') return 'Puluhan 10–100';
+      if (variant === 'full100') return 'Berhitung 1–100';
+      if (variant?.startsWith('decade:')) {
+        const start = parseInt(variant.slice('decade:'.length), 10) || 11;
+        return `Berhitung ${start}–${Math.min(100, start + 9)}`;
+      }
       return `Hitung: ${a}`;
+    }
     case 'addition':
       return `${a} + ${b}${eq}`;
     case 'subtraction':
