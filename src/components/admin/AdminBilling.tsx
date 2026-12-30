@@ -563,13 +563,17 @@ export const AdminBilling: React.FC<Props> = ({
                           }}
                           className="w-28 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white"
                         />
+                      ) : p.code === 'school_flat' ? (
+                        `${formatIDR(p.per_seat_annual_idr)}/sekolah`
                       ) : p.account_type === 'school' ? (
                         `${formatIDR(p.per_seat_annual_idr)}/kursi`
                       ) : (
                         formatIDR(p.annual_idr)
                       )}
                     </td>
-                    <td className="px-3 py-3">{p.min_seats}</td>
+                    <td className="px-3 py-3">
+                      {p.code === 'school_flat' ? '160 (Flat)' : p.min_seats}
+                    </td>
                     <td className="px-3 py-3">
                       {isEditing ? (
                         <input
@@ -583,6 +587,8 @@ export const AdminBilling: React.FC<Props> = ({
                           }
                           className="w-24 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white"
                         />
+                      ) : p.code === 'school_flat' ? (
+                        `${formatIDR(p.cogs_ai_monthly_idr)}/sekolah`
                       ) : (
                         `${formatIDR(p.cogs_ai_monthly_idr)}/kursi`
                       )}

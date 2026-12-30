@@ -121,6 +121,14 @@ export function Home() {
             >
               💎 Paket &amp; Upgrade
             </button>
+            {(profile?.role === 'teacher' || profile?.role === 'school_admin') && (
+              <Link
+                to="/school"
+                className="rounded-xl border border-cyan-400/50 bg-cyan-500/15 px-5 py-3 font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              >
+                🏫 Panel Guru / Sekolah
+              </Link>
+            )}
           </div>
         </div>
 
@@ -424,14 +432,18 @@ export function Home() {
                   </div>
                   <h3 className="mt-2 text-base font-bold text-white">{plan.name}</h3>
                   <p className="mt-1 text-lg font-black text-emerald-400">
-                    {plan.account_type === 'school'
-                      ? `Rp ${plan.per_seat_annual_idr.toLocaleString('id-ID')}/kursi/thn`
-                      : `Rp ${plan.monthly_idr.toLocaleString('id-ID')}/bln`}
+                    {plan.code === 'school_flat'
+                      ? `Rp ${plan.per_seat_annual_idr.toLocaleString('id-ID')}/thn`
+                      : plan.account_type === 'school'
+                        ? `Rp ${plan.per_seat_annual_idr.toLocaleString('id-ID')}/kursi/thn`
+                        : `Rp ${plan.monthly_idr.toLocaleString('id-ID')}/bln`}
                   </p>
                   <p className="text-[11px] text-slate-400">
-                    {plan.account_type === 'school'
-                      ? `Min. ${plan.min_seats} kursi · Bisa DP 50%`
-                      : `Tahunan: Rp ${plan.annual_idr.toLocaleString('id-ID')}`}
+                    {plan.code === 'school_flat'
+                      ? '150 Siswa + 10 Guru • Bisa DP 50%'
+                      : plan.account_type === 'school'
+                        ? `Min. ${plan.min_seats} kursi • Bisa DP 50%`
+                        : `Tahunan: Rp ${plan.annual_idr.toLocaleString('id-ID')}`}
                   </p>
                   <ul className="mt-3 space-y-1 text-xs text-slate-300">
                     {plan.features.slice(0, 2).map((f) => (

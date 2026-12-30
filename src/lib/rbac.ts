@@ -2,6 +2,7 @@ export type UserRole =
   | 'guest'
   | 'student'
   | 'parent'
+  | 'general'
   | 'teacher'
   | 'school_admin'
   | 'admin';
@@ -17,7 +18,7 @@ export interface AccountCategorySpec {
   subtitle: string;
   loginMethods: string[];
   roles: Array<{
-    id: Extract<UserRole, 'student' | 'parent' | 'teacher' | 'school_admin'>;
+    id: Extract<UserRole, 'student' | 'parent' | 'general' | 'teacher' | 'school_admin'>;
     label: string;
     description: string;
     rights: string[];
@@ -97,10 +98,20 @@ export const APK_ACCOUNT_CATEGORIES: AccountCategorySpec[] = [
           'Atur tempo suara tenang & pendampingan aman bagi anak',
         ],
       },
+      {
+        id: 'general',
+        label: 'Pengguna Umum / Dewasa',
+        description: 'Mahasiswa, persiapan tes TPA/CPNS/UTBK, profesional, atau tutor privat.',
+        rights: [
+          'Akses lintas fase termasuk Perkalian Basis 100/200, Trigonometri, & Kalkulus',
+          'Latihan kecepatan berhitung untuk ujian TPA, CPNS, BUMN, & UTBK',
+          'AI Companion Kak Nara & Kak Raka untuk tanya jawab konsep cepat',
+        ],
+      },
     ],
     highlights: [
       'Daftar Cepat dengan Akun Gmail',
-      'Mode Ramah Anak (PAUD & SD Terpandu)',
+      'Cocok untuk Pelajar, Orang Tua, & Umum/TPA',
       'Progres Tersimpan di Akun Pribadi',
     ],
   },
@@ -109,6 +120,7 @@ export const APK_ACCOUNT_CATEGORIES: AccountCategorySpec[] = [
 export const APK_ROLES_ONLY = [
   'student',
   'parent',
+  'general',
   'teacher',
   'school_admin',
 ] as const;
@@ -162,6 +174,20 @@ export const ROLES: RoleMeta[] = [
       'Kontrol Tempo Suara & AI Companion',
     ],
     accentClass: 'border-rose-400/40 bg-rose-500/10 text-rose-200',
+  },
+  {
+    id: 'general',
+    label: 'Pengguna Umum / Dewasa',
+    badge: 'Umum & TPA',
+    emoji: '🌟',
+    summary: 'Mahasiswa, persiapan tes CPNS/TPA/UTBK, pembelajar dewasa, atau tutor mandiri.',
+    allowedLevels: ['paud', 'sd', 'smp', 'sma', 'umum'],
+    permissions: [
+      'Akses penuh Perkalian Cepat, Logaritma, Trigonometri & Kalkulus',
+      'Latihan Kecepatan Berhitung (ms) untuk Tes TPA / CPNS / SNBT',
+      'AI Companion Kak Nara & Pembaruan Modul Belajar',
+    ],
+    accentClass: 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200',
   },
   {
     id: 'teacher',

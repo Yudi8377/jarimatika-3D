@@ -14,6 +14,7 @@ export interface Profile {
   account_type: AccountType;
   auth_provider_hint: string;
   school_license_code: string | null;
+  classroom_code?: string | null;
   created_at: string;
 }
 
@@ -95,10 +96,33 @@ export async function updateProfileSettings(
     organization?: string;
     account_type?: AccountType;
     school_license_code?: string | null;
+    classroom_code?: string | null;
   },
 ) {
   const { error } = await supabase.from('profiles').update(patch).eq('id', userId);
   if (error) throw error;
+}
+
+export async function joinSchoolClassroom(classCode: string): Promise<{
+  joined: boolean;
+  reason?: string;
+  class_name?: string;
+  class_code?: string;
+  school_name?: string;
+  school_license_code?: string;
+}> {
+  const clean = classCode.trim().toUpperCase();
+  if (!clean) return { joined: false, reason: 'Masukkan kode kelas dari guru Anda.' };
+  const { data, error } = await supabase.rpc('join_school_classroom', { p_class_code: clean });
+  if (error) return { joined: false, reason: error.message };
+  return (data ?? { joined: false, reason: 'Gagal bergabung ke kelas.' }) as {
+    joined: boolean;
+    reason?: string;
+    class_name?: string;
+    class_code?: string;
+    school_name?: string;
+    school_license_code?: string;
+  };
 }
 
 export async function sendPasswordReset(email: string) {

@@ -114,7 +114,7 @@ export interface AdminUserAccount {
   id: string;
   display_name: string;
   account_type: 'school' | 'personal';
-  role: 'student' | 'parent' | 'teacher' | 'school_admin' | 'enterprise_admin';
+  role: 'student' | 'parent' | 'general' | 'teacher' | 'school_admin' | 'enterprise_admin';
   education_level: 'paud' | 'sd' | 'smp' | 'sma' | 'umum';
   organization: string;
   license_tier: 'free' | 'pro' | 'school' | 'enterprise';
@@ -150,7 +150,7 @@ export interface EnterpriseSnapshot {
   auditLogs: AuditLog[];
 }
 
-const SANDBOX_STORAGE_KEY = 'jarimatika_enterprise_sandbox_v1';
+const SANDBOX_STORAGE_KEY = 'jarimatika_enterprise_sandbox_v2';
 
 function createDefaultSandbox(): EnterpriseSnapshot {
   return {
@@ -569,15 +569,15 @@ function createDefaultSandbox(): EnterpriseSnapshot {
         plan_code: 'school_sd',
         billing_cycle: 'school_dp50',
         seats: 120,
-        dpp_idr: 15000000,
-        ppn_11_idr: 1650000,
-        total_billed_idr: 16650000,
-        paid_now_idr: 8325000,
-        receivable_due_idr: 8325000,
+        dpp_idr: 18000000,
+        ppn_11_idr: 1980000,
+        total_billed_idr: 19980000,
+        paid_now_idr: 9990000,
+        receivable_due_idr: 9990000,
         gateway_fee_idr: 0,
-        cogs_ai_reserve_idr: 1440000,
-        sales_commission_idr: 750000,
-        net_margin_idr: 12810000,
+        cogs_ai_reserve_idr: 2160000,
+        sales_commission_idr: 900000,
+        net_margin_idr: 14940000,
         channel_code: 'BCA_TRANSFER',
         payment_ref: 'TRF-BCA-BOS-88412',
         status: 'Waiting Verification',
@@ -585,24 +585,24 @@ function createDefaultSandbox(): EnterpriseSnapshot {
       },
       {
         id: 'ord-2',
-        invoice_no: 'INV-20261229-SMA02',
+        invoice_no: 'INV-20261229-UMUM02',
         buyer_name: 'Nadia Putri',
-        buyer_email: 'nadia.sma@gmail.com',
-        organization: 'Personal SMA',
+        buyer_email: 'nadia.umum@gmail.com',
+        organization: 'Pengguna Umum / SNBT',
         account_type: 'personal',
-        education_level: 'sma',
+        education_level: 'umum',
         plan_code: 'personal_sma',
         billing_cycle: 'annual',
         seats: 1,
-        dpp_idr: 441441,
-        ppn_11_idr: 48559,
-        total_billed_idr: 490000,
-        paid_now_idr: 490000,
+        dpp_idr: 531532,
+        ppn_11_idr: 58468,
+        total_billed_idr: 590000,
+        paid_now_idr: 590000,
         receivable_due_idr: 0,
-        gateway_fee_idr: 3430,
-        cogs_ai_reserve_idr: 48000,
+        gateway_fee_idr: 4130,
+        cogs_ai_reserve_idr: 60000,
         sales_commission_idr: 0,
-        net_margin_idr: 390011,
+        net_margin_idr: 467402,
         channel_code: 'GOPAY_QRIS',
         payment_ref: 'QRIS-GP-991042',
         status: 'Waiting Verification',

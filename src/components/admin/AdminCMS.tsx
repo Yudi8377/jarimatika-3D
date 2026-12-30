@@ -11,7 +11,7 @@ interface Props {
   onPublishRelease: (rel: Omit<SoftwareRelease, 'id' | 'released_at'>) => Promise<void>;
 }
 
-const ALL_ROLES = ['guest', 'student', 'parent', 'teacher', 'school_admin', 'enterprise_admin'];
+const ALL_ROLES = ['guest', 'student', 'parent', 'general', 'teacher', 'school_admin', 'enterprise_admin'];
 const ALL_LEVELS = ['paud', 'sd', 'smp', 'sma', 'umum'];
 
 export function AdminCMS({

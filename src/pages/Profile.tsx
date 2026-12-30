@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   useSession,
   fetchProfile,
   fetchProgress,
+  joinSchoolClassroom,
   updateProfileSettings,
   updateUserPassword,
   verifySchoolLicense,
@@ -64,6 +66,8 @@ export function Profile() {
   const [pwSaving, setPwSaving] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [orders, setOrders] = useState<BillingOrder[]>([]);
+  const [classCodeInput, setClassCodeInput] = useState('');
+  const [classJoinMsg, setClassJoinMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -169,6 +173,23 @@ export function Profile() {
     }
   }
 
+  async function handleJoinClass() {
+    if (!user || !classCodeInput.trim()) return;
+    setClassJoinMsg(null);
+    const res = await joinSchoolClassroom(classCodeInput);
+    if (res.joined) {
+      const p = await fetchProfile(user.id);
+      setProfile(p);
+      setAccountType(p?.account_type === 'school' ? 'school' : 'personal');
+      setOrganization(p?.organization ?? '');
+      setLicenseCode(p?.school_license_code ?? '');
+      setClassJoinMsg(`Berhasil masuk kelas "${res.class_name}" (${res.school_name}).`);
+      setClassCodeInput('');
+    } else {
+      setClassJoinMsg(`⚠️ ${res.reason}`);
+    }
+  }
+
   const roleMeta = getRoleMeta(profile?.role ?? role);
 
   return (
@@ -227,7 +248,7 @@ export function Profile() {
             onChange={(e) => {
               const next = e.target.value as AccountType;
               setAccountType(next);
-              if (next === 'school' && role === 'parent') setRole('student');
+              if (next === 'school' && (role === 'parent' || role === 'general')) setRole('student');
               if (next === 'personal' && (role === 'teacher' || role === 'school_admin')) {
                 setRole('student');
               }
@@ -239,7 +260,11 @@ export function Profile() {
           </select>
           <select
             value={role}
-            onChange={(e) => setRole(e.target.value)}
+            onChange={(e) => {
+              const nextRole = e.target.value;
+              setRole(nextRole);
+              if (nextRole === 'general') setEducationLevel('umum');
+            }}
             className="rounded-lg border border-slate-600 bg-slate-900/80 px-3 py-2 text-sm text-white outline-none focus:border-brand-400"
           >
             {accountType === 'school' ? (
@@ -252,6 +277,7 @@ export function Profile() {
               <>
                 <option value="student">🎓 Pelajar Mandiri</option>
                 <option value="parent">👨‍👩‍👧 Orang Tua / Wali</option>
+                <option value="general">🌟 Pengguna Umum / Dewasa</option>
               </>
             )}
           </select>
@@ -275,27 +301,60 @@ export function Profile() {
         </div>
 
         {accountType === 'school' && (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-cyan-400/20 bg-cyan-950/20 p-3 text-xs">
+          <div className="space-y-2 rounded-xl border border-cyan-400/20 bg-cyan-950/20 p-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={licenseCode}
+                onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                placeholder="Kode Lisensi Sekolah (mis. JRM-SCH-2026-SMAN5B)"
+                className="flex-1 rounded-lg border border-slate-600 bg-slate-900/70 px-3 py-1.5 font-mono text-white"
+              />
+              <button
+                type="button"
+                onClick={handleVerifyLicense}
+                className="rounded-lg bg-cyan-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-cyan-400"
+              >
+                Verifikasi Kode
+              </button>
+              {(role === 'teacher' || role === 'school_admin') && (
+                <Link
+                  to="/school"
+                  className="rounded-lg bg-emerald-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-emerald-400"
+                >
+                  🏫 Buka Panel Guru / Operator →
+                </Link>
+              )}
+              {licenseStatus && (
+                <span className={licenseStatus.valid ? 'text-emerald-300' : 'text-rose-300'}>
+                  {licenseStatus.valid
+                    ? `✅ ${licenseStatus.holder_name} (${licenseStatus.plan_tier})`
+                    : `⚠️ ${licenseStatus.reason}`}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Gabung Kelas Guru untuk Siswa */}
+        {role === 'student' && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-900/50 p-3 text-xs">
             <input
-              value={licenseCode}
-              onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
-              placeholder="Kode Lisensi Sekolah (mis. JRM-SCH-2026-SMAN5B)"
+              value={classCodeInput}
+              onChange={(e) => setClassCodeInput(e.target.value.toUpperCase())}
+              placeholder="Punya Kode Kelas dari Guru? (cth: KLS-SDN01-4A)"
               className="flex-1 rounded-lg border border-slate-600 bg-slate-900/70 px-3 py-1.5 font-mono text-white"
             />
             <button
               type="button"
-              onClick={handleVerifyLicense}
-              className="rounded-lg bg-cyan-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-cyan-400"
+              onClick={handleJoinClass}
+              className="rounded-lg bg-brand-500 px-3 py-1.5 font-bold text-white hover:bg-brand-400"
             >
-              Verifikasi Kode
+              Gabung Kelas Guru
             </button>
-            {licenseStatus && (
-              <span className={licenseStatus.valid ? 'text-emerald-300' : 'text-rose-300'}>
-                {licenseStatus.valid
-                  ? `✅ ${licenseStatus.holder_name} (${licenseStatus.plan_tier})`
-                  : `⚠️ ${licenseStatus.reason}`}
-              </span>
+            {profile?.classroom_code && (
+              <span className="text-emerald-300">✓ Terdaftar di kelas: {profile.classroom_code}</span>
             )}
+            {classJoinMsg && <span className="text-cyan-200">{classJoinMsg}</span>}
           </div>
         )}
 

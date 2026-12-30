@@ -271,14 +271,18 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
                         </span>
                       </div>
                       <p className="mt-1.5 text-base font-extrabold text-emerald-400">
-                        {plan.account_type === 'school'
-                          ? `${formatRp(plan.per_seat_annual_idr)} / kursi / thn`
-                          : `${formatRp(plan.monthly_idr)} / bln`}
+                        {plan.code === 'school_flat'
+                          ? `${formatRp(plan.per_seat_annual_idr)} / sekolah / thn`
+                          : plan.account_type === 'school'
+                            ? `${formatRp(plan.per_seat_annual_idr)} / kursi / thn`
+                            : `${formatRp(plan.monthly_idr)} / bln`}
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        {plan.account_type === 'school'
-                          ? `Min. ${plan.min_seats} kursi • PPN 11%`
-                          : `Tahunan: ${formatRp(plan.annual_idr)} (Hemat 2 bln)`}
+                        {plan.code === 'school_flat'
+                          ? 'Paket Flat 150 Siswa + 10 Guru • PPN 11%'
+                          : plan.account_type === 'school'
+                            ? `Min. ${plan.min_seats} kursi • PPN 11%`
+                            : `Tahunan: ${formatRp(plan.annual_idr)} (Hemat ~25%)`}
                       </p>
                       <ul className="mt-2 space-y-0.5 text-[11px] text-slate-300">
                         {plan.features.slice(0, 2).map((f) => (
@@ -348,20 +352,31 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
                 </div>
 
                 {accountTab === 'school' ? (
-                  <div>
-                    <label className="mb-1.5 block text-xs font-bold text-slate-300">
-                      Jumlah Kursi ({activePlan.min_seats}–{activePlan.max_seats})
-                    </label>
-                    <input
-                      type="number"
-                      min={activePlan.min_seats}
-                      max={activePlan.max_seats}
-                      step={10}
-                      value={seats}
-                      onChange={(e) => setSeats(Number(e.target.value) || activePlan.min_seats)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-bold text-white"
-                    />
-                  </div>
+                  activePlan.code === 'school_flat' ? (
+                    <div>
+                      <label className="mb-1.5 block text-xs font-bold text-slate-300">
+                        Kuota Paket Flat Sekolah
+                      </label>
+                      <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-3 py-2 text-xs font-bold text-emerald-200">
+                        160 Kursi Tetap (150 Siswa + 10 Guru)
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="mb-1.5 block text-xs font-bold text-slate-300">
+                        Jumlah Kursi ({activePlan.min_seats}–{activePlan.max_seats})
+                      </label>
+                      <input
+                        type="number"
+                        min={activePlan.min_seats}
+                        max={activePlan.max_seats}
+                        step={10}
+                        value={seats}
+                        onChange={(e) => setSeats(Number(e.target.value) || activePlan.min_seats)}
+                        className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-bold text-white"
+                      />
+                    </div>
+                  )
                 ) : (
                   <div>
                     <label className="mb-1.5 block text-xs font-bold text-slate-300">Nama Pembeli / Siswa</label>

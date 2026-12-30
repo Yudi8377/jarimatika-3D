@@ -165,8 +165,9 @@ export function AdminUsers({ users, onUpdateUser }: Props) {
                       }
                       className="rounded border border-slate-600 bg-slate-900 px-2 py-1 text-[11px] text-cyan-200"
                     >
-                      <option value="student">Siswa</option>
+                      <option value="student">Siswa / Pelajar</option>
                       <option value="parent">Orang Tua</option>
+                      <option value="general">Umum / Dewasa</option>
                       <option value="teacher">Guru / Tutor</option>
                       <option value="school_admin">Admin Sekolah</option>
                       <option value="enterprise_admin">Enterprise Admin</option>

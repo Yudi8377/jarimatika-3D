@@ -391,11 +391,12 @@ export function AdminDashboard() {
     if (!target) return;
 
     const licPlan: LicenseRecord['plan'] =
-      target.plan_code === 'school_enterprise'
+      target.plan_code === 'school_enterprise' || target.plan_code === 'school_flat'
         ? 'Enterprise'
         : target.account_type === 'school'
           ? 'Sekolah'
           : 'Siswa Pro';
+    const grantedSeats = target.plan_code === 'school_flat' ? 160 : target.seats;
     const key = generateLicenseKey(licPlan);
     const nextStatus: BillingOrder['status'] =
       target.receivable_due_idr > 0 ? 'DP Paid' : 'Paid';
@@ -408,8 +409,9 @@ export function AdminDashboard() {
       holder_name: target.organization || target.buyer_name,
       holder_email: target.buyer_email,
       plan: licPlan,
-      education_levels: target.education_level === 'all' ? ['paud', 'sd', 'smp', 'sma'] : [target.education_level],
-      max_seats: target.seats,
+      education_levels:
+        target.education_level === 'all' ? ['paud', 'sd', 'smp', 'sma'] : [target.education_level],
+      max_seats: grantedSeats,
       used_seats: 1,
       status: 'Active',
       expires_at: '2027-12-29',
