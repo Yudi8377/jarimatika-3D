@@ -159,10 +159,7 @@ export function Scene3D({
   rightHighlight,
 }: SceneProps) {
   const [webglOk, setWebglOk] = useState(() => detectWebGL());
-  const [forceCanvas2D, setForceCanvas2D] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
-
-  const useWebGL = webglOk && !forceCanvas2D;
 
   const fallbackView = (
     <HandFallback2D
@@ -178,7 +175,7 @@ export function Scene3D({
       style={{ width: '100%', height: '100%', minHeight: 280 }}
       className="relative h-full w-full select-none overflow-hidden rounded-2xl bg-[#0b1220]"
     >
-      {useWebGL ? (
+      {webglOk ? (
         <CanvasErrorBoundary fallback={fallbackView}>
           <Canvas
             dpr={[1, 2]}
@@ -269,8 +266,8 @@ export function Scene3D({
       </div>
 
       {/* Corner controls */}
-      <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
-        {useWebGL && (
+      {webglOk && (
+        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setResetSignal((s) => s + 1)}
@@ -279,18 +276,8 @@ export function Scene3D({
           >
             ↺ Reset Kamera
           </button>
-        )}
-        {webglOk && (
-          <button
-            type="button"
-            onClick={() => setForceCanvas2D((v) => !v)}
-            className="rounded-lg bg-slate-900/75 px-2 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-white/15 transition hover:bg-slate-800 hover:text-white"
-            title="Ganti mode render bila layar WebGL kosong di browser tertentu"
-          >
-            {forceCanvas2D ? '🧊 Mode WebGL 3D' : '🎨 Mode Alternatif'}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

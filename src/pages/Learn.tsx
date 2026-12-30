@@ -55,6 +55,139 @@ function getLegend(opId: Operation, isDynamic?: boolean): string {
   }
 }
 
+function getHandTitles(
+  opId: Operation,
+  stepIndex: number,
+  result: number,
+  isDynamic?: boolean,
+): { leftTitle: string; rightTitle: string } {
+  if (isDynamic) {
+    return { leftTitle: 'Tangan Kiri', rightTitle: 'Tangan Kanan' };
+  }
+  switch (opId) {
+    case 'calculus_derivative':
+      if (stepIndex >= 3 && result >= 10) {
+        return { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+      }
+      return { leftTitle: 'Tangan Kiri (Pangkat n)', rightTitle: 'Tangan Kanan (Koefisien a)' };
+    case 'calculus_integral':
+      return { leftTitle: 'Tangan Kiri (Pangkat n)', rightTitle: 'Tangan Kanan (Koefisien)' };
+    case 'trig_finger':
+      return { leftTitle: 'Tangan Kiri (Sudut 0°–90°)', rightTitle: 'Tangan Kanan (Jari Rumus)' };
+    case 'integers':
+      return { leftTitle: 'Tangan Kiri (Negatif −)', rightTitle: 'Tangan Kanan (Positif +)' };
+    case 'division':
+      return { leftTitle: 'Tangan Kiri (Hasil)', rightTitle: 'Tangan Kanan (Pembagi)' };
+    case 'multiplication':
+    case 'multiplication_11_15':
+    case 'multiplication_16_20':
+      return { leftTitle: 'Tangan Kiri (Bilangan 1)', rightTitle: 'Tangan Kanan (Bilangan 2)' };
+    case 'exponent_log':
+      return { leftTitle: 'Tangan Kiri (Basis / Puluhan)', rightTitle: 'Tangan Kanan (Pangkat / Satuan)' };
+    case 'angle_classify':
+      return { leftTitle: 'Tangan Kiri (Pembanding)', rightTitle: 'Tangan Kanan (Bentuk Sudut)' };
+    default:
+      return { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+  }
+}
+
+function getMethodTutorial(
+  opId: Operation,
+  opDef?: OperationDef,
+): { title: string; steps: string[] } {
+  switch (opId) {
+    case 'calculus_derivative':
+      return {
+        title: "Tutorial Jarimatika Turunan dari Awal: f(x) = a·xⁿ → f'(x) = (a·n)·xⁿ⁻¹",
+        steps: [
+          '1. Mulai dari kedua tangan terkepal (0). Aturan peran jari: Tangan Kiri = Pangkat (n), Tangan Kanan = Koefisien (a).',
+          '2. Buka n jari di Tangan Kiri untuk pangkat awal dan a jari di Tangan Kanan untuk koefisien awal.',
+          '3. Lipat 1 jari di Tangan Kiri karena aturan turunan menurunkan pangkat satu tingkat (n → n − 1).',
+          '4. Kalikan koefisien awal dengan pangkat awal (a × n) sebagai koefisien baru (jika ≥ 10, tampil sebagai puluhan kiri + satuan kanan).',
+        ],
+      };
+    case 'calculus_integral':
+      return {
+        title: 'Tutorial Jarimatika Integral dari Awal: ∫ k·xⁿ dx = (k ÷ (n+1))·xⁿ⁺¹ + C',
+        steps: [
+          '1. Mulai dari kedua tangan terkepal (0). Tangan Kiri = Pangkat (n), Tangan Kanan = Koefisien hasil.',
+          '2. Buka n jari di Tangan Kiri untuk menunjukkan pangkat awal sebelum diintegralkan.',
+          '3. Buka tambah 1 jari di Tangan Kiri karena integral menaikkan pangkat satu tingkat (n → n + 1).',
+          '4. Bagi koefisien soal k dengan pangkat baru (n + 1) di Tangan Kanan, lalu tambahkan konstanta + C.',
+        ],
+      };
+    case 'trig_finger':
+      return {
+        title: 'Tutorial Trik 5 Jari Trigonometri dari Awal',
+        steps: [
+          '1. Buka ke-5 jari Tangan Kiri: kelingking = 0°, manis = 30°, tengah = 45°, telunjuk = 60°, ibu jari = 90°.',
+          '2. Tekuk 1 jari sesuai sudut soal untuk membagi jari bagian bawah dan bagian atas.',
+          '3. Hitung jari bawah (Sinus) atau jari atas (Kosinus) lalu masukkan ke rumus ½ √n.',
+        ],
+      };
+    case 'multiplication':
+      return {
+        title: 'Tutorial Jarimatika Perkalian 6–10 dari Awal',
+        steps: [
+          '1. Buka penuh 5 jari di kedua tangan (masing-masing tangan mewakili angka dasar 5).',
+          '2. Lipat jari dari kelingking sebanyak (angka − 5) di Tangan Kiri dan Tangan Kanan.',
+          '3. Jumlah jari terlipat × 10 menjadi puluhan, lalu kali jari berdiri kiri × kanan sebagai satuan.',
+        ],
+      };
+    case 'multiplication_11_15':
+      return {
+        title: 'Tutorial Jarimatika Perkalian 11–15 dari Awal (Basis 100)',
+        steps: [
+          '1. Buka 5 jari kedua tangan dan simpan nilai dasar 100 di ingatan.',
+          '2. Lipat dari kelingking sebanyak (angka − 10) pada masing-masing tangan.',
+          '3. Jumlah jari terlipat × 10 menjadi puluhan, hasil kali jari terlipat menjadi satuan, lalu tambah 100.',
+        ],
+      };
+    case 'multiplication_16_20':
+      return {
+        title: 'Tutorial Jarimatika Perkalian 16–20 dari Awal (Basis 200)',
+        steps: [
+          '1. Buka 5 jari kedua tangan dan simpan nilai dasar 200 di ingatan.',
+          '2. Lipat dari kelingking sebanyak (angka − 15); tiap jari terlipat bernilai 20.',
+          '3. Kalikan jari berdiri sebagai satuan lalu tambahkan ke 200 + puluhan terlipat.',
+        ],
+      };
+    case 'addition':
+    case 'subtraction':
+      return {
+        title:
+          opId === 'addition'
+            ? 'Tutorial Jarimatika Penjumlahan dari Awal'
+            : 'Tutorial Jarimatika Pengurangan dari Awal',
+        steps: [
+          '1. Mulai dari posisi tangan kepal (0). Tangan Kanan = Satuan (1–9, jempol = 5), Tangan Kiri = Puluhan (10–90, jempol = 50).',
+          '2. Bentuk bilangan pertama pada kedua tangan.',
+          opId === 'addition'
+            ? '3. Tambahkan puluhan di Tangan Kiri lalu satuan di Tangan Kanan (simpan 10 ke kiri jika satuan ≥ 10).'
+            : '3. Kurangi puluhan di Tangan Kiri lalu satuan di Tangan Kanan (pinjam 10 dari kiri jika satuan kurang).',
+        ],
+      };
+    case 'counting':
+      return {
+        title: 'Tutorial Berhitung Dasar 1–10 dari Awal',
+        steps: [
+          '1. Mulai dari kepalan tertutup (0).',
+          '2. Angka 1–4 pakai telunjuk s.d. kelingking kanan; angka 5 pakai ibu jari kanan; 6–9 gabung ibu jari + jari lainnya.',
+          '3. Untuk angka 10, tutup Tangan Kanan (0) dan buka telunjuk Tangan Kiri (10).',
+        ],
+      };
+    default:
+      return {
+        title: `Tutorial Metode ${opDef?.label ?? 'Jarimatika'} dari Awal`,
+        steps: [
+          '1. Ikuti posisi awal tangan pada Langkah 1 di layar 3D.',
+          '2. Amati perubahan jari Tangan Kiri dan Tangan Kanan pada setiap langkah animasi.',
+          '3. Klik "Ulangi dari Awal" kapan saja untuk memutar ulang gerakan jari step-by-step.',
+        ],
+      };
+  }
+}
+
 export function Learn() {
   const levelId = useAppStore((s) => s.levelId);
   const opId = useAppStore((s) => s.opId);
@@ -94,6 +227,8 @@ export function Learn() {
 
   const [problem, setProblem] = useState(() => generateProblem(level.id, validOp, extraOps));
   const [stepIndex, setStepIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [showGuide, setShowGuide] = useState(true);
 
   useEffect(() => {
     syncDynamicModules();
@@ -127,6 +262,7 @@ export function Learn() {
 
   useEffect(() => {
     setStepIndex(0);
+    setIsPlaying(true);
     voiceDirector.stop();
   }, [problem, validOp]);
 
@@ -135,6 +271,20 @@ export function Learn() {
   const safeIdx = Math.min(stepIndex, solution.steps.length - 1);
   const step: PoseStep = solution.steps[safeIdx];
   const isLast = safeIdx >= solution.steps.length - 1;
+
+  // Auto-advance step-by-step animation from Step 1 (start pose) through the final pose
+  useEffect(() => {
+    if (!isPlaying) return;
+    if (safeIdx >= solution.steps.length - 1) {
+      setIsPlaying(false);
+      return;
+    }
+    const delayMs = safeIdx === 0 ? 1200 : 1750;
+    const timer = window.setTimeout(() => {
+      setStepIndex((i) => Math.min(solution.steps.length - 1, i + 1));
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, safeIdx, solution.steps.length]);
 
   const agentContext: AgentContext = useMemo(
     () => ({
@@ -180,6 +330,13 @@ export function Learn() {
   }
 
   const { leftLabel, rightLabel } = getHandLabels(validOp, problem.a, problem.b, step, safeIdx);
+  const { leftTitle, rightTitle } = getHandTitles(
+    validOp,
+    safeIdx,
+    solution.result,
+    opDef?.addedByAgent,
+  );
+  const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
   const problemText = formatProblem(
     validOp,
     problem.a,
@@ -189,11 +346,22 @@ export function Learn() {
     opDef?.templateKind,
   );
 
-  const isMultOrDiv =
-    validOp === 'multiplication' ||
-    validOp === 'multiplication_11_15' ||
-    validOp === 'multiplication_16_20' ||
-    validOp === 'division';
+  function replayFromStart() {
+    voiceDirector.stop();
+    setStepIndex(0);
+    setIsPlaying(true);
+  }
+
+  function togglePlay() {
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    if (isLast) {
+      setStepIndex(0);
+    }
+    setIsPlaying(true);
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -245,27 +413,67 @@ export function Learn() {
       </div>
 
       {opDef && (
-        <p className="mb-5 text-sm text-slate-400">
-          <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-200">
-            {opDef.fase} · {opDef.category}
-          </span>
-          💡 <span className="text-slate-300">{opDef.hint}</span>
-        </p>
+        <div className="mb-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400">
+            <p>
+              <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-200">
+                {opDef.fase} · {opDef.category}
+              </span>
+              💡 <span className="text-slate-300">{opDef.hint}</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowGuide((v) => !v)}
+              className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
+            >
+              {showGuide ? '📖 Sembunyikan Tutorial Dasar' : '📖 Lihat Tutorial dari Awal'}
+            </button>
+          </div>
+
+          {showGuide && (
+            <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-xs text-slate-200">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold text-amber-200">📖 {methodTutorial.title}</p>
+                <button
+                  type="button"
+                  onClick={replayFromStart}
+                  className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 transition hover:bg-amber-400"
+                >
+                  ▶ Putar Animasi dari Awal
+                </button>
+              </div>
+              <ul className="grid gap-1 sm:grid-cols-2">
+                {methodTutorial.steps.map((line) => (
+                  <li key={line} className="leading-relaxed text-slate-200/90">
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       )}
 
       <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
         {/* 3D + controls */}
         <div className="glass rounded-2xl p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-400">Soal</p>
               <p className="text-2xl font-extrabold text-white">{problemText}</p>
             </div>
-            {isLast && (
-              <div className="rounded-xl bg-emerald-500/15 px-3 py-1 text-sm font-bold text-emerald-300">
-                Jawab: {solution.answerDisplay}
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              {isPlaying && (
+                <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
+                  ▶ Animasi Langkah {safeIdx + 1}/{solution.steps.length}
+                </span>
+              )}
+              {isLast && (
+                <div className="rounded-xl bg-emerald-500/15 px-3 py-1 text-sm font-bold text-emerald-300">
+                  Jawab: {solution.answerDisplay}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="scene-canvas h-[390px] border border-white/10 bg-black/20">
@@ -274,31 +482,34 @@ export function Learn() {
               right={step.right}
               leftLabel={leftLabel}
               rightLabel={rightLabel}
-              leftTitle={
-                validOp === 'trig_finger'
-                  ? 'Tangan Kiri (Sudut 0°–90°)'
-                  : validOp === 'integers'
-                    ? 'Tangan Kiri (Negatif −)'
-                    : isMultOrDiv
-                      ? validOp === 'division'
-                        ? 'Tangan Kiri (Hasil)'
-                        : 'Tangan Kiri'
-                      : 'Tangan Kiri (Puluhan)'
-              }
-              rightTitle={
-                validOp === 'trig_finger'
-                  ? 'Tangan Kanan (Jari Rumus)'
-                  : validOp === 'integers'
-                    ? 'Tangan Kanan (Positif +)'
-                    : isMultOrDiv
-                      ? validOp === 'division'
-                        ? 'Tangan Kanan (Pembagi)'
-                        : 'Tangan Kanan'
-                      : 'Tangan Kanan (Satuan)'
-              }
+              leftTitle={leftTitle}
+              rightTitle={rightTitle}
               leftHighlight={step.highlight === 'left' || step.highlight === 'both'}
               rightHighlight={step.highlight === 'right' || step.highlight === 'both'}
             />
+          </div>
+
+          {/* Step progress dots */}
+          <div className="mt-3 flex items-center gap-1.5">
+            {solution.steps.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setStepIndex(idx);
+                  voiceDirector.stop();
+                }}
+                title={`Langkah ${idx + 1}`}
+                className={`h-2 flex-1 rounded-full transition ${
+                  idx === safeIdx
+                    ? 'bg-amber-400'
+                    : idx < safeIdx
+                      ? 'bg-emerald-500/70'
+                      : 'bg-white/10 hover:bg-white/25'
+                }`}
+              />
+            ))}
           </div>
 
           {/* Active step pill */}
@@ -315,33 +526,46 @@ export function Learn() {
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <button
-              onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+              onClick={() => {
+                setIsPlaying(false);
+                setStepIndex((i) => Math.max(0, i - 1));
+              }}
               disabled={safeIdx === 0}
-              className="rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5 disabled:opacity-40"
+              className="rounded-lg border border-white/10 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5 disabled:opacity-40"
             >
               ← Sebelumnya
             </button>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => {
-                  setStepIndex(0);
-                  voiceDirector.stop();
-                }}
-                className="rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5"
+                onClick={togglePlay}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                  isPlaying
+                    ? 'border border-amber-400/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                    : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                }`}
               >
-                ↺ Ulangi
+                {isPlaying ? '⏸ Jeda' : isLast ? '▶ Putar Lagi' : '▶ Putar Otomatis'}
+              </button>
+              <button
+                onClick={replayFromStart}
+                className="rounded-lg border border-white/10 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5"
+              >
+                ↺ Ulangi dari Awal
               </button>
               <button
                 onClick={newProblem}
-                className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-400"
+                className="rounded-lg bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-400"
               >
                 Soal Baru
               </button>
             </div>
             <button
-              onClick={() => setStepIndex((i) => Math.min(solution.steps.length - 1, i + 1))}
+              onClick={() => {
+                setIsPlaying(false);
+                setStepIndex((i) => Math.min(solution.steps.length - 1, i + 1));
+              }}
               disabled={isLast}
-              className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-400 disabled:opacity-40"
+              className="rounded-lg bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-amber-400 disabled:opacity-40"
             >
               Langkah Berikutnya →
             </button>
@@ -376,7 +600,10 @@ export function Learn() {
               <StepPanel
                 steps={solution.steps}
                 current={safeIdx}
-                onSelect={setStepIndex}
+                onSelect={(idx) => {
+                  setIsPlaying(false);
+                  setStepIndex(idx);
+                }}
                 onSpeakCurrent={speakCurrentStep}
               />
             )}
