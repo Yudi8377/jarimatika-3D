@@ -25,23 +25,47 @@ function decodeSuperscript(sup: string): string {
 }
 
 /**
+ * Remove all punctuation and non-alphanumeric characters for TTS playback
+ * so speech synthesis engines never read ".", ",", ":", ";", "-", quotes, etc. aloud.
+ */
+export function sanitizeSpeechForTTS(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/([a-zA-Z]+)[–-]([a-zA-Z0-9]+)/g, '$1 $2')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Normalize mathematical symbols and shorthand into natural spoken Indonesian
  * so neither neural TTS nor fallback synthesis reads raw punctuation or symbols.
  */
 export function normalizeIndonesianMathSpeech(raw: string): string {
+  if (!raw) return '';
   return (
     raw
       .replace(/Jarimatika\s*3D/gi, 'Jarimatika tiga D')
       .replace(/PAUD\s*\/\s*TK/gi, 'PAUD dan TK')
+      .replace(/\bs\.d\./gi, 'sampai dengan')
+      .replace(/\bdll\./gi, 'dan lain lain')
+      .replace(/\bdsb\./gi, 'dan sebagainya')
+      .replace(/\bsin\s*\/\s*cos/gi, 'sinus dan kosinus')
       // Calculus, limit & logarithm notation first
-      .replace(/f'\(x\)/gi, 'turunan f aksen x')
-      .replace(/f\(x\)/gi, 'fungsi f x')
-      .replace(/\blim\s+x\s*→\s*(\d+)/gi, 'limit x mendekati $1 dari')
+      .replace(/f'\(([^)]+)\)/gi, 'turunan f aksen $1')
+      .replace(/f\(([^)]+)\)/gi, 'fungsi f $1')
+      .replace(/\blim\s+x\s*→\s*(\d+)(?:\s+dari)?/gi, 'limit x mendekati $1 dari')
       .replace(/∫\s*/g, 'integral ')
       .replace(/\bdx\b/gi, 'd x')
       .replace(/\+\s*C\b/g, ' ditambah konstanta C')
       .replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)log\(([^)]+)\)/g, (_m, baseSup, arg) => {
         return `logaritma basis ${decodeSuperscript(baseSup)} dari ${arg}`;
+      })
+      .replace(/log([₀₁₂₃₄₅₆₇₈₉]+)\(([^)]+)\)/gi, (_m, sub, arg) => {
+        const mapped = sub.replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (d: string) =>
+          String('₀₁₂₃₄₅₆₇₈₉'.indexOf(d)),
+        );
+        return `logaritma basis ${mapped} dari ${arg}`;
       })
       .replace(/\bU([₀₁₂₃₄₅₆₇₈₉ₙ]+)/g, (_m, sub) => {
         const mapped = sub.replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (d: string) =>
@@ -74,18 +98,30 @@ export function normalizeIndonesianMathSpeech(raw: string): string {
       .replace(/(\d+)\s*°/g, '$1 derajat')
       .replace(/π\s*\/\s*(\d+)/g, 'pi per $1')
       .replace(/\brad\b/gi, 'radian')
+      .replace(/\bRp\s*(\d)/gi, 'rupiah $1')
+      .replace(/(\d+)\s*rb\b/gi, '$1 ribu')
       .replace(/(\d+)\s*%/g, '$1 persen')
       .replace(/±/g, ' positif negatif ')
-      // Ranges & ordinal/negative numbers before binary minus replacement
-      .replace(/(\d+)\s*–\s*(\d+)/g, '$1 sampai $2')
+      // Remove Indonesian thousand-grouping dots (e.g. 50.000 -> 50000) before decimal conversion
+      .replace(/\b(\d{1,3})\.(\d{3})(?:\.(\d{3}))?\b/g, (_m, a, b, c) =>
+        c ? `${a}${b}${c}` : `${a}${b}`,
+      )
+      // True decimal digits before stripping dots/commas
+      .replace(/(\d+)[.,](\d+)/g, '$1 koma $2')
+      // Ranges & negative numbers before binary minus replacement
+      .replace(/(\d+)\s*[–-]\s*(\d+)/g, '$1 sampai $2')
       .replace(/\(\s*([−-])(\d+)\s*\)/g, 'negatif $2')
-      .replace(/(^|[\s,=])−(\d+)/g, '$1negatif $2')
+      .replace(/(^|[\s,=])[−-](\d+)/g, '$1negatif $2')
+      // Fractions and word slashes (e.g., 3/10 -> 3 per 10, kiri/kanan -> kiri atau kanan)
+      .replace(/(\d+)\s*\/\s*(\d+)/g, '$1 per $2')
+      .replace(/([a-zA-Z]+)\s*\/\s*([a-zA-Z]+)/g, '$1 atau $2')
       // Parenthesized expressions & arithmetic operators
       .replace(/\(\s*(\d+)\s*[−-]\s*(\d+)\s*\)/g, ', yaitu $1 dikurangi $2,')
       .replace(/\(\s*(\d+)\s*\+\s*(\d+)\s*\)/g, ', yaitu $1 ditambah $2,')
       .replace(/(\d+)\s*×\s*(\d+)/g, '$1 dikali $2')
       .replace(/(\d+)\s*÷\s*(\d+)/g, '$1 dibagi $2')
       .replace(/(\d+)\s+−\s+(\d+)/g, '$1 dikurangi $2')
+      .replace(/(\S)\s+[−-]\s+(\S)/g, '$1 dikurangi $2')
       .replace(/(\d+)\s*\+\s*(\d+)/g, '$1 ditambah $2')
       .replace(/×/g, ' dikali ')
       .replace(/÷/g, ' dibagi ')
@@ -97,11 +133,15 @@ export function normalizeIndonesianMathSpeech(raw: string): string {
       .replace(/>/g, ' lebih besar dari ')
       .replace(/=/g, ', sama dengan ')
       .replace(/→/g, ', menjadi ')
+      .replace(/([a-zA-Z]+)[–-]([a-zA-Z0-9]+)/g, '$1 $2')
       .replace(/[()]/g, ', ')
       .replace(/\s*—\s*/g, '. ')
       .replace(/\s*:\s*/g, '. ')
-      .replace(/\s+/g, ' ')
+      .replace(/\.{2,}|…/g, ', ')
+      .replace(/\s+([,.!?;:])/g, '$1')
       .replace(/,\s*,+/g, ',')
+      .replace(/\.\s*\.+/g, '.')
+      .replace(/\s+/g, ' ')
       .trim()
   );
 }
@@ -109,6 +149,7 @@ export function normalizeIndonesianMathSpeech(raw: string): string {
 /**
  * Split natural Indonesian text into breath-sized clauses with calibrated silent
  * pauses and subtle pitch/rate contours for calm, guiding prosody.
+ * Each segment carries a punctuation-free `spokenText` so TTS never reads "." or "," aloud.
  */
 export function buildProsodySegments(
   text: string,
@@ -122,7 +163,7 @@ export function buildProsodySegments(
   const pauseMultiplier =
     diagnosticPace === 'gentle' || pace === 'slow' ? 1.35 : pace === 'normal' ? 0.85 : 1.05;
 
-  // Break into sentence chunks first, keeping punctuation
+  // Break into sentence chunks first
   const sentences = spoken
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
@@ -137,7 +178,7 @@ export function buildProsodySegments(
       continue;
     }
 
-    // Split longer sentences at commas/ellipsis into gentle breath groups
+    // Split longer sentences at commas/ellipsis/semicolons into gentle breath groups
     const subParts = sentence
       .split(/(?<=[,;…])\s+/)
       .map((s) => s.trim())
@@ -151,23 +192,33 @@ export function buildProsodySegments(
     });
   }
 
-  return rawClauses.map((clause, idx) => {
-    const isFirst = idx === 0;
-    const isLast = idx === rawClauses.length - 1;
-    const hasNumber = /\d/.test(clause.text);
+  return rawClauses
+    .map((clause, idx): SpeechSegment | null => {
+      const cleanDisplay = clause.text
+        .replace(/[,.;:!?…]+$/g, '')
+        .replace(/^[,.;:!?…]+/g, '')
+        .trim();
+      const pureSpoken = sanitizeSpeechForTTS(clause.text);
+      if (!pureSpoken) return null;
 
-    // Subtle intonation arc: gentle lift at start, steady on numbers, soft cadence at end
-    const pitchScale = isFirst ? 1.03 : isLast ? 0.96 : hasNumber ? 1.0 : 1.01;
-    const rateScale = (hasNumber ? 0.9 : isLast ? 0.94 : 0.97) * paceMultiplier;
+      const isFirst = idx === 0;
+      const isLast = idx === rawClauses.length - 1;
+      const hasNumber = /\d/.test(pureSpoken);
 
-    const basePause = clause.isSentenceEnd ? 380 : 210;
-    const pauseAfterMs = isLast ? 120 : Math.round(basePause * pauseMultiplier);
+      // Subtle intonation arc: gentle lift at start, steady on numbers, soft cadence at end
+      const pitchScale = isFirst ? 1.03 : isLast ? 0.96 : hasNumber ? 1.0 : 1.01;
+      const rateScale = (hasNumber ? 0.9 : isLast ? 0.94 : 0.97) * paceMultiplier;
 
-    return {
-      text: clause.text,
-      pauseAfterMs,
-      rateScale,
-      pitchScale,
-    };
-  });
+      const basePause = clause.isSentenceEnd ? 380 : 210;
+      const pauseAfterMs = isLast ? 120 : Math.round(basePause * pauseMultiplier);
+
+      return {
+        text: cleanDisplay || pureSpoken,
+        spokenText: pureSpoken,
+        pauseAfterMs,
+        rateScale,
+        pitchScale,
+      };
+    })
+    .filter((seg): seg is SpeechSegment => seg !== null);
 }

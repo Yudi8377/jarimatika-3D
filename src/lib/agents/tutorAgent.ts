@@ -1,5 +1,6 @@
 import { buildProsodySegments } from './prosodyAgent';
 import { getMethodStudioClip } from './curriculumAgent';
+import { buildMistakeAnalysis } from './mistakeCoach';
 import type { AgentContext, DiagnosticReport, NaturalNarration } from './types';
 
 function fingerNames(up: [boolean, boolean, boolean, boolean, boolean]): string {
@@ -176,12 +177,31 @@ export function answerTechnicalQuestion(
     };
   }
 
-  if (q.includes('tip') || q.includes('ingat') || q.includes('cepat')) {
+  if (q.includes('salah') || q.includes('keliru') || q.includes('kenapa jawaban')) {
+    const analysis = buildMistakeAnalysis(
+      ctx.opId,
+      ctx.levelId,
+      ctx.problem,
+      ctx.solution,
+      ctx.chosenAnswer ?? '',
+      !ctx.isWrongAttempt,
+    );
     return {
-      text:
-        diag.pace === 'gentle'
-          ? 'Tips dariku: hafalkan dulu posisi ibu jari sebagai lima dan telunjuk sampai kelingking sebagai satu sampai empat. Kalau tangan kiri dan kanan sudah akrab, hitungan apa pun terasa ringan.'
-          : 'Tips agar makin tangkas: bayangkan kedua tangan di layar seperti tanganmu sendiri. Cek kelompok puluhan di kiri dulu, baru selesaikan satuan di kanan.',
+      text: `${analysis.diagnosis} ${analysis.memoryTrick} ${analysis.exampleSimilar}`,
+    };
+  }
+
+  if (q.includes('trik') || q.includes('tip') || q.includes('ingat') || q.includes('serupa') || q.includes('cepat')) {
+    const analysis = buildMistakeAnalysis(
+      ctx.opId,
+      ctx.levelId,
+      ctx.problem,
+      ctx.solution,
+      ctx.chosenAnswer ?? '',
+      !ctx.isWrongAttempt,
+    );
+    return {
+      text: `${analysis.memoryTrick} ${analysis.exampleSimilar}`,
     };
   }
 

@@ -6,7 +6,11 @@ import type {
   VoiceMode,
   VoicePace,
 } from './types';
-import { buildProsodySegments, normalizeIndonesianMathSpeech } from './prosodyAgent';
+import {
+  buildProsodySegments,
+  normalizeIndonesianMathSpeech,
+  sanitizeSpeechForTTS,
+} from './prosodyAgent';
 
 export type BrowserVoiceTier = 'natural' | 'basic' | 'robotic' | 'none';
 
@@ -255,7 +259,10 @@ class VoiceDirector {
     const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
     if (!supabaseUrl || !supabaseKey || myToken !== this.token) return false;
 
-    const spokenText = normalizeIndonesianMathSpeech(text);
+    const spokenText = normalizeIndonesianMathSpeech(text)
+      .replace(/[()[\]{}"'“”‘’]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     try {
       const res = await fetch(`${supabaseUrl}/functions/v1/ai-companion`, {
         method: 'POST',
@@ -319,13 +326,16 @@ class VoiceDirector {
         isPausing: false,
       });
 
-      // Speak this clause cleanly, detecting autoplay blocks / silent TTS drivers
+      // Speak this clause cleanly without any punctuation, detecting autoplay blocks / silent TTS drivers
+      const pureText = seg.spokenText || sanitizeSpeechForTTS(seg.text);
+      if (!pureText) continue;
+
       const spokeAudio = await new Promise<boolean>((resolve) => {
         if (myToken !== this.token) {
           resolve(true);
           return;
         }
-        const utter = new SpeechSynthesisUtterance(seg.text);
+        const utter = new SpeechSynthesisUtterance(pureText);
         utter.lang = voice?.lang || 'id-ID';
         if (voice) utter.voice = voice;
         const basePitch = speaker === 'nara' ? 1.03 : 0.94;

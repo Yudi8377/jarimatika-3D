@@ -26,7 +26,10 @@ export interface DiagnosticReport {
 }
 
 export interface SpeechSegment {
+  /** Clean clause displayed in the teleprompter UI. */
   text: string;
+  /** Pure punctuation-free Indonesian words & numbers sent to SpeechSynthesis so punctuation is never read aloud. */
+  spokenText?: string;
   pauseAfterMs: number;
   rateScale?: number;
   pitchScale?: number;
@@ -63,6 +66,8 @@ export interface AgentContext {
   streakCorrect: number;
   progressHistory: ProgressRow[];
   userName?: string | null;
+  chosenAnswer?: string;
+  isWrongAttempt?: boolean;
 }
 
 export interface CloudAIConfig {

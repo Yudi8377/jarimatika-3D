@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { LEVELS, getLevel, getOperation, generateProblem, type OperationDef } from '../lib/levels';
 import {
@@ -242,6 +242,7 @@ export function Learn() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [playbackNonce, setPlaybackNonce] = useState(0);
   const [showGuide, setShowGuide] = useState(true);
+  const suppressCleanupStopRef = useRef(false);
 
   useEffect(() => voiceDirector.subscribe(setVoiceState), []);
 
@@ -333,7 +334,11 @@ export function Learn() {
     void runStep();
     return () => {
       cancelled = true;
-      voiceDirector.stop();
+      if (suppressCleanupStopRef.current) {
+        suppressCleanupStopRef.current = false;
+      } else {
+        voiceDirector.stop();
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, safeIdx, autoGuide, solution.steps.length, validOp, problem, playbackNonce, voiceMode, voicePace]);
@@ -367,12 +372,15 @@ export function Learn() {
   }
 
   function speakCurrentStep() {
+    if (isPlaying) suppressCleanupStopRef.current = true;
+    setIsPlaying(false);
     const narration = orchestrateStepTutorial(agentContext, voicePace);
     voiceDirector.playNarration(narration, { voiceMode, pace: voicePace, cloudConfig });
   }
 
   function jumpToStep(idx: number) {
     const bounded = Math.max(0, Math.min(solution.steps.length - 1, idx));
+    if (isPlaying && autoGuide) suppressCleanupStopRef.current = true;
     setIsPlaying(false);
     setStepIndex(bounded);
     if (autoGuide) {
