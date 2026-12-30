@@ -6,7 +6,7 @@ import type {
   VoiceMode,
   VoicePace,
 } from './types';
-import { buildProsodySegments } from './prosodyAgent';
+import { buildProsodySegments, normalizeIndonesianMathSpeech } from './prosodyAgent';
 
 export type BrowserVoiceTier = 'natural' | 'basic' | 'robotic' | 'none';
 
@@ -51,8 +51,17 @@ class VoiceDirector {
     this.updateState({ browserTier: tier });
   }
 
+  private isIndonesianVoice(v: SpeechSynthesisVoice): boolean {
+    const lang = (v.lang || '').toLowerCase().replace(/_/g, '-');
+    return lang === 'ind' || lang.startsWith('id');
+  }
+
   public detectBrowserVoiceTier(): BrowserVoiceTier {
-    const idVoices = this.voices.filter((v) => v.lang?.toLowerCase().startsWith('id'));
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const fresh = window.speechSynthesis.getVoices();
+      if (fresh.length > 0) this.voices = fresh;
+    }
+    const idVoices = this.voices.filter((v) => this.isIndonesianVoice(v));
     if (idVoices.length === 0) return 'none';
 
     const hasNatural = idVoices.some((v) =>
@@ -65,7 +74,11 @@ class VoiceDirector {
   }
 
   private pickIndonesianVoice(speaker: SpeakerId): SpeechSynthesisVoice | null {
-    const idVoices = this.voices.filter((v) => v.lang?.toLowerCase().startsWith('id'));
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const fresh = window.speechSynthesis.getVoices();
+      if (fresh.length > 0) this.voices = fresh;
+    }
+    const idVoices = this.voices.filter((v) => this.isIndonesianVoice(v));
     if (idVoices.length === 0) return null;
 
     const scored = idVoices
@@ -120,7 +133,11 @@ class VoiceDirector {
       URL.revokeObjectURL(this.activeObjectUrl);
       this.activeObjectUrl = null;
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      (window.speechSynthesis.speaking || window.speechSynthesis.pending)
+    ) {
       window.speechSynthesis.cancel();
     }
     this.updateState({
@@ -238,6 +255,7 @@ class VoiceDirector {
     const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
     if (!supabaseUrl || !supabaseKey || myToken !== this.token) return false;
 
+    const spokenText = normalizeIndonesianMathSpeech(text);
     try {
       const res = await fetch(`${supabaseUrl}/functions/v1/ai-companion`, {
         method: 'POST',
@@ -248,7 +266,7 @@ class VoiceDirector {
         },
         body: JSON.stringify({
           mode: 'tts',
-          text,
+          text: spokenText,
           speaker,
           pace,
           apiKey: cloudConfig?.apiKey || undefined,
@@ -276,14 +294,18 @@ class VoiceDirector {
       return;
     }
 
+    // Small yield avoids Chrome/WebView dropping speak() right after cancel()
+    await new Promise<void>((r) => window.setTimeout(r, 45));
+    if (myToken !== this.token) return;
+
     const voice = this.pickIndonesianVoice(speaker);
     const tier = this.detectBrowserVoiceTier();
     const label =
       tier === 'natural'
         ? `Suara Browser Alami (${voice?.name ?? 'Indonesia'})`
         : tier === 'basic'
-          ? 'Prosodi Browser Berjeda'
-          : 'Teleprompter Berjeda + Chime';
+          ? `Suara Bahasa Indonesia (${voice?.name ?? 'Sistem'})`
+          : 'Suara Sistem + Teleprompter';
 
     for (let i = 0; i < segments.length; i++) {
       if (myToken !== this.token) return;
@@ -297,44 +319,71 @@ class VoiceDirector {
         isPausing: false,
       });
 
-      // Speak this clause cleanly
-      await new Promise<void>((resolve) => {
+      // Speak this clause cleanly, detecting autoplay blocks / silent TTS drivers
+      const spokeAudio = await new Promise<boolean>((resolve) => {
         if (myToken !== this.token) {
-          resolve();
+          resolve(true);
           return;
         }
         const utter = new SpeechSynthesisUtterance(seg.text);
-        utter.lang = 'id-ID';
+        utter.lang = voice?.lang || 'id-ID';
         if (voice) utter.voice = voice;
         const basePitch = speaker === 'nara' ? 1.03 : 0.94;
-        utter.rate = Math.max(0.7, Math.min(1.15, seg.rateScale ?? 0.9));
+        utter.rate = Math.max(0.72, Math.min(1.15, seg.rateScale ?? 0.92));
         utter.pitch = Math.max(0.75, Math.min(1.2, basePitch * (seg.pitchScale ?? 1)));
 
         let settled = false;
-        const done = () => {
+        let started = false;
+        let probeTimer = 0;
+        let safetyTimer = 0;
+
+        const finish = (ok: boolean) => {
           if (settled) return;
           settled = true;
-          resolve();
-        };
-        utter.onend = done;
-        utter.onerror = done;
-
-        // Safety timeout in case a browser stalls on speechSynthesis
-        const safetyMs = Math.max(3500, seg.text.length * 140);
-        const timer = window.setTimeout(done, safetyMs);
-        utter.onend = () => {
-          window.clearTimeout(timer);
-          done();
-        };
-        utter.onerror = () => {
-          window.clearTimeout(timer);
-          done();
+          if (probeTimer) window.clearTimeout(probeTimer);
+          if (safetyTimer) window.clearTimeout(safetyTimer);
+          resolve(ok);
         };
 
-        window.speechSynthesis.speak(utter);
+        utter.onstart = () => {
+          started = true;
+          if (probeTimer) {
+            window.clearTimeout(probeTimer);
+            probeTimer = 0;
+          }
+        };
+        utter.onend = () => finish(true);
+        utter.onerror = () => finish(started);
+
+        // If speechSynthesis is blocked by autoplay policy or silent driver, switch cleanly to teleprompter
+        probeTimer = window.setTimeout(() => {
+          if (
+            !settled &&
+            !started &&
+            !window.speechSynthesis.speaking &&
+            !window.speechSynthesis.pending
+          ) {
+            window.speechSynthesis.cancel();
+            finish(false);
+          }
+        }, 700);
+
+        const safetyMs = Math.max(4500, seg.text.length * 140);
+        safetyTimer = window.setTimeout(() => finish(true), safetyMs);
+
+        try {
+          window.speechSynthesis.speak(utter);
+        } catch {
+          finish(false);
+        }
       });
 
       if (myToken !== this.token) return;
+
+      if (!spokeAudio) {
+        await this.runSilentTeleprompter(segments.slice(i), speaker, myToken);
+        return;
+      }
 
       // Silent breath pause between clauses
       if (seg.pauseAfterMs > 0) {
@@ -429,9 +478,9 @@ class VoiceDirector {
       return;
     }
 
-    // 4. Auto mode: check browser voice tier; avoid raw espeak robot if tier is robotic/none
+    // 4. Auto mode: use browser speechSynthesis (even if getVoices() is lazy) unless robotic
     const tier = this.detectBrowserVoiceTier();
-    if (tier === 'robotic' || tier === 'none') {
+    if (tier === 'robotic') {
       if (narration.studioClip) {
         const ok = await this.playAudioUrl(
           narration.studioClip,
@@ -443,8 +492,21 @@ class VoiceDirector {
         if (ok || myToken !== this.token) return;
       }
       await this.runSilentTeleprompter(narration.segments, narration.speaker, myToken);
-    } else {
+    } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       await this.speakSegmentsWithBrowser(narration.segments, narration.speaker, myToken);
+    } else if (narration.studioClip) {
+      const ok = await this.playAudioUrl(
+        narration.studioClip,
+        narration.speaker,
+        'Suara Studio Neural',
+        narration.displayText,
+        myToken,
+      );
+      if (!ok && myToken === this.token) {
+        await this.runSilentTeleprompter(narration.segments, narration.speaker, myToken);
+      }
+    } else {
+      await this.runSilentTeleprompter(narration.segments, narration.speaker, myToken);
     }
 
     if (myToken === this.token) {

@@ -15,7 +15,7 @@ import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
 import { useSession, fetchProgress, fetchProfile, type ProgressRow } from '../lib/auth';
 import { orchestrateStepTutorial } from '../lib/agents/companionAgent';
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
-import { voiceDirector } from '../lib/agents/voiceDirector';
+import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import type { AgentContext } from '../lib/agents/types';
 
 const ACCENT: Record<string, string> = {
@@ -122,7 +122,16 @@ function getMethodTutorial(
         steps: [
           '1. Buka ke-5 jari Tangan Kiri: kelingking = 0°, manis = 30°, tengah = 45°, telunjuk = 60°, ibu jari = 90°.',
           '2. Tekuk 1 jari sesuai sudut soal untuk membagi jari bagian bawah dan bagian atas.',
-          '3. Hitung jari bawah (Sinus) atau jari atas (Kosinus) lalu masukkan ke rumus ½ √n.',
+          '3. Hitung jari bawah (Sinus) atau jari atas (Kosinus) lalu masukkan ke rumus ½√n.',
+        ],
+      };
+    case 'exponent_log':
+      return {
+        title: 'Tutorial Eksponen (2ⁿ) & Logaritma (²log) dari Awal',
+        steps: [
+          '1. Mulai dari kedua tangan terkepal (0). Basis perpangkatan adalah 2.',
+          '2. Untuk 2ⁿ, buka n jari di Tangan Kanan (setiap 1 jari = dikali 2) lalu tampilkan hasilnya.',
+          '3. Untuk ²log(m), tampilkan bilangan m lalu hitung berapa kali 2 dikalikan (n jari) hingga mencapai m.',
         ],
       };
     case 'multiplication':
@@ -191,6 +200,7 @@ function getMethodTutorial(
 export function Learn() {
   const levelId = useAppStore((s) => s.levelId);
   const opId = useAppStore((s) => s.opId);
+  const autoGuide = useAppStore((s) => s.autoGuide);
   const voiceMode = useAppStore((s) => s.voiceMode);
   const voicePace = useAppStore((s) => s.voicePace);
   const cloudConfig = useAppStore((s) => s.cloudConfig);
@@ -198,12 +208,14 @@ export function Learn() {
   const syncDynamicModules = useAppStore((s) => s.syncDynamicModules);
   const setLevel = useAppStore((s) => s.setLevel);
   const setOp = useAppStore((s) => s.setOp);
+  const setAutoGuide = useAppStore((s) => s.setAutoGuide);
 
   const { user } = useSession();
   const [progressHistory, setProgressHistory] = useState<ProgressRow[]>([]);
   const [userName, setUserName] = useState<string | null>(null);
   const [tab, setTab] = useState<'companion' | 'steps'>('companion');
   const [updaterOpen, setUpdaterOpen] = useState(false);
+  const [voiceState, setVoiceState] = useState<VoicePlaybackState>(() => voiceDirector.getState());
 
   const level = getLevel(levelId) ?? LEVELS[1];
 
@@ -228,7 +240,10 @@ export function Learn() {
   const [problem, setProblem] = useState(() => generateProblem(level.id, validOp, extraOps));
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [playbackNonce, setPlaybackNonce] = useState(0);
   const [showGuide, setShowGuide] = useState(true);
+
+  useEffect(() => voiceDirector.subscribe(setVoiceState), []);
 
   useEffect(() => {
     syncDynamicModules();
@@ -250,6 +265,9 @@ export function Learn() {
 
   useEffect(() => {
     if (validOp !== opId) {
+      voiceDirector.stop();
+      setStepIndex(0);
+      setIsPlaying(true);
       setOp(validOp);
       setProblem(generateProblem(level.id, validOp, extraOps));
     }
@@ -260,31 +278,11 @@ export function Learn() {
     [validOp, problem, opDef?.templateKind],
   );
 
-  useEffect(() => {
-    setStepIndex(0);
-    setIsPlaying(true);
-    voiceDirector.stop();
-  }, [problem, validOp]);
-
   useEffect(() => () => voiceDirector.stop(), []);
 
   const safeIdx = Math.min(stepIndex, solution.steps.length - 1);
   const step: PoseStep = solution.steps[safeIdx];
   const isLast = safeIdx >= solution.steps.length - 1;
-
-  // Auto-advance step-by-step animation from Step 1 (start pose) through the final pose
-  useEffect(() => {
-    if (!isPlaying) return;
-    if (safeIdx >= solution.steps.length - 1) {
-      setIsPlaying(false);
-      return;
-    }
-    const delayMs = safeIdx === 0 ? 1200 : 1750;
-    const timer = window.setTimeout(() => {
-      setStepIndex((i) => Math.min(solution.steps.length - 1, i + 1));
-    }, delayMs);
-    return () => window.clearTimeout(timer);
-  }, [isPlaying, safeIdx, solution.steps.length]);
 
   const agentContext: AgentContext = useMemo(
     () => ({
@@ -304,12 +302,56 @@ export function Learn() {
     [level.id, level.name, validOp, problem, solution, safeIdx, step, progressHistory, userName],
   );
 
+  // Lockstep synchronized auto-play: 3D hand animation + AI companion voice run together per step
+  useEffect(() => {
+    if (!isPlaying) return;
+    let cancelled = false;
+
+    const runStep = async () => {
+      if (autoGuide) {
+        const narration = orchestrateStepTutorial(agentContext, voicePace);
+        await voiceDirector.playNarration(narration, {
+          voiceMode,
+          pace: voicePace,
+          cloudConfig,
+        });
+        if (cancelled) return;
+        await new Promise<void>((r) => window.setTimeout(r, 420));
+      } else {
+        const delayMs = safeIdx === 0 ? 1200 : 1750;
+        await new Promise<void>((r) => window.setTimeout(r, delayMs));
+      }
+
+      if (cancelled) return;
+      if (safeIdx < solution.steps.length - 1) {
+        setStepIndex((i) => Math.min(solution.steps.length - 1, i + 1));
+      } else {
+        setIsPlaying(false);
+      }
+    };
+
+    void runStep();
+    return () => {
+      cancelled = true;
+      voiceDirector.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying, safeIdx, autoGuide, solution.steps.length, validOp, problem, playbackNonce, voiceMode, voicePace]);
+
+  function startFreshProblem(nextProblem: { a: number; b: number; variant?: string }) {
+    voiceDirector.stop();
+    setStepIndex(0);
+    setIsPlaying(true);
+    setPlaybackNonce((n) => n + 1);
+    setProblem(nextProblem);
+  }
+
   function newProblem() {
-    setProblem(generateProblem(level.id, validOp, extraOps));
+    startFreshProblem(generateProblem(level.id, validOp, extraOps));
   }
   function changeOp(op: Operation) {
     setOp(op);
-    setProblem(generateProblem(level.id, op, extraOps));
+    startFreshProblem(generateProblem(level.id, op, extraOps));
   }
   function changeLevel(id: string) {
     const lvl = getLevel(id);
@@ -321,12 +363,26 @@ export function Learn() {
     const merged = [...lvl.operations, ...lvlExtras];
     const nextOp = merged.some((o) => o.id === validOp) ? validOp : merged[0].id;
     setOp(nextOp);
-    setProblem(generateProblem(id, nextOp, lvlExtras));
+    startFreshProblem(generateProblem(id, nextOp, lvlExtras));
   }
 
   function speakCurrentStep() {
     const narration = orchestrateStepTutorial(agentContext, voicePace);
     voiceDirector.playNarration(narration, { voiceMode, pace: voicePace, cloudConfig });
+  }
+
+  function jumpToStep(idx: number) {
+    const bounded = Math.max(0, Math.min(solution.steps.length - 1, idx));
+    setIsPlaying(false);
+    setStepIndex(bounded);
+    if (autoGuide) {
+      const targetStep = solution.steps[bounded];
+      const ctx: AgentContext = { ...agentContext, stepIndex: bounded, step: targetStep };
+      const narration = orchestrateStepTutorial(ctx, voicePace);
+      voiceDirector.playNarration(narration, { voiceMode, pace: voicePace, cloudConfig });
+    } else {
+      voiceDirector.stop();
+    }
   }
 
   const { leftLabel, rightLabel } = getHandLabels(validOp, problem.a, problem.b, step, safeIdx);
@@ -350,10 +406,12 @@ export function Learn() {
     voiceDirector.stop();
     setStepIndex(0);
     setIsPlaying(true);
+    setPlaybackNonce((n) => n + 1);
   }
 
   function togglePlay() {
     if (isPlaying) {
+      voiceDirector.stop();
       setIsPlaying(false);
       return;
     }
@@ -361,6 +419,17 @@ export function Learn() {
       setStepIndex(0);
     }
     setIsPlaying(true);
+    setPlaybackNonce((n) => n + 1);
+  }
+
+  function toggleAutoVoice() {
+    const next = !autoGuide;
+    setAutoGuide(next);
+    if (!next) {
+      voiceDirector.stop();
+    } else if (!isPlaying) {
+      speakCurrentStep();
+    }
   }
 
   return (
@@ -465,7 +534,8 @@ export function Learn() {
             <div className="flex items-center gap-2">
               {isPlaying && (
                 <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
-                  ▶ Animasi Langkah {safeIdx + 1}/{solution.steps.length}
+                  ▶ {autoGuide ? 'Animasi + Suara' : 'Animasi'} Langkah {safeIdx + 1}/
+                  {solution.steps.length}
                 </span>
               )}
               {isLast && (
@@ -495,11 +565,7 @@ export function Learn() {
               <button
                 key={idx}
                 type="button"
-                onClick={() => {
-                  setIsPlaying(false);
-                  setStepIndex(idx);
-                  voiceDirector.stop();
-                }}
+                onClick={() => jumpToStep(idx)}
                 title={`Langkah ${idx + 1}`}
                 className={`h-2 flex-1 rounded-full transition ${
                   idx === safeIdx
@@ -520,16 +586,29 @@ export function Learn() {
             {step.text}
           </div>
 
+          {/* Synchronized Voice + Teleprompter Status Bar */}
+          {voiceState.playing && (
+            <div className="mt-2 flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-100">
+              <span className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+              <span className="shrink-0 font-semibold text-emerald-300">
+                {voiceState.speaker === 'nara' ? 'Kak Nara' : 'Kak Raka'}:
+              </span>
+              <span className="min-w-0 flex-1 truncate text-emerald-50">
+                {voiceState.activeClause || 'Membacakan langkah sesuai animasi…'}
+              </span>
+              <span className="hidden shrink-0 text-[10px] text-emerald-200/75 sm:inline">
+                {voiceState.engineLabel}
+              </span>
+            </div>
+          )}
+
           <p className="mt-2 text-center text-xs text-slate-400">
             {getLegend(validOp, opDef?.addedByAgent)}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <button
-              onClick={() => {
-                setIsPlaying(false);
-                setStepIndex((i) => Math.max(0, i - 1));
-              }}
+              onClick={() => jumpToStep(safeIdx - 1)}
               disabled={safeIdx === 0}
               className="rounded-lg border border-white/10 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5 disabled:opacity-40"
             >
@@ -547,6 +626,17 @@ export function Learn() {
                 {isPlaying ? '⏸ Jeda' : isLast ? '▶ Putar Lagi' : '▶ Putar Otomatis'}
               </button>
               <button
+                type="button"
+                onClick={toggleAutoVoice}
+                className={`rounded-lg border px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+                  autoGuide
+                    ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                    : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                {autoGuide ? '🔊 Suara + Animasi' : '🔇 Hanya Animasi'}
+              </button>
+              <button
                 onClick={replayFromStart}
                 className="rounded-lg border border-white/10 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5"
               >
@@ -560,10 +650,7 @@ export function Learn() {
               </button>
             </div>
             <button
-              onClick={() => {
-                setIsPlaying(false);
-                setStepIndex((i) => Math.min(solution.steps.length - 1, i + 1));
-              }}
+              onClick={() => jumpToStep(safeIdx + 1)}
               disabled={isLast}
               className="rounded-lg bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-amber-400 disabled:opacity-40"
             >
@@ -595,15 +682,12 @@ export function Learn() {
 
           <div className="flex-1">
             {tab === 'companion' ? (
-              <AICompanionPanel context={agentContext} />
+              <AICompanionPanel context={agentContext} externalAutoVoice />
             ) : (
               <StepPanel
                 steps={solution.steps}
                 current={safeIdx}
-                onSelect={(idx) => {
-                  setIsPlaying(false);
-                  setStepIndex(idx);
-                }}
+                onSelect={(idx) => jumpToStep(idx)}
                 onSpeakCurrent={speakCurrentStep}
               />
             )}

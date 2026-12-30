@@ -459,7 +459,11 @@ export function Practice() {
 
           <div className="flex-1">
             {tab === 'companion' ? (
-              <AICompanionPanel context={agentContext} externalMessage={reactionMsg} />
+              <AICompanionPanel
+                context={agentContext}
+                externalMessage={reactionMsg}
+                suppressAutoGuide={!answered}
+              />
             ) : answered ? (
               <StepPanel
                 steps={solution.steps}

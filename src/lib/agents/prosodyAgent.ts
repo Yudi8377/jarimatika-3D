@@ -1,32 +1,109 @@
 import type { DiagnosticReport, SpeechSegment, VoicePace } from './types';
 
+const SUPERSCRIPT_DECODE: Record<string, string> = {
+  '⁰': '0',
+  '¹': '1',
+  '²': '2',
+  '³': '3',
+  '⁴': '4',
+  '⁵': '5',
+  '⁶': '6',
+  '⁷': '7',
+  '⁸': '8',
+  '⁹': '9',
+  '⁺': ' plus ',
+  '⁻': ' minus ',
+  'ⁿ': 'n',
+};
+
+function decodeSuperscript(sup: string): string {
+  return sup
+    .split('')
+    .map((c) => SUPERSCRIPT_DECODE[c] ?? c)
+    .join('')
+    .trim();
+}
+
 /**
  * Normalize mathematical symbols and shorthand into natural spoken Indonesian
  * so neither neural TTS nor fallback synthesis reads raw punctuation or symbols.
  */
 export function normalizeIndonesianMathSpeech(raw: string): string {
-  return raw
-    .replace(/Jarimatika\s*3D/gi, 'Jarimatika tiga D')
-    .replace(/PAUD\s*\/\s*TK/gi, 'PAUD dan TK')
-    .replace(/(\d+)\s*[–-]\s*(\d+)/g, '$1 sampai $2')
-    .replace(/\(\s*(\d+)\s*[−-]\s*(\d+)\s*\)/g, ', yaitu $1 dikurangi $2,')
-    .replace(/\(\s*(\d+)\s*\+\s*(\d+)\s*\)/g, ', yaitu $1 ditambah $2,')
-    .replace(/(\d+)\s*×\s*(\d+)/g, '$1 dikali $2')
-    .replace(/(\d+)\s*÷\s*(\d+)/g, '$1 dibagi $2')
-    .replace(/(\d+)\s*[−-]\s*(\d+)/g, '$1 dikurangi $2')
-    .replace(/(\d+)\s*\+\s*(\d+)/g, '$1 ditambah $2')
-    .replace(/×/g, ' dikali ')
-    .replace(/÷/g, ' dibagi ')
-    .replace(/−/g, ' dikurangi ')
-    .replace(/\+/g, ' ditambah ')
-    .replace(/=/g, ', sama dengan ')
-    .replace(/→/g, ', menjadi ')
-    .replace(/[()]/g, ', ')
-    .replace(/\s*—\s*/g, '. ')
-    .replace(/\s*:\s*/g, '. ')
-    .replace(/\s+/g, ' ')
-    .replace(/,\s*,+/g, ',')
-    .trim();
+  return (
+    raw
+      .replace(/Jarimatika\s*3D/gi, 'Jarimatika tiga D')
+      .replace(/PAUD\s*\/\s*TK/gi, 'PAUD dan TK')
+      // Calculus, limit & logarithm notation first
+      .replace(/f'\(x\)/gi, 'turunan f aksen x')
+      .replace(/f\(x\)/gi, 'fungsi f x')
+      .replace(/\blim\s+x\s*→\s*(\d+)/gi, 'limit x mendekati $1 dari')
+      .replace(/∫\s*/g, 'integral ')
+      .replace(/\bdx\b/gi, 'd x')
+      .replace(/\+\s*C\b/g, ' ditambah konstanta C')
+      .replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)log\(([^)]+)\)/g, (_m, baseSup, arg) => {
+        return `logaritma basis ${decodeSuperscript(baseSup)} dari ${arg}`;
+      })
+      .replace(/\bU([₀₁₂₃₄₅₆₇₈₉ₙ]+)/g, (_m, sub) => {
+        const mapped = sub.replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (d: string) =>
+          String('₀₁₂₃₄₅₆₇₈₉'.indexOf(d)),
+        );
+        return mapped === 'ₙ' ? 'suku ke n' : `suku ke ${mapped}`;
+      })
+      // Powers & superscripts: 7², 2⁴, 3x⁴, xⁿ
+      .replace(/(\d+)x\b/gi, '$1 x')
+      .replace(
+        /([a-zA-Z0-9)])([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+)/g,
+        (_m, base: string, sup: string) => {
+          const decoded = decodeSuperscript(sup);
+          if (decoded === '2' && /\d$/.test(base)) {
+            return `${base} kuadrat`;
+          }
+          return `${base} pangkat ${decoded}`;
+        },
+      )
+      // Trig, fractions & roots
+      .replace(/⅓\s*√(\d+)/g, 'sepertiga akar $1')
+      .replace(/½\s*√(\d+)/g, 'setengah akar $1')
+      .replace(/½/g, 'setengah')
+      .replace(/⅓/g, 'sepertiga')
+      .replace(/√(\d+)/g, 'akar kuadrat dari $1')
+      .replace(/√/g, 'akar ')
+      .replace(/\bsin\s+/gi, 'sinus ')
+      .replace(/\bcos\s+/gi, 'kosinus ')
+      .replace(/\btan\s+/gi, 'tangen ')
+      .replace(/(\d+)\s*°/g, '$1 derajat')
+      .replace(/π\s*\/\s*(\d+)/g, 'pi per $1')
+      .replace(/\brad\b/gi, 'radian')
+      .replace(/(\d+)\s*%/g, '$1 persen')
+      .replace(/±/g, ' positif negatif ')
+      // Ranges & ordinal/negative numbers before binary minus replacement
+      .replace(/(\d+)\s*–\s*(\d+)/g, '$1 sampai $2')
+      .replace(/\(\s*([−-])(\d+)\s*\)/g, 'negatif $2')
+      .replace(/(^|[\s,=])−(\d+)/g, '$1negatif $2')
+      // Parenthesized expressions & arithmetic operators
+      .replace(/\(\s*(\d+)\s*[−-]\s*(\d+)\s*\)/g, ', yaitu $1 dikurangi $2,')
+      .replace(/\(\s*(\d+)\s*\+\s*(\d+)\s*\)/g, ', yaitu $1 ditambah $2,')
+      .replace(/(\d+)\s*×\s*(\d+)/g, '$1 dikali $2')
+      .replace(/(\d+)\s*÷\s*(\d+)/g, '$1 dibagi $2')
+      .replace(/(\d+)\s+−\s+(\d+)/g, '$1 dikurangi $2')
+      .replace(/(\d+)\s*\+\s*(\d+)/g, '$1 ditambah $2')
+      .replace(/×/g, ' dikali ')
+      .replace(/÷/g, ' dibagi ')
+      .replace(/−/g, ' dikurangi ')
+      .replace(/\+/g, ' ditambah ')
+      .replace(/≥/g, ' lebih dari atau sama dengan ')
+      .replace(/≤/g, ' kurang dari atau sama dengan ')
+      .replace(/</g, ' lebih kecil dari ')
+      .replace(/>/g, ' lebih besar dari ')
+      .replace(/=/g, ', sama dengan ')
+      .replace(/→/g, ', menjadi ')
+      .replace(/[()]/g, ', ')
+      .replace(/\s*—\s*/g, '. ')
+      .replace(/\s*:\s*/g, '. ')
+      .replace(/\s+/g, ' ')
+      .replace(/,\s*,+/g, ',')
+      .trim()
+  );
 }
 
 /**

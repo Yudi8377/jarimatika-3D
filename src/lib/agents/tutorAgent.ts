@@ -1,4 +1,3 @@
-import { fingersToDigit } from '../jarimatika';
 import { buildProsodySegments } from './prosodyAgent';
 import { getMethodStudioClip } from './curriculumAgent';
 import type { AgentContext, DiagnosticReport, NaturalNarration } from './types';
@@ -20,31 +19,19 @@ export function buildTutorStepNarration(
   const isFirst = ctx.stepIndex === 0;
   const isLast = ctx.stepIndex >= ctx.solution.steps.length - 1;
   const isPaud = ctx.levelId === 'paud';
+  const stepNum = ctx.stepIndex + 1;
 
-  let prefix = '';
+  let prefix = `Langkah ${stepNum}. `;
   if (isFirst) {
     prefix = isPaud
-      ? 'Yuk pelan-pelan lihat jari tangan kita bersama. '
-      : diag.pace === 'gentle'
-        ? 'Tidak perlu terburu-buru, mari kita mulai langkah pertama dengan tenang. '
-        : 'Baik, mari kita ikuti langkah pertama dengan tenang. ';
+      ? `Yuk pelan-pelan lihat jari tangan kita bersama. Langkah ${stepNum}. `
+      : `Langkah ${stepNum}. `;
   } else if (isLast) {
-    prefix = isPaud ? 'Nah, lihat hasilnya sekarang. ' : 'Bagus, kita sampai di langkah terakhir. ';
-  } else {
-    prefix = 'Sekarang lanjut perlahan ke langkah berikutnya. ';
+    prefix = isPaud ? `Nah, langkah terakhir. ` : `Langkah terakhir, langkah ${stepNum}. `;
   }
 
-  const { left, right, text } = ctx.step;
-  let visualHint = '';
-  if (ctx.opId === 'addition' || ctx.opId === 'subtraction' || ctx.opId === 'counting') {
-    const lv = fingersToDigit(left) * 10;
-    const rv = fingersToDigit(right);
-    if (ctx.stepIndex === ctx.solution.steps.length - 1 && (lv > 0 || rv > 0)) {
-      visualHint = ` Perhatikan layar: di kiri ada ${lv}, dan di kanan ada ${rv}.`;
-    }
-  }
-
-  const fullText = `${prefix}${text}${visualHint}`.trim();
+  const { text } = ctx.step;
+  const fullText = `${prefix}${text}`.trim();
   const segments = buildProsodySegments(fullText, pace, diag.pace);
 
   return {

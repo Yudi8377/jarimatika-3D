@@ -474,9 +474,16 @@ export function generateProblem(
       return { a: deg, b: 0 };
     }
     case 'integers': {
-      const a = pick([-9, -7, -6, -5, -4, -3, 2, 4, 5, 7, 8]);
-      const b = randInt(1, 9) * (Math.random() < 0.4 ? -1 : 1);
-      return { a, b: b === 0 ? 3 : b, variant: Math.random() < 0.5 ? 'add' : 'sub' };
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const a = pick([-8, -7, -6, -5, -4, -3, 2, 4, 5, 7, 8]);
+        const b = randInt(1, 9) * (Math.random() < 0.4 ? -1 : 1);
+        const variant = Math.random() < 0.5 ? 'add' : 'sub';
+        const res = variant === 'sub' ? a - b : a + b;
+        if (b !== 0 && res >= -9 && res <= 9) {
+          return { a, b, variant };
+        }
+      }
+      return { a: -4, b: 7, variant: 'add' };
     }
     case 'power_root': {
       const isRoot = Math.random() < 0.45;
@@ -492,7 +499,7 @@ export function generateProblem(
     case 'angle_geometry': {
       const isSuplemen = Math.random() < 0.5;
       const alpha = isSuplemen
-        ? pick([45, 60, 75, 90, 105, 120, 135, 150])
+        ? pick([85, 90, 105, 120, 135, 150])
         : pick([15, 25, 30, 35, 45, 55, 60, 70, 75]);
       return { a: alpha, b: 0, variant: isSuplemen ? 'suplemen' : 'komplemen' };
     }

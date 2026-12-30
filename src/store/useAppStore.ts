@@ -50,7 +50,7 @@ export const useAppStore = create<AppState>((set) => ({
   opId: 'multiplication',
   voiceMode: 'auto',
   voicePace: 'calm',
-  autoGuide: false,
+  autoGuide: true,
   cloudConfig: {
     provider: 'supabase-edge',
     model: 'gpt-4o-mini',

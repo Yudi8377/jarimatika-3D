@@ -13,6 +13,10 @@ import type { AgentContext, CompanionMessage, VoiceMode, VoicePace } from '../li
 interface Props {
   context: AgentContext;
   externalMessage?: CompanionMessage | null;
+  /** When true, parent component (e.g. Learn) orchestrates step-synchronized audio + animation. */
+  externalAutoVoice?: boolean;
+  /** When true, suppress auto step narration (e.g. Practice before the student answers). */
+  suppressAutoGuide?: boolean;
 }
 
 const QUICK_PROMPTS = [
@@ -23,7 +27,12 @@ const QUICK_PROMPTS = [
   '📊 Bagaimana progresku?',
 ];
 
-export function AICompanionPanel({ context, externalMessage }: Props) {
+export function AICompanionPanel({
+  context,
+  externalMessage,
+  externalAutoVoice = false,
+  suppressAutoGuide = false,
+}: Props) {
   const voiceMode = useAppStore((s) => s.voiceMode);
   const voicePace = useAppStore((s) => s.voicePace);
   const autoGuide = useAppStore((s) => s.autoGuide);
@@ -79,12 +88,12 @@ export function AICompanionPanel({ context, externalMessage }: Props) {
     }
   }, [externalMessage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Optional auto-guide narration when stepping through Learn mode
+  // Optional auto-guide narration when not managed externally by Learn's lockstep player
   useEffect(() => {
-    if (!autoGuide) return;
+    if (externalAutoVoice || suppressAutoGuide || !autoGuide) return;
     const narration = orchestrateStepTutorial(context, voicePace);
     voiceDirector.playNarration(narration, { voiceMode, pace: voicePace, cloudConfig });
-  }, [autoGuide, context.stepIndex, context.problem, context.opId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [externalAutoVoice, suppressAutoGuide, autoGuide, context.stepIndex, context.problem, context.opId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -253,7 +262,9 @@ export function AICompanionPanel({ context, externalMessage }: Props) {
           </div>
 
           <label className="flex cursor-pointer items-center justify-between">
-            <span className="font-semibold text-slate-200">Bacakan otomatis tiap langkah</span>
+            <span className="font-semibold text-slate-200">
+              Suara &amp; animasi berjalan bersama
+            </span>
             <input
               type="checkbox"
               checked={autoGuide}
