@@ -48,6 +48,61 @@ function defaultScratchPose(op: Operation): { left: FingerArray; right: FingerAr
   return { left: [...FIST], right: [...FIST] };
 }
 
+function getPracticeHandTitles(
+  opId: Operation,
+  stepIndex: number,
+  result: number,
+  totalSteps: number,
+  opDef?: OperationDef,
+): { leftTitle: string; rightTitle: string } {
+  const suffix = `(${stepIndex + 1}/${totalSteps})`;
+  if (opDef?.templateKind) {
+    switch (opDef.templateKind) {
+      case 'limit_poly':
+        return stepIndex <= 1
+          ? { leftTitle: `Tangan Kiri · Koefisien b ${suffix}`, rightTitle: `Tangan Kanan · Nilai x ${suffix}` }
+          : { leftTitle: `Tangan Kiri · Puluhan ${suffix}`, rightTitle: `Tangan Kanan · Satuan ${suffix}` };
+      case 'factorial_perm':
+        return stepIndex <= 1
+          ? { leftTitle: `Tangan Kiri · Puluhan ${suffix}`, rightTitle: `Tangan Kanan · Faktor n ${suffix}` }
+          : { leftTitle: `Tangan Kiri · Puluhan ${suffix}`, rightTitle: `Tangan Kanan · Satuan ${suffix}` };
+      case 'arith_seq':
+        return stepIndex <= 1
+          ? { leftTitle: `Tangan Kiri · Suku a ${suffix}`, rightTitle: `Tangan Kanan · Beda b ${suffix}` }
+          : { leftTitle: `Tangan Kiri · Puluhan ${suffix}`, rightTitle: `Tangan Kanan · Satuan ${suffix}` };
+      case 'radian_deg':
+        return { leftTitle: `Tangan Kiri · Puluhan ° ${suffix}`, rightTitle: `Tangan Kanan · Satuan ° ${suffix}` };
+      case 'percent_discount':
+        return stepIndex === 1
+          ? { leftTitle: `Tangan Kiri · Harga Awal ${suffix}`, rightTitle: `Tangan Kanan · Diskon % ${suffix}` }
+          : { leftTitle: `Tangan Kiri · Puluhan ${suffix}`, rightTitle: `Tangan Kanan · Satuan ${suffix}` };
+    }
+  }
+  switch (opId) {
+    case 'calculus_derivative':
+      if (stepIndex >= 3 && result >= 10) {
+        return { leftTitle: `Tangan Kiri · Puluhan ${suffix}`, rightTitle: `Tangan Kanan · Satuan ${suffix}` };
+      }
+      return { leftTitle: `Tangan Kiri · Pangkat n ${suffix}`, rightTitle: `Tangan Kanan · Koefisien a ${suffix}` };
+    case 'calculus_integral':
+      return { leftTitle: `Tangan Kiri · Pangkat n ${suffix}`, rightTitle: `Tangan Kanan · Koefisien ${suffix}` };
+    case 'trig_finger':
+      return { leftTitle: `Tangan Kiri · Sudut 0°–90° ${suffix}`, rightTitle: `Tangan Kanan · Jari Rumus ${suffix}` };
+    case 'integers':
+      return { leftTitle: `Tangan Kiri · Negatif (−) ${suffix}`, rightTitle: `Tangan Kanan · Positif (+) ${suffix}` };
+    case 'division':
+      return { leftTitle: `Tangan Kiri · Hasil ${suffix}`, rightTitle: `Tangan Kanan · Pembagi ${suffix}` };
+    case 'multiplication':
+    case 'multiplication_11_15':
+    case 'multiplication_16_20':
+      return { leftTitle: `Tangan Kiri · Bilangan 1 ${suffix}`, rightTitle: `Tangan Kanan · Bilangan 2 ${suffix}` };
+    case 'angle_classify':
+      return { leftTitle: `Tangan Kiri · Pembanding ${suffix}`, rightTitle: `Tangan Kanan · Bentuk Sudut ${suffix}` };
+    default:
+      return { leftTitle: `Tangan Kiri · Puluhan ${suffix}`, rightTitle: `Tangan Kanan · Satuan ${suffix}` };
+  }
+}
+
 export function Practice() {
   const levelId = useAppStore((s) => s.levelId);
   const opId = useAppStore((s) => s.opId);
@@ -106,9 +161,11 @@ export function Practice() {
   const [progressHistory, setProgressHistory] = useState<ProgressRow[]>([]);
   const [userName, setUserName] = useState<string | null>(null);
   const [reactionMsg, setReactionMsg] = useState<CompanionMessage | null>(null);
+  const [showRuleHint, setShowRuleHint] = useState(false);
   const [tab, setTab] = useState<'companion' | 'steps'>('companion');
   const [updaterOpen, setUpdaterOpen] = useState(false);
   const startTime = useRef<number>(Date.now());
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const suppressCleanupStopRef = useRef(false);
 
   useEffect(() => {
@@ -175,7 +232,7 @@ export function Practice() {
       levelId: level.id,
       levelName: level.name,
       opId: validOp,
-      problem,
+      problem: { ...problem, templateKind: opDef?.templateKind },
       solution,
       stepIndex: safeIdx,
       step: currentStep,
@@ -192,6 +249,7 @@ export function Practice() {
       level.name,
       validOp,
       problem,
+      opDef?.templateKind,
       solution,
       safeIdx,
       currentStep,
@@ -258,11 +316,13 @@ export function Practice() {
     setGiven('');
     setChosenText('');
     setSaved(null);
+    setReactionMsg(null);
     setTab('companion');
   }
 
   function loadProblem() {
     resetRound(generateProblem(level.id, validOp, extraOps));
+    window.setTimeout(() => inputRef.current?.focus(), 30);
   }
 
   function changeOp(op: Operation) {
@@ -344,8 +404,9 @@ export function Practice() {
   }
 
   function submitNumeric() {
-    const ans = parseInt(given, 10);
-    if (Number.isNaN(ans)) return;
+    const raw = parseInt(given, 10);
+    if (Number.isNaN(raw)) return;
+    const ans = Object.is(raw, -0) ? 0 : raw;
     finalizeAnswer(ans === solution.result, ans, String(ans));
   }
 
@@ -453,7 +514,7 @@ export function Practice() {
         </button>
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-sm text-slate-400">Operasi:</span>
         {allOperations.map((op) => (
           <button
@@ -474,6 +535,32 @@ export function Practice() {
           Skor: {score.correct}/{score.total} ({accuracy}%)
         </span>
       </div>
+
+      {opDef && (
+        <div className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>
+              <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-200">
+                {opDef.fase} · {opDef.category}
+              </span>
+              {level.grade}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowRuleHint((v) => !v)}
+              className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/20"
+            >
+              {showRuleHint ? '💡 Sembunyikan Aturan Jari' : '💡 Lihat Aturan Jari'}
+            </button>
+          </div>
+          {showRuleHint && (
+            <div className="mt-2 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-100">
+              <strong className="text-amber-300">Aturan Metode {opDef.label}: </strong>
+              {opDef.hint}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
         <div className="glass rounded-2xl p-4">
@@ -503,33 +590,44 @@ export function Practice() {
             </p>
           </div>
 
-          <div className="scene-canvas h-[360px] border border-white/10 bg-black/20">
-            <Scene3D
-              left={leftFingers}
-              right={rightFingers}
-              leftLabel={labels.leftLabel}
-              rightLabel={labels.rightLabel}
-              leftTitle={
-                answered
-                  ? `Tangan Kiri (Langkah ${safeIdx + 1}/${solution.steps.length})`
-                  : showPreviewPoseBeforeAnswer
-                    ? 'Tangan Kiri (Perhatikan Jari)'
-                    : 'Tangan Kiri (Klik Jari)'
-              }
-              rightTitle={
-                answered
-                  ? `Tangan Kanan (Langkah ${safeIdx + 1}/${solution.steps.length})`
-                  : showPreviewPoseBeforeAnswer
-                    ? 'Tangan Kanan (Perhatikan Jari)'
-                    : 'Tangan Kanan (Klik Jari)'
-              }
-              leftHighlight={step ? step.highlight === 'left' || step.highlight === 'both' : false}
-              rightHighlight={step ? step.highlight === 'right' || step.highlight === 'both' : false}
-              interactive={interactiveScratchActive}
-              onToggleLeftFinger={toggleLeftFinger}
-              onToggleRightFinger={toggleRightFinger}
-            />
-          </div>
+          {(() => {
+            const postTitles = getPracticeHandTitles(
+              validOp,
+              safeIdx,
+              solution.result,
+              solution.steps.length,
+              opDef,
+            );
+            return (
+              <div className="scene-canvas h-[360px] border border-white/10 bg-black/20">
+                <Scene3D
+                  left={leftFingers}
+                  right={rightFingers}
+                  leftLabel={labels.leftLabel}
+                  rightLabel={labels.rightLabel}
+                  leftTitle={
+                    answered
+                      ? postTitles.leftTitle
+                      : showPreviewPoseBeforeAnswer
+                        ? 'Tangan Kiri (Perhatikan Jari)'
+                        : 'Tangan Kiri (Klik Jari)'
+                  }
+                  rightTitle={
+                    answered
+                      ? postTitles.rightTitle
+                      : showPreviewPoseBeforeAnswer
+                        ? 'Tangan Kanan (Perhatikan Jari)'
+                        : 'Tangan Kanan (Klik Jari)'
+                  }
+                  leftHighlight={step ? step.highlight === 'left' || step.highlight === 'both' : false}
+                  rightHighlight={step ? step.highlight === 'right' || step.highlight === 'both' : false}
+                  interactive={interactiveScratchActive}
+                  onToggleLeftFinger={toggleLeftFinger}
+                  onToggleRightFinger={toggleRightFinger}
+                />
+              </div>
+            );
+          })()}
 
           {/* Interactive Finger Pad Quick Bar (syncs live with 3D fingers!) */}
           {interactiveScratchActive && (
@@ -616,7 +714,7 @@ export function Practice() {
             ) : (
               <div className="mt-4 flex items-center gap-2">
                 <input
-                  autoFocus
+                  ref={inputRef}
                   type="number"
                   inputMode="numeric"
                   value={given}
@@ -644,6 +742,24 @@ export function Practice() {
                   ? `🎉 Benar! (${solution.answerDisplay})`
                   : `Belum tepat (${chosenText}). Jawaban yang benar: ${solution.answerDisplay}`}
               </div>
+
+              {correct && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
+                  <span>Ingin melihat ulang gerakan jari &amp; pembahasan 3D-nya?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('steps');
+                      setStepIndex(0);
+                      setIsReviewPlaying(true);
+                      setReviewNonce((n) => n + 1);
+                    }}
+                    className="rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 transition hover:bg-emerald-400"
+                  >
+                    {isReviewPlaying ? '⏸ Jeda 3D' : '▶ Putar Pembahasan 3D'}
+                  </button>
+                </div>
+              )}
 
               {step && (
                 <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-50">
@@ -712,8 +828,8 @@ export function Practice() {
         </div>
 
         {/* Multi-Agent AI Companion + Detailed Pembahasan & Tricks */}
-        <div className="glass flex flex-col rounded-2xl p-4">
-          <div className="mb-3 flex rounded-xl bg-white/5 p-1 text-xs font-semibold">
+        <div className="glass flex flex-col rounded-2xl p-4 lg:max-h-[700px]">
+          <div className="mb-3 flex shrink-0 rounded-xl bg-white/5 p-1 text-xs font-semibold">
             <button
               onClick={() => setTab('companion')}
               className={`flex-1 rounded-lg py-2 transition ${
@@ -732,13 +848,13 @@ export function Practice() {
             </button>
           </div>
 
-          <div className="flex-1">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
             {tab === 'companion' ? (
               <AICompanionPanel
                 context={agentContext}
                 externalMessage={reactionMsg}
                 externalAutoVoice={isReviewPlaying}
-                suppressAutoGuide={!answered}
+                suppressAutoGuide={!answered || !isReviewPlaying}
               />
             ) : answered ? (
               <StepPanel
@@ -765,11 +881,12 @@ export function Practice() {
                 onToggleAutoPlay={toggleReviewPlayback}
               />
             ) : (
-              <div className="flex h-full flex-col items-center justify-center text-center text-slate-400">
+              <div className="flex h-full flex-col items-center justify-center p-4 text-center text-slate-400">
                 <div className="text-4xl">🖐️</div>
                 <p className="mt-3 text-sm leading-relaxed">
-                  Gunakan jari 3D interaktif di sebelah kiri (klik langsung jari untuk menekuk atau
-                  membuka) untuk membantumu menghitung, lalu isi jawabanmu!
+                  {showPreviewPoseBeforeAnswer
+                    ? 'Amati formasi jari 3D di sebelah kiri dengan saksama, lalu pilih atau tulis jawabanmu!'
+                    : 'Gunakan jari 3D interaktif di sebelah kiri (klik langsung jari untuk menekuk atau membuka) untuk membantumu menghitung, lalu isi jawabanmu!'}
                 </p>
                 <p className="mt-2 text-xs text-slate-500">
                   Setelah memeriksa jawaban, pembahasan langkah demi langkah serta trik cepatnya akan

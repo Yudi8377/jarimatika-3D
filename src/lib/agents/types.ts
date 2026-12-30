@@ -1,4 +1,4 @@
-import type { Operation, PoseStep, Solution } from '../jarimatika';
+import type { DynamicTemplateKind, Operation, PoseStep, Solution } from '../jarimatika';
 import type { ProgressRow } from '../auth';
 
 export type AgentRole = 'curriculum' | 'tutor' | 'companion' | 'prosody';
@@ -57,7 +57,7 @@ export interface AgentContext {
   levelId: string;
   levelName: string;
   opId: Operation;
-  problem: { a: number; b: number };
+  problem: { a: number; b: number; variant?: string; templateKind?: DynamicTemplateKind };
   solution: Solution;
   stepIndex: number;
   step: PoseStep;

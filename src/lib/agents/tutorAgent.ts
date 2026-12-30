@@ -71,6 +71,36 @@ export function answerTechnicalQuestion(
   const { left, right } = ctx.step;
 
   if (q.includes('aturan') || q.includes('dasar') || q.includes('konsep')) {
+    if (ctx.problem.templateKind === 'limit_poly') {
+      return {
+        text: 'Pada limit fungsi polinomial, substitusi langsung nilai x ke dalam bentuk b kali x ditambah c. Tangan kanan memegang pendekatan x, tangan kiri memegang koefisien b, lalu hasilnya ditampilkan dalam puluhan kiri dan satuan kanan.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.problem.templateKind === 'factorial_perm') {
+      return {
+        text: 'Untuk faktorial n!, buka n jari di tangan kanan untuk menghitung mundur perkalian dari n sampai satu, lalu tampilkan hasilnya sebagai puluhan di tangan kiri dan satuan di tangan kanan.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.problem.templateKind === 'arith_seq') {
+      return {
+        text: 'Pada barisan aritmatika, suku ke-n dihitung dari suku awal a ditambah n kurang satu kali beda b. Setelah ketemu jumlah lompatannya, tampilkan hasil akhir di puluhan kiri dan satuan kanan.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.problem.templateKind === 'radian_deg') {
+      return {
+        text: 'Kunci konversi radian ke derajat adalah pi radian sama dengan seratus delapan puluh derajat. Bagi seratus delapan puluh derajat dengan penyebutnya, lalu tunjukkan hasilnya di kedua tangan.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.problem.templateKind === 'percent_discount') {
+      return {
+        text: 'Pada aritmatika sosial diskon sepuluh jari, tiap jari bernilai sepuluh persen. Hitung potongan dengan mengalikan jari diskon dan puluhan harga, lalu kurangi dari harga awal.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
     if (ctx.opId === 'trig_finger') {
       return {
         text: 'Untuk trik lima jari trigonometri, urutkan jari kiri dari kelingking nol derajat, manis tiga puluh, tengah empat puluh lima, telunjuk enam puluh, hingga ibu jari sembilan puluh derajat. Tekuk jari sudutnya: jari di bawah untuk sinus, dan jari di atas untuk kosinus dengan rumus setengah akar n.',
@@ -86,10 +116,40 @@ export function answerTechnicalQuestion(
         studioClip: '/audio/raka-method-calculus.mp3',
       };
     }
+    if (ctx.opId === 'exponent_log') {
+      return {
+        text: 'Untuk pangkat dua dan logaritma basis dua, setiap satu jari yang dibuka menggandakan nilainya menjadi dua kali lipat: dua, empat, delapan, enam belas, tiga puluh dua, hingga enam puluh empat.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
     if (ctx.opId === 'integers') {
       return {
         text: 'Untuk bilangan bulat, tangan kanan selalu menyatakan nilai positif, sedangkan tangan kiri menyatakan nilai negatif. Nilai berlawanan saling meniadakan.',
         studioClip: '/audio/raka-method-smp.mp3',
+      };
+    }
+    if (ctx.opId === 'power_root') {
+      return {
+        text: 'Untuk kuadrat n pangkat dua, pasang formasi jari kembar di tangan kiri dan kanan dengan trik perkalian. Untuk akar kuadrat, cari bilangan kembar yang jika dikalikan tepat menghasilkan angka di dalam akar.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.opId === 'linear_algebra') {
+      return {
+        text: 'Pada aljabar linear a x ditambah b sama dengan c, pindahkan konstanta b ke sisi kanan menjadi c dikurangi b, lalu bagi hasilnya dengan koefisien a untuk menemukan nilai x.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.opId === 'kpk_fpb') {
+      return {
+        text: 'Untuk KPK, daftar kelipatan kedua bilangan sampai bertemu angka persekutuan paling kecil yang sama. Untuk FPB, cari faktor pembagi terbesar yang sama-sama habis membagi keduanya, lalu tampilkan di kedua tangan.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.opId === 'fraction_percent') {
+      return {
+        text: 'Pada persentase sepuluh jari, semua sepuluh jari bernilai seratus persen sehingga satu jari sama dengan sepuluh persen. Kalikan jumlah jari persen dengan jumlah jari puluhan harga untuk memperoleh nilainya.',
+        studioClip: getMethodStudioClip(ctx.opId),
       };
     }
     if (ctx.opId === 'angle_classify' || ctx.opId === 'angle_geometry') {
@@ -110,6 +170,18 @@ export function answerTechnicalQuestion(
           ctx.opId === 'multiplication_11_15'
             ? 'Untuk belasan sebelas sampai lima belas, simpan angka dasar seratus di pikiran. Lipat jari sebanyak angka dikurangi sepuluh, jumlahkan sebagai puluhan, lalu kalikan jari terlipat sebagai satuan.'
             : 'Untuk rentang enam belas sampai dua puluh, simpan angka dasar dua ratus. Setiap jari terlipat bernilai dua puluh, lalu tambahkan hasil kali jari yang berdiri.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.opId === 'division') {
+      return {
+        text: 'Pembagian adalah kebalikan perkalian enam sampai sepuluh. Tampilkan pembagi di tangan kanan, lalu lipat jari tangan kiri sampai puluhan terlipat ditambah perkalian jari berdiri tepat sama dengan bilangan yang dibagi.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.opId === 'counting') {
+      return {
+        text: 'Dalam berhitung satu sampai seratus, tangan kanan menunjukkan satuan satu sampai sembilan dengan ibu jari bernilai lima, dan tangan kiri menunjukkan puluhan sepuluh sampai sembilan puluh dengan ibu jari bernilai lima puluh. Pada angka seratus, kedua tangan tertutup sebagai satu ratusan.',
         studioClip: getMethodStudioClip(ctx.opId),
       };
     }

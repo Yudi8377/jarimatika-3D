@@ -58,8 +58,22 @@ function initialLearnProblem(
   return generateProblem(levelId, op, extraOps);
 }
 
-function getLegend(opId: Operation, isDynamic?: boolean): string {
-  if (isDynamic) {
+function getLegend(opId: Operation, opDef?: OperationDef): string {
+  if (opDef?.templateKind) {
+    switch (opDef.templateKind) {
+      case 'limit_poly':
+        return 'Tangan kanan = nilai pendekatan x, tangan kiri = koefisien b; hasil akhir dalam puluhan kiri & satuan kanan.';
+      case 'factorial_perm':
+        return 'Tangan kanan menghitung n faktor (n..1); hasil n! ditampilkan sebagai puluhan kiri & satuan kanan.';
+      case 'arith_seq':
+        return 'Hitung suku ke-n dengan a + (n − 1)b, lalu tampilkan hasil pada puluhan kiri & satuan kanan.';
+      case 'radian_deg':
+        return 'Patokan π rad = 180°; bagi 180° dengan penyebut lalu tampilkan sudut derajat di kedua tangan.';
+      case 'percent_discount':
+        return '1 jari = 10% diskon; kurangi harga awal dengan potongan lalu tampilkan harga akhir di kedua tangan.';
+    }
+  }
+  if (opDef?.addedByAgent) {
     return 'Modul Kurikulum AI: ikuti posisi tangan kiri & kanan langkah demi langkah.';
   }
   switch (opId) {
@@ -71,10 +85,22 @@ function getLegend(opId: Operation, isDynamic?: boolean): string {
       return 'Kiri = bilangan pertama, Kanan = bilangan kedua. Dasar 200, lipat (n − 15) jari dari kelingking.';
     case 'division':
       return 'Tangan kanan = pembagi, tangan kiri = hasil bagi (kebalikan trik perkalian 6–10).';
+    case 'kpk_fpb':
+      return 'Bandingkan kelipatan (KPK) atau faktor pembagi (FPB) dua bilangan, lalu tampilkan hasilnya di puluhan kiri & satuan kanan.';
+    case 'fraction_percent':
+      return '10 jari = 100% (1 jari = 10%). Kalikan jari persen kiri dengan jari puluhan bilangan kanan.';
     case 'trig_finger':
       return 'Tangan kiri = 5 jari sudut istimewa (kelingking 0° → ibu jari 90°). Tekuk jari sudutnya.';
+    case 'exponent_log':
+      return 'Tiap jari dibuka menggandakan nilai (×2): 2¹=2, 2²=4, 2³=8, 2⁴=16, 2⁵=32, 2⁶=64.';
     case 'integers':
-      return 'Tangan kiri = nilai negatif (−), tangan kanan = nilai positif (+).';
+      return 'Tangan kiri = nilai negatif (−), tangan kanan = nilai positif (+). Nilai berlawanan saling meniadakan.';
+    case 'power_root':
+      return 'Kuadrat n² memakai jari kembar n × n; akar √m mencari bilangan kembarnya.';
+    case 'linear_algebra':
+      return 'Pindahkan konstanta b ke kanan (c − b) lalu bagi dengan koefisien a untuk memperoleh x.';
+    case 'angle_geometry':
+      return 'Berpenyiku = total 90° (bentuk L), berpelurus = total 180° (garis lurus). Kurangi dengan sudut yang diketahui.';
     case 'calculus_derivative':
     case 'calculus_integral':
       return 'Tangan kiri = pangkat (n), tangan kanan = koefisien polinomial.';
@@ -83,7 +109,7 @@ function getLegend(opId: Operation, isDynamic?: boolean): string {
     case 'counting':
       return 'Tangan kanan = satuan 1–9 (ibu jari = 5); tangan kiri = puluhan 10–90 (ibu jari = 50); 100 = tutup semua jari sebagai 1 ratusan.';
     default:
-      return 'Tangan kiri = puluhan (×10), tangan kanan = satuan (1–9).';
+      return 'Tangan kiri = puluhan (×10, ibu jari = 50), tangan kanan = satuan (1–9, ibu jari = 5).';
   }
 }
 
@@ -91,9 +117,31 @@ function getHandTitles(
   opId: Operation,
   stepIndex: number,
   result: number,
-  isDynamic?: boolean,
+  opDef?: OperationDef,
 ): { leftTitle: string; rightTitle: string } {
-  if (isDynamic) {
+  if (opDef?.templateKind) {
+    switch (opDef.templateKind) {
+      case 'limit_poly':
+        return stepIndex <= 1
+          ? { leftTitle: 'Tangan Kiri (Koefisien b)', rightTitle: 'Tangan Kanan (Nilai x = a)' }
+          : { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+      case 'factorial_perm':
+        return stepIndex <= 1
+          ? { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Faktor n)' }
+          : { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+      case 'arith_seq':
+        return stepIndex <= 1
+          ? { leftTitle: 'Tangan Kiri (Suku Awal a)', rightTitle: 'Tangan Kanan (Beda b)' }
+          : { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+      case 'radian_deg':
+        return { leftTitle: 'Tangan Kiri (Puluhan °)', rightTitle: 'Tangan Kanan (Satuan °)' };
+      case 'percent_discount':
+        return stepIndex === 1
+          ? { leftTitle: 'Tangan Kiri (Harga Awal)', rightTitle: 'Tangan Kanan (Diskon %)' }
+          : { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+    }
+  }
+  if (opDef?.addedByAgent) {
     return { leftTitle: 'Tangan Kiri', rightTitle: 'Tangan Kanan' };
   }
   switch (opId) {
@@ -114,8 +162,22 @@ function getHandTitles(
     case 'multiplication_11_15':
     case 'multiplication_16_20':
       return { leftTitle: 'Tangan Kiri (Bilangan 1)', rightTitle: 'Tangan Kanan (Bilangan 2)' };
+    case 'fraction_percent':
+      return stepIndex === 1
+        ? { leftTitle: 'Tangan Kiri (Persen %)', rightTitle: 'Tangan Kanan (Puluhan)' }
+        : { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+    case 'linear_algebra':
+      return stepIndex === 1
+        ? { leftTitle: 'Tangan Kiri (Koefisien a)', rightTitle: 'Tangan Kanan (Konstanta b)' }
+        : { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Nilai x)' };
+    case 'power_root':
+      return stepIndex <= 1
+        ? { leftTitle: 'Tangan Kiri (Faktor Kiri)', rightTitle: 'Tangan Kanan (Faktor Kanan)' }
+        : { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+    case 'angle_geometry':
+      return { leftTitle: 'Tangan Kiri (Puluhan °)', rightTitle: 'Tangan Kanan (Satuan °)' };
     case 'exponent_log':
-      return { leftTitle: 'Tangan Kiri (Basis / Puluhan)', rightTitle: 'Tangan Kanan (Pangkat / Satuan)' };
+      return { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Pangkat / Satuan)' };
     case 'angle_classify':
       return { leftTitle: 'Tangan Kiri (Pembanding)', rightTitle: 'Tangan Kanan (Bentuk Sudut)' };
     default:
@@ -459,7 +521,7 @@ export function Learn() {
       levelId: level.id,
       levelName: level.name,
       opId: validOp,
-      problem,
+      problem: { ...problem, templateKind: opDef?.templateKind },
       solution,
       stepIndex: safeIdx,
       step,
@@ -469,7 +531,7 @@ export function Learn() {
       progressHistory,
       userName,
     }),
-    [level.id, level.name, validOp, problem, solution, safeIdx, step, progressHistory, userName],
+    [level.id, level.name, validOp, problem, opDef?.templateKind, solution, safeIdx, step, progressHistory, userName],
   );
 
   // Lockstep synchronized auto-play: 3D hand animation + AI companion voice run together per step
@@ -658,7 +720,7 @@ export function Learn() {
 
   const { leftTitle, rightTitle } = sandboxMode
     ? { leftTitle: 'Tangan Kiri (Klik Jari)', rightTitle: 'Tangan Kanan (Klik Jari)' }
-    : getHandTitles(validOp, safeIdx, solution.result, opDef?.addedByAgent);
+    : getHandTitles(validOp, safeIdx, solution.result, opDef);
 
   const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
   const problemText =
@@ -924,6 +986,188 @@ export function Learn() {
             </div>
           )}
 
+          {/* Topic Sub-Mode Quick Pickers for Multi-Mode Operations */}
+          {validOp === 'trig_finger' && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+              <span className="text-slate-400">Fungsi:</span>
+              {(['sin', 'cos', 'tan'] as const).map((fn) => (
+                <button
+                  key={fn}
+                  type="button"
+                  onClick={() => startFreshProblem({ ...problem, variant: fn })}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                    (problem.variant ?? 'sin') === fn
+                      ? 'bg-violet-500 text-white'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {fn}
+                </button>
+              ))}
+              <span className="ml-2 text-slate-400">Sudut:</span>
+              {[0, 30, 45, 60, 90].map((deg) => (
+                <button
+                  key={deg}
+                  type="button"
+                  onClick={() =>
+                    startFreshProblem({ a: deg, b: 0, variant: problem.variant ?? 'sin' })
+                  }
+                  className={`rounded-lg px-2 py-1 font-semibold transition ${
+                    problem.a === deg
+                      ? 'bg-cyan-500 text-slate-950'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/15'
+                  }`}
+                >
+                  {deg}°
+                </button>
+              ))}
+            </div>
+          )}
+
+          {validOp === 'kpk_fpb' && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+              <span className="text-slate-400">Mode:</span>
+              {[
+                { id: 'kpk', label: 'KPK (Kelipatan Terkecil)' },
+                { id: 'fpb', label: 'FPB (Faktor Terbesar)' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => startFreshProblem({ ...problem, variant: m.id })}
+                  className={`rounded-lg px-3 py-1 font-semibold transition ${
+                    (problem.variant ?? 'kpk') === m.id
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {validOp === 'angle_classify' && (
+            <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+              <span className="mr-1 text-slate-400">Pilih Jenis Sudut:</span>
+              {[
+                { deg: 45, label: 'Lancip (45°)' },
+                { deg: 90, label: 'Siku-siku (90°)' },
+                { deg: 135, label: 'Tumpul (135°)' },
+                { deg: 180, label: 'Lurus (180°)' },
+              ].map((item) => (
+                <button
+                  key={item.deg}
+                  type="button"
+                  onClick={() => startFreshProblem({ a: item.deg, b: 0 })}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                    problem.a === item.deg
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {validOp === 'integers' && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+              <span className="text-slate-400">Operasi Bulat:</span>
+              {[
+                { id: 'add', label: 'Penjumlahan (+)' },
+                { id: 'sub', label: 'Pengurangan (−)' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => startFreshProblem({ ...problem, variant: m.id })}
+                  className={`rounded-lg px-3 py-1 font-semibold transition ${
+                    (problem.variant ?? 'add') === m.id
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {validOp === 'power_root' && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+              <span className="text-slate-400">Mode:</span>
+              {[
+                { id: 'square', label: 'Kuadrat (n²)' },
+                { id: 'root', label: 'Akar Kuadrat (√)' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => startFreshProblem({ ...problem, variant: m.id })}
+                  className={`rounded-lg px-3 py-1 font-semibold transition ${
+                    (problem.variant ?? 'square') === m.id
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {validOp === 'angle_geometry' && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+              <span className="text-slate-400">Hubungan Sudut:</span>
+              {[
+                { id: 'komplemen', label: 'Berpenyiku (Total 90°)' },
+                { id: 'suplemen', label: 'Berpelurus (Total 180°)' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    const safeAngle =
+                      m.id === 'komplemen' && problem.a >= 90 ? 35 : problem.a;
+                    startFreshProblem({ a: safeAngle, b: 0, variant: m.id });
+                  }}
+                  className={`rounded-lg px-3 py-1 font-semibold transition ${
+                    (problem.variant ?? 'komplemen') === m.id
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {validOp === 'exponent_log' && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs">
+              <span className="text-slate-400">Mode:</span>
+              {[
+                { id: 'pow2', label: 'Eksponen (2ⁿ)' },
+                { id: 'log2', label: 'Logaritma (²log)' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => startFreshProblem({ ...problem, variant: m.id })}
+                  className={`rounded-lg px-3 py-1 font-semibold transition ${
+                    (problem.variant ?? 'pow2') === m.id
+                      ? 'bg-violet-500 text-white'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="scene-canvas h-[390px] border border-white/10 bg-black/20">
             <Scene3D
               left={sandboxMode ? sandboxLeft : step.left}
@@ -1054,7 +1298,7 @@ export function Learn() {
           )}
 
           <p className="mt-2 text-center text-xs text-slate-400">
-            {getLegend(validOp, opDef?.addedByAgent)}
+            {getLegend(validOp, opDef)}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">

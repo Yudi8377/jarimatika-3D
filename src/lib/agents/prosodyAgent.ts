@@ -102,6 +102,8 @@ export function normalizeIndonesianMathSpeech(raw: string): string {
       .replace(/\btan\s+/gi, 'tangen ')
       .replace(/(\d+)\s*°/g, '$1 derajat')
       .replace(/π\s*\/\s*(\d+)/g, 'pi per $1')
+      .replace(/(\d+)\s*π/g, '$1 pi ')
+      .replace(/π/g, ' pi ')
       .replace(/\brad\b/gi, 'radian')
       .replace(/\bRp\s*(\d)/gi, 'rupiah $1')
       .replace(/(\d+)\s*rb\b/gi, '$1 ribu')
