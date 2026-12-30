@@ -18,6 +18,7 @@ function serveEnterpriseRootPlugin(): Plugin {
 
 // Standalone Web-Based Enterprise Management System config (separate from APK dist/)
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [react(), serveEnterpriseRootPlugin()],
   server: {
     host: '0.0.0.0',

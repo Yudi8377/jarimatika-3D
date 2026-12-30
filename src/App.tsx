@@ -18,8 +18,13 @@ export default function App() {
 
   const isAuthenticated = Boolean(user && !isRecoveryMode);
 
+  const routerBase =
+    import.meta.env.BASE_URL && import.meta.env.BASE_URL !== '/'
+      ? import.meta.env.BASE_URL.replace(/\/$/, '')
+      : undefined;
+
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={routerBase}>
       <div className="flex min-h-screen flex-col">
         {isAuthenticated && <NavBar />}
 

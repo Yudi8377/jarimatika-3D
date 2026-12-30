@@ -75,7 +75,8 @@ function loadHandTemplate(side: 'left' | 'right'): Promise<LoadedHandTemplate> {
   if (existing) return existing;
 
   const loader = new GLTFLoader();
-  const url = `/models/hand-${side}.glb`;
+  const base = import.meta.env.BASE_URL || '/';
+  const url = `${base.endsWith('/') ? base : `${base}/`}models/hand-${side}.glb`;
   const promise = new Promise<LoadedHandTemplate>((resolve, reject) => {
     loader.load(
       url,

@@ -1,0 +1,62 @@
+name: Deploy APK & Enterprise Portal to GitHub Pages
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: https://maezkdgmntkkkqxafrrz.supabase.co
+      VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1hZXprZGdtbnRra2txeGFmcnJ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0OTAxMzUsImV4cCI6MjExNDA2NjEzNX0.r-CammbAQ7l0jRCuTqFScLejToWUO8Nznur-ymWXmpQ
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build Jarimatika 3D APK App (Root /jarimatika-3D/)
+        env:
+          VITE_BASE_PATH: /jarimatika-3D/
+        run: npm run build
+
+      - name: Build Separate Enterprise Web Portal (/jarimatika-3D/enterprise/)
+        env:
+          VITE_BASE_PATH: /jarimatika-3D/enterprise/
+        run: npm run build:enterprise
+
+      - name: Assemble Dual GitHub Pages Artifact
+        run: |
+          rm -rf _site
+          cp -r dist _site
+          cp _site/index.html _site/404.html
+          cp -r dist-enterprise _site/enterprise
+          mv _site/enterprise/enterprise.html _site/enterprise/index.html
+          cp _site/enterprise/index.html _site/enterprise/404.html
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

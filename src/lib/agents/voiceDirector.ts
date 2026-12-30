@@ -167,7 +167,11 @@ class VoiceDirector {
   ): Promise<boolean> {
     this.stop();
     const myToken = this.token;
-    return this.playAudioUrl(url, speaker, 'Suara Studio Neural (Alami)', caption, myToken);
+    const base = import.meta.env.BASE_URL || '/';
+    const resolved = url.startsWith('/')
+      ? `${base.endsWith('/') ? base : `${base}/`}${url.slice(1)}`
+      : url;
+    return this.playAudioUrl(resolved, speaker, 'Suara Studio Neural (Alami)', caption, myToken);
   }
 
   private playAudioUrl(
@@ -183,7 +187,12 @@ class VoiceDirector {
         resolve(false);
         return;
       }
-      const audio = new Audio(url);
+      const base = import.meta.env.BASE_URL || '/';
+      const resolvedUrl =
+        !revokeOnEnd && url.startsWith('/')
+          ? `${base.endsWith('/') ? base : `${base}/`}${url.slice(1)}`
+          : url;
+      const audio = new Audio(resolvedUrl);
       this.activeAudio = audio;
       if (revokeOnEnd) this.activeObjectUrl = url;
 
