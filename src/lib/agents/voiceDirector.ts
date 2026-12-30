@@ -1,0 +1,464 @@
+import type {
+  CloudAIConfig,
+  NaturalNarration,
+  SpeakerId,
+  SpeechSegment,
+  VoiceMode,
+  VoicePace,
+} from './types';
+import { buildProsodySegments } from './prosodyAgent';
+
+export type BrowserVoiceTier = 'natural' | 'basic' | 'robotic' | 'none';
+
+export interface VoicePlaybackState {
+  playing: boolean;
+  speaker: SpeakerId | null;
+  engineLabel: string;
+  activeClause: string;
+  isPausing: boolean;
+  browserTier: BrowserVoiceTier;
+}
+
+type Listener = (state: VoicePlaybackState) => void;
+
+class VoiceDirector {
+  private listeners = new Set<Listener>();
+  private token = 0;
+  private activeAudio: HTMLAudioElement | null = null;
+  private activeObjectUrl: string | null = null;
+  private pauseTimer: number | null = null;
+  private voices: SpeechSynthesisVoice[] = [];
+  private state: VoicePlaybackState = {
+    playing: false,
+    speaker: null,
+    engineLabel: 'Audio Studio Neural',
+    activeClause: '',
+    isPausing: false,
+    browserTier: 'none',
+  };
+
+  constructor() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      this.refreshVoices();
+      window.speechSynthesis.onvoiceschanged = () => this.refreshVoices();
+    }
+  }
+
+  private refreshVoices() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    this.voices = window.speechSynthesis.getVoices();
+    const tier = this.detectBrowserVoiceTier();
+    this.updateState({ browserTier: tier });
+  }
+
+  public detectBrowserVoiceTier(): BrowserVoiceTier {
+    const idVoices = this.voices.filter((v) => v.lang?.toLowerCase().startsWith('id'));
+    if (idVoices.length === 0) return 'none';
+
+    const hasNatural = idVoices.some((v) =>
+      /(natural|neural|online|google|gadis|ardi|damayanti|siska|enhanced|premium)/i.test(v.name),
+    );
+    if (hasNatural) return 'natural';
+
+    const onlyRobotic = idVoices.every((v) => /(espeak|mbrola|festival)/i.test(v.name));
+    return onlyRobotic ? 'robotic' : 'basic';
+  }
+
+  private pickIndonesianVoice(speaker: SpeakerId): SpeechSynthesisVoice | null {
+    const idVoices = this.voices.filter((v) => v.lang?.toLowerCase().startsWith('id'));
+    if (idVoices.length === 0) return null;
+
+    const scored = idVoices
+      .map((v) => {
+        let score = 0;
+        const n = v.name.toLowerCase();
+        if (/(natural|neural|online)/i.test(n)) score += 120;
+        if (/google/i.test(n)) score += 100;
+        if (/(gadis|damayanti|siska|ardi|andika)/i.test(n)) score += 80;
+        if (speaker === 'nara' && /(gadis|damayanti|siska|female|woman|perempuan)/i.test(n)) {
+          score += 35;
+        }
+        if (speaker === 'raka' && /(ardi|andika|male|man|laki)/i.test(n)) {
+          score += 35;
+        }
+        if (/(espeak|mbrola|festival)/i.test(n)) score -= 90;
+        if (!v.localService) score += 20;
+        return { voice: v, score };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    return scored[0]?.voice ?? null;
+  }
+
+  public subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    fn(this.state);
+    return () => this.listeners.delete(fn);
+  }
+
+  public getState(): VoicePlaybackState {
+    return this.state;
+  }
+
+  private updateState(patch: Partial<VoicePlaybackState>) {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((fn) => fn(this.state));
+  }
+
+  public stop() {
+    this.token += 1;
+    if (this.pauseTimer !== null) {
+      window.clearTimeout(this.pauseTimer);
+      this.pauseTimer = null;
+    }
+    if (this.activeAudio) {
+      this.activeAudio.pause();
+      this.activeAudio.src = '';
+      this.activeAudio = null;
+    }
+    if (this.activeObjectUrl) {
+      URL.revokeObjectURL(this.activeObjectUrl);
+      this.activeObjectUrl = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    this.updateState({
+      playing: false,
+      speaker: null,
+      activeClause: '',
+      isPausing: false,
+    });
+  }
+
+  public playGentleChime(kind: 'calm' | 'praise' = 'calm') {
+    if (typeof window === 'undefined') return;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      const ctx = new AudioCtx();
+      const notes = kind === 'praise' ? [523.25, 659.25, 783.99] : [392.0, 493.88];
+      const now = ctx.currentTime;
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+        gain.gain.linearRampToValueAtTime(0.045, now + i * 0.09 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.5);
+      });
+      setTimeout(() => {
+        ctx.close().catch(() => {});
+      }, 1000);
+    } catch {
+      // Ignore autoplay restrictions gracefully
+    }
+  }
+
+  public async playStudioClip(
+    url: string,
+    speaker: SpeakerId,
+    caption = '',
+  ): Promise<boolean> {
+    this.stop();
+    const myToken = this.token;
+    return this.playAudioUrl(url, speaker, 'Suara Studio Neural (Alami)', caption, myToken);
+  }
+
+  private playAudioUrl(
+    url: string,
+    speaker: SpeakerId,
+    engineLabel: string,
+    caption: string,
+    myToken: number,
+    revokeOnEnd = false,
+  ): Promise<boolean> {
+    return new Promise((resolve) => {
+      if (myToken !== this.token || typeof Audio === 'undefined') {
+        resolve(false);
+        return;
+      }
+      const audio = new Audio(url);
+      this.activeAudio = audio;
+      if (revokeOnEnd) this.activeObjectUrl = url;
+
+      this.updateState({
+        playing: true,
+        speaker,
+        engineLabel,
+        activeClause: caption,
+        isPausing: false,
+      });
+
+      const cleanup = (ok: boolean) => {
+        if (this.activeAudio === audio) this.activeAudio = null;
+        if (revokeOnEnd && this.activeObjectUrl === url) {
+          URL.revokeObjectURL(url);
+          this.activeObjectUrl = null;
+        }
+        if (myToken === this.token) {
+          this.updateState({
+            playing: false,
+            speaker: null,
+            activeClause: '',
+            isPausing: false,
+          });
+        }
+        resolve(ok);
+      };
+
+      audio.onended = () => cleanup(true);
+      audio.onerror = () => cleanup(false);
+      audio.play().catch(() => cleanup(false));
+    });
+  }
+
+  private async tryCloudNeuralTTS(
+    text: string,
+    speaker: SpeakerId,
+    pace: VoicePace,
+    cloudConfig?: CloudAIConfig,
+    myToken?: number,
+  ): Promise<boolean> {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+    const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+    if (!supabaseUrl || !supabaseKey || myToken !== this.token) return false;
+
+    try {
+      const res = await fetch(`${supabaseUrl}/functions/v1/ai-companion`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+        body: JSON.stringify({
+          mode: 'tts',
+          text,
+          speaker,
+          pace,
+          apiKey: cloudConfig?.apiKey || undefined,
+          ttsVoice: cloudConfig?.ttsVoice || undefined,
+        }),
+      });
+      if (myToken !== this.token || !res.ok) return false;
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('audio')) return false;
+
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      return this.playAudioUrl(blobUrl, speaker, 'Cloud Neural TTS (Alami)', text, myToken, true);
+    } catch {
+      return false;
+    }
+  }
+
+  private async speakSegmentsWithBrowser(
+    segments: SpeechSegment[],
+    speaker: SpeakerId,
+    myToken: number,
+  ): Promise<void> {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || segments.length === 0) {
+      return;
+    }
+
+    const voice = this.pickIndonesianVoice(speaker);
+    const tier = this.detectBrowserVoiceTier();
+    const label =
+      tier === 'natural'
+        ? `Suara Browser Alami (${voice?.name ?? 'Indonesia'})`
+        : tier === 'basic'
+          ? 'Prosodi Browser Berjeda'
+          : 'Teleprompter Berjeda + Chime';
+
+    for (let i = 0; i < segments.length; i++) {
+      if (myToken !== this.token) return;
+      const seg = segments[i];
+
+      this.updateState({
+        playing: true,
+        speaker,
+        engineLabel: label,
+        activeClause: seg.text,
+        isPausing: false,
+      });
+
+      // Speak this clause cleanly
+      await new Promise<void>((resolve) => {
+        if (myToken !== this.token) {
+          resolve();
+          return;
+        }
+        const utter = new SpeechSynthesisUtterance(seg.text);
+        utter.lang = 'id-ID';
+        if (voice) utter.voice = voice;
+        const basePitch = speaker === 'nara' ? 1.03 : 0.94;
+        utter.rate = Math.max(0.7, Math.min(1.15, seg.rateScale ?? 0.9));
+        utter.pitch = Math.max(0.75, Math.min(1.2, basePitch * (seg.pitchScale ?? 1)));
+
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        utter.onend = done;
+        utter.onerror = done;
+
+        // Safety timeout in case a browser stalls on speechSynthesis
+        const safetyMs = Math.max(3500, seg.text.length * 140);
+        const timer = window.setTimeout(done, safetyMs);
+        utter.onend = () => {
+          window.clearTimeout(timer);
+          done();
+        };
+        utter.onerror = () => {
+          window.clearTimeout(timer);
+          done();
+        };
+
+        window.speechSynthesis.speak(utter);
+      });
+
+      if (myToken !== this.token) return;
+
+      // Silent breath pause between clauses
+      if (seg.pauseAfterMs > 0) {
+        this.updateState({ isPausing: true });
+        await new Promise<void>((resolve) => {
+          this.pauseTimer = window.setTimeout(() => {
+            this.pauseTimer = null;
+            resolve();
+          }, seg.pauseAfterMs);
+        });
+      }
+    }
+  }
+
+  private async runSilentTeleprompter(
+    segments: SpeechSegment[],
+    speaker: SpeakerId,
+    myToken: number,
+  ): Promise<void> {
+    this.playGentleChime('calm');
+    for (const seg of segments) {
+      if (myToken !== this.token) return;
+      this.updateState({
+        playing: true,
+        speaker,
+        engineLabel: 'Mode Anti-Robot (Teks Berjeda + Chime)',
+        activeClause: seg.text,
+        isPausing: false,
+      });
+      const readMs = Math.max(1500, Math.min(4200, seg.text.split(/\s+/).length * 420));
+      await new Promise<void>((resolve) => {
+        this.pauseTimer = window.setTimeout(() => {
+          this.pauseTimer = null;
+          resolve();
+        }, readMs);
+      });
+      if (myToken !== this.token) return;
+      this.updateState({ isPausing: true });
+      await new Promise<void>((resolve) => {
+        this.pauseTimer = window.setTimeout(() => {
+          this.pauseTimer = null;
+          resolve();
+        }, Math.max(300, seg.pauseAfterMs));
+      });
+    }
+  }
+
+  public async playNarration(
+    narration: NaturalNarration,
+    options?: {
+      voiceMode?: VoiceMode;
+      pace?: VoicePace;
+      cloudConfig?: CloudAIConfig;
+      preferStudioClip?: boolean;
+    },
+  ): Promise<void> {
+    this.stop();
+    const myToken = this.token;
+    const mode = options?.voiceMode ?? 'auto';
+    const pace = options?.pace ?? 'calm';
+
+    // 1. Play studio clip directly when requested or when studio-only mode has a clip
+    if (narration.studioClip && (options?.preferStudioClip || mode === 'studio-only')) {
+      const ok = await this.playAudioUrl(
+        narration.studioClip,
+        narration.speaker,
+        'Suara Studio Neural (Alami)',
+        narration.displayText,
+        myToken,
+      );
+      if (ok || myToken !== this.token) return;
+    }
+
+    // 2. Cloud Neural TTS when requested or configured
+    if (mode === 'cloud-neural' || options?.cloudConfig?.apiKey) {
+      const ok = await this.tryCloudNeuralTTS(
+        narration.displayText,
+        narration.speaker,
+        pace,
+        options?.cloudConfig,
+        myToken,
+      );
+      if (ok || myToken !== this.token) return;
+    }
+
+    // 3. Studio-only anti-robot mode: if no studio clip exists for dynamic text, use calm teleprompter + chime (never robot TTS)
+    if (mode === 'studio-only') {
+      await this.runSilentTeleprompter(narration.segments, narration.speaker, myToken);
+      if (myToken === this.token) {
+        this.updateState({ playing: false, speaker: null, activeClause: '', isPausing: false });
+      }
+      return;
+    }
+
+    // 4. Auto mode: check browser voice tier; avoid raw espeak robot if tier is robotic/none
+    const tier = this.detectBrowserVoiceTier();
+    if (tier === 'robotic' || tier === 'none') {
+      if (narration.studioClip) {
+        const ok = await this.playAudioUrl(
+          narration.studioClip,
+          narration.speaker,
+          'Suara Studio Neural (Anti-Robot)',
+          narration.displayText,
+          myToken,
+        );
+        if (ok || myToken !== this.token) return;
+      }
+      await this.runSilentTeleprompter(narration.segments, narration.speaker, myToken);
+    } else {
+      await this.speakSegmentsWithBrowser(narration.segments, narration.speaker, myToken);
+    }
+
+    if (myToken === this.token) {
+      this.updateState({ playing: false, speaker: null, activeClause: '', isPausing: false });
+    }
+  }
+
+  public async speakPlain(
+    text: string,
+    speaker: SpeakerId = 'raka',
+    options?: { voiceMode?: VoiceMode; pace?: VoicePace; cloudConfig?: CloudAIConfig },
+  ): Promise<void> {
+    const segments = buildProsodySegments(text, options?.pace ?? 'calm', 'steady');
+    return this.playNarration(
+      {
+        speaker,
+        displayText: text,
+        segments,
+        traces: [],
+      },
+      options,
+    );
+  }
+}
+
+export const voiceDirector = new VoiceDirector();

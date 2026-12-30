@@ -1,0 +1,674 @@
+import { supabase } from './supabaseClient';
+import { isSuperAdminRole } from './rbac';
+import {
+  DEFAULT_CMS_FEATURES,
+  DEFAULT_CMS_MENUS,
+  DEFAULT_RELEASES,
+  fetchPublicCMSConfig,
+  type CMSFeatureFlag,
+  type CMSMenu,
+  type SoftwareRelease,
+} from './cmsConfig';
+
+export type { CMSFeatureFlag, CMSMenu, SoftwareRelease };
+
+// ---------------------------------------------------------------------------
+// Enterprise Entity Interfaces (matching Supabase 0003_enterprise_admin.sql)
+// ---------------------------------------------------------------------------
+
+export interface CRMAccount {
+  id: string;
+  name: string;
+  account_type: 'B2C' | 'B2B_School' | 'Yayasan' | 'Partner';
+  education_level: 'paud' | 'sd' | 'smp' | 'sma' | 'umum';
+  contact_name: string;
+  contact_email: string;
+  phone: string;
+  stage: 'Prospek' | 'Demo' | 'Negosiasi' | 'Aktif' | 'Perpanjangan';
+  seats: number;
+  arr_idr: number;
+  notes: string;
+  created_at: string;
+}
+
+export interface ERPOperation {
+  id: string;
+  code: string;
+  title: string;
+  department: 'Operasional' | 'Infrastruktur AI' | 'Logistik' | 'Konten' | 'Support';
+  category: 'Asset' | 'Project' | 'Procurement' | 'SLA_Ticket';
+  status: 'Planned' | 'In Progress' | 'Completed' | 'Escalated';
+  owner_name: string;
+  budget_idr: number;
+  due_date: string;
+  notes: string;
+  created_at: string;
+}
+
+export interface AccountingTransaction {
+  id: string;
+  tx_date: string;
+  ref_no: string;
+  tx_type: 'Revenue' | 'Expense' | 'Tax' | 'Payroll';
+  category: string;
+  description: string;
+  amount_idr: number;
+  tax_ppn_idr: number;
+  invoice_status: 'Draft' | 'Sent' | 'Paid' | 'Overdue';
+  account_name: string;
+  created_at: string;
+}
+
+export interface LicenseRecord {
+  id: string;
+  license_key: string;
+  holder_name: string;
+  holder_email: string;
+  plan: 'Gratis' | 'Siswa Pro' | 'Sekolah' | 'Enterprise';
+  education_levels: string[];
+  max_seats: number;
+  used_seats: number;
+  status: 'Active' | 'Suspended' | 'Expired';
+  expires_at: string;
+  entitlements: string[];
+  created_at: string;
+}
+
+export interface HREmployee {
+  id: string;
+  emp_code: string;
+  full_name: string;
+  job_title: string;
+  department: string;
+  employment_type: 'Full-Time' | 'Part-Time' | 'Kontrak';
+  status: 'Active' | 'Leave' | 'Inactive';
+  base_salary_idr: number;
+  allowance_idr: number;
+  bpjs_pph_idr: number;
+  join_date: string;
+}
+
+export interface HRPayrollRun {
+  id: string;
+  period_label: string;
+  total_employees: number;
+  gross_total_idr: number;
+  deduction_total_idr: number;
+  net_total_idr: number;
+  status: 'Draft' | 'Approved' | 'Disbursed';
+  processed_by: string;
+  created_at: string;
+}
+
+export interface AdminUserAccount {
+  id: string;
+  display_name: string;
+  account_type: 'school' | 'personal';
+  role: 'student' | 'parent' | 'teacher' | 'school_admin' | 'enterprise_admin';
+  education_level: 'paud' | 'sd' | 'smp' | 'sma' | 'umum';
+  organization: string;
+  license_tier: 'free' | 'pro' | 'school' | 'enterprise';
+  auth_provider_hint: string;
+  school_license_code: string;
+  created_at: string;
+}
+
+export interface AuditLog {
+  id: string;
+  actor_email: string;
+  module: string;
+  action: string;
+  target: string;
+  created_at: string;
+}
+
+export interface EnterpriseSnapshot {
+  mode: 'live_supabase' | 'sandbox_preview';
+  crm: CRMAccount[];
+  erp: ERPOperation[];
+  accounting: AccountingTransaction[];
+  licenses: LicenseRecord[];
+  employees: HREmployee[];
+  payrollRuns: HRPayrollRun[];
+  menus: CMSMenu[];
+  features: CMSFeatureFlag[];
+  releases: SoftwareRelease[];
+  users: AdminUserAccount[];
+  auditLogs: AuditLog[];
+}
+
+const SANDBOX_STORAGE_KEY = 'jarimatika_enterprise_sandbox_v1';
+
+function createDefaultSandbox(): EnterpriseSnapshot {
+  return {
+    mode: 'sandbox_preview',
+    crm: [
+      {
+        id: 'crm-1',
+        name: 'SD Islam Al-Azhar Mojokerto',
+        account_type: 'B2B_School',
+        education_level: 'sd',
+        contact_name: 'Hj. Ratna Sari, M.Pd',
+        contact_email: 'kurikulum@alazhar-mjk.sch.id',
+        phone: '0812-3401-8821',
+        stage: 'Aktif',
+        seats: 240,
+        arr_idr: 36000000,
+        notes: 'Implementasi Fase A–C + pelatihan 14 guru kelas.',
+        created_at: '2026-11-12T08:00:00Z',
+      },
+      {
+        id: 'crm-2',
+        name: 'SMP Negeri 1 Surabaya',
+        account_type: 'B2B_School',
+        education_level: 'smp',
+        contact_name: 'Drs. Bambang Hermawan',
+        contact_email: 'bambang@smpn1sby.sch.id',
+        phone: '0813-5520-1190',
+        stage: 'Negosiasi',
+        seats: 400,
+        arr_idr: 54000000,
+        notes: 'Fokus Fase D: bilangan bulat, aljabar linear, & perkalian 11–15.',
+        created_at: '2026-12-04T10:00:00Z',
+      },
+      {
+        id: 'crm-3',
+        name: 'SMA Negeri 5 Bandung',
+        account_type: 'B2B_School',
+        education_level: 'sma',
+        contact_name: 'Ibu Nadia Kusuma',
+        contact_email: 'nadia.math@sman5bdg.sch.id',
+        phone: '0811-2244-7765',
+        stage: 'Aktif',
+        seats: 320,
+        arr_idr: 48000000,
+        notes: 'Modul Trigonometri 5 Jari & Persiapan UTBK Kalkulus.',
+        created_at: '2026-11-28T09:30:00Z',
+      },
+      {
+        id: 'crm-4',
+        name: 'Yayasan PAUD Bintang Ceria',
+        account_type: 'Yayasan',
+        education_level: 'paud',
+        contact_name: 'Bunda Melati',
+        contact_email: 'melati@bintangceria.id',
+        phone: '0856-7788-9901',
+        stage: 'Demo',
+        seats: 90,
+        arr_idr: 12000000,
+        notes: 'Membutuhkan mode suara Kak Nara lambat untuk anak usia 4–6 tahun.',
+        created_at: '2026-12-18T11:15:00Z',
+      },
+      {
+        id: 'crm-5',
+        name: 'Budi Santoso (Keluarga Pro)',
+        account_type: 'B2C',
+        education_level: 'sd',
+        contact_name: 'Budi Santoso',
+        contact_email: 'budi.santoso@gmail.com',
+        phone: '0818-9902-3411',
+        stage: 'Aktif',
+        seats: 3,
+        arr_idr: 588000,
+        notes: 'Langganan tahunan keluarga (2 anak SD + 1 SMP).',
+        created_at: '2026-12-22T14:20:00Z',
+      },
+    ],
+    erp: [
+      {
+        id: 'erp-1',
+        code: 'ERP-INF-01',
+        title: 'Optimalisasi Edge Function & Cache Audio Studio CDN',
+        department: 'Infrastruktur AI',
+        category: 'Project',
+        status: 'In Progress',
+        owner_name: 'Dimas Wijaya',
+        budget_idr: 14500000,
+        due_date: '2027-01-15',
+        notes: 'Menurunkan latensi pemutaran MP3 & TTS < 150ms di jaringan seluler.',
+        created_at: '2026-12-10T08:00:00Z',
+      },
+      {
+        id: 'erp-2',
+        code: 'ERP-LOG-02',
+        title: 'Pengadaan 25 Unit Kit Peraga Jarimatika & Tablet Lab SD',
+        department: 'Logistik',
+        category: 'Procurement',
+        status: 'Completed',
+        owner_name: 'Siti Rahmawati',
+        budget_idr: 28000000,
+        due_date: '2026-12-26',
+        notes: 'Terkirim ke SD Al-Azhar Mojokerto & PAUD mitra.',
+        created_at: '2026-12-01T08:00:00Z',
+      },
+      {
+        id: 'erp-3',
+        code: 'ERP-SLA-03',
+        title: 'Tiket SLA #408 — Kalibrasi Fallback WebGL Chromebook Sekolah',
+        department: 'Support',
+        category: 'SLA_Ticket',
+        status: 'Completed',
+        owner_name: 'Dimas Wijaya',
+        budget_idr: 0,
+        due_date: '2026-12-29',
+        notes: 'Selesai dengan aktivasi otomatis Mode Alternatif Canvas 2D.',
+        created_at: '2026-12-28T07:00:00Z',
+      },
+      {
+        id: 'erp-4',
+        code: 'ERP-KNT-04',
+        title: 'Produksi Modul Video & Audio Kurikulum Merdeka Fase E–F',
+        department: 'Konten',
+        category: 'Project',
+        status: 'Planned',
+        owner_name: 'Dr. Raka Pratama',
+        budget_idr: 9500000,
+        due_date: '2027-01-28',
+        notes: 'Penambahan latihan integral tentu dan sudut radian.',
+        created_at: '2026-12-27T08:00:00Z',
+      },
+    ],
+    accounting: [
+      {
+        id: 'acc-1',
+        tx_date: '2026-12-05',
+        ref_no: 'INV-2026-1201',
+        tx_type: 'Revenue',
+        category: 'Lisensi B2B Sekolah',
+        description: 'Kontrak Tahunan SD Islam Al-Azhar Mojokerto (240 kursi)',
+        amount_idr: 36000000,
+        tax_ppn_idr: 3960000,
+        invoice_status: 'Paid',
+        account_name: 'Bank Mandiri Operasional',
+        created_at: '2026-12-05T09:00:00Z',
+      },
+      {
+        id: 'acc-2',
+        tx_date: '2026-12-12',
+        ref_no: 'INV-2026-1208',
+        tx_type: 'Revenue',
+        category: 'Lisensi B2B Sekolah',
+        description: 'Kontrak Tahunan SMA Negeri 5 Bandung (320 kursi)',
+        amount_idr: 48000000,
+        tax_ppn_idr: 5280000,
+        invoice_status: 'Paid',
+        account_name: 'Bank Mandiri Operasional',
+        created_at: '2026-12-12T09:00:00Z',
+      },
+      {
+        id: 'acc-3',
+        tx_date: '2026-12-18',
+        ref_no: 'INV-2026-1215',
+        tx_type: 'Revenue',
+        category: 'Langganan B2C Pro',
+        description: 'Rekap Langganan Siswa Pro & Keluarga Desember (48 akun)',
+        amount_idr: 14400000,
+        tax_ppn_idr: 1584000,
+        invoice_status: 'Paid',
+        account_name: 'Midtrans Settlement VA',
+        created_at: '2026-12-18T12:00:00Z',
+      },
+      {
+        id: 'acc-4',
+        tx_date: '2026-12-22',
+        ref_no: 'BILL-2026-1204',
+        tx_type: 'Expense',
+        category: 'Cloud & AI Infrastructure',
+        description: 'Supabase Pro, Edge Compute & OpenAI Neural TTS Quota',
+        amount_idr: 4850000,
+        tax_ppn_idr: 0,
+        invoice_status: 'Paid',
+        account_name: 'Kartu Korporat Cloud',
+        created_at: '2026-12-22T15:00:00Z',
+      },
+      {
+        id: 'acc-5',
+        tx_date: '2026-12-25',
+        ref_no: 'PAY-2026-12',
+        tx_type: 'Payroll',
+        category: 'Gaji & Tunjangan Tim',
+        description: 'Penggajian 5 Pegawai Inti Periode Desember 2026',
+        amount_idr: 46750000,
+        tax_ppn_idr: 0,
+        invoice_status: 'Paid',
+        account_name: 'Bank BCA Payroll',
+        created_at: '2026-12-25T10:00:00Z',
+      },
+    ],
+    licenses: [
+      {
+        id: 'lic-1',
+        license_key: 'JRM-ENT-2026-ALZHR9',
+        holder_name: 'SD Islam Al-Azhar Mojokerto',
+        holder_email: 'kurikulum@alazhar-mjk.sch.id',
+        plan: 'Enterprise',
+        education_levels: ['paud', 'sd'],
+        max_seats: 240,
+        used_seats: 198,
+        status: 'Active',
+        expires_at: '2027-12-05',
+        entitlements: ['3d_hands', 'ai_companion', 'ai_cloud_tts', 'curriculum_pro', 'parent_report'],
+        created_at: '2026-12-05T09:00:00Z',
+      },
+      {
+        id: 'lic-2',
+        license_key: 'JRM-SCH-2026-SMAN5B',
+        holder_name: 'SMA Negeri 5 Bandung',
+        holder_email: 'nadia.math@sman5bdg.sch.id',
+        plan: 'Sekolah',
+        education_levels: ['sma'],
+        max_seats: 320,
+        used_seats: 276,
+        status: 'Active',
+        expires_at: '2027-12-12',
+        entitlements: ['3d_hands', 'ai_companion', 'trigonometry_calc', 'curriculum_pro'],
+        created_at: '2026-12-12T09:00:00Z',
+      },
+      {
+        id: 'lic-3',
+        license_key: 'JRM-PRO-2026-BUDI03',
+        holder_name: 'Budi Santoso (Family)',
+        holder_email: 'budi.santoso@gmail.com',
+        plan: 'Siswa Pro',
+        education_levels: ['sd', 'smp'],
+        max_seats: 3,
+        used_seats: 3,
+        status: 'Active',
+        expires_at: '2027-12-22',
+        entitlements: ['3d_hands', 'ai_companion', 'parent_report'],
+        created_at: '2026-12-22T14:20:00Z',
+      },
+    ],
+    employees: [
+      {
+        id: 'emp-1',
+        emp_code: 'EMP-001',
+        full_name: 'Dr. Raka Pratama',
+        job_title: 'Lead Curriculum & Math Tutor',
+        department: 'Kurikulum & Pedagogi',
+        employment_type: 'Full-Time',
+        status: 'Active',
+        base_salary_idr: 10500000,
+        allowance_idr: 1500000,
+        bpjs_pph_idr: 650000,
+        join_date: '2025-03-01',
+      },
+      {
+        id: 'emp-2',
+        emp_code: 'EMP-002',
+        full_name: 'Nara Putri, M.Psi',
+        job_title: 'AI Companion & Child Pedagogy Lead',
+        department: 'AI & Suara',
+        employment_type: 'Full-Time',
+        status: 'Active',
+        base_salary_idr: 9500000,
+        allowance_idr: 1250000,
+        bpjs_pph_idr: 550000,
+        join_date: '2025-04-15',
+      },
+      {
+        id: 'emp-3',
+        emp_code: 'EMP-003',
+        full_name: 'Dimas Wijaya',
+        job_title: 'Senior 3D WebGL & Fullstack Engineer',
+        department: 'Engineering',
+        employment_type: 'Full-Time',
+        status: 'Active',
+        base_salary_idr: 12000000,
+        allowance_idr: 1500000,
+        bpjs_pph_idr: 800000,
+        join_date: '2025-02-10',
+      },
+      {
+        id: 'emp-4',
+        emp_code: 'EMP-004',
+        full_name: 'Siti Rahmawati',
+        job_title: 'Enterprise B2B School Partnerships',
+        department: 'Sales & CRM',
+        employment_type: 'Full-Time',
+        status: 'Active',
+        base_salary_idr: 7500000,
+        allowance_idr: 1500000,
+        bpjs_pph_idr: 400000,
+        join_date: '2025-06-01',
+      },
+      {
+        id: 'emp-5',
+        emp_code: 'EMP-005',
+        full_name: 'Hendro Kusuma, Ak',
+        job_title: 'Finance, Tax & Accounting Lead',
+        department: 'Finance',
+        employment_type: 'Full-Time',
+        status: 'Active',
+        base_salary_idr: 8000000,
+        allowance_idr: 1000000,
+        bpjs_pph_idr: 450000,
+        join_date: '2025-05-12',
+      },
+    ],
+    payrollRuns: [
+      {
+        id: 'pr-1',
+        period_label: 'Desember 2026',
+        total_employees: 5,
+        gross_total_idr: 54250000,
+        deduction_total_idr: 2850000,
+        net_total_idr: 51400000,
+        status: 'Disbursed',
+        processed_by: 'Hendro Kusuma, Ak',
+        created_at: '2026-12-25T10:00:00Z',
+      },
+    ],
+    menus: DEFAULT_CMS_MENUS,
+    features: DEFAULT_CMS_FEATURES,
+    releases: DEFAULT_RELEASES,
+    users: [
+      {
+        id: 'usr-1',
+        display_name: 'Ibu Nadia Kusuma, S.Pd',
+        account_type: 'school',
+        role: 'school_admin',
+        education_level: 'sma',
+        organization: 'SMA Negeri 5 Bandung',
+        license_tier: 'school',
+        auth_provider_hint: 'school',
+        school_license_code: 'JRM-SCH-2026-SMAN5B',
+        created_at: '2026-12-12T09:00:00Z',
+      },
+      {
+        id: 'usr-2',
+        display_name: 'Pak Arif Rahman (Guru Kelas 4)',
+        account_type: 'school',
+        role: 'teacher',
+        education_level: 'sd',
+        organization: 'SDN 01 Menteng Jakarta',
+        license_tier: 'enterprise',
+        auth_provider_hint: 'gmail',
+        school_license_code: 'JRM-ENT-2026-SDN01M',
+        created_at: '2026-12-15T10:20:00Z',
+      },
+      {
+        id: 'usr-3',
+        display_name: 'Rafi Pratama (Siswa Kelas 11)',
+        account_type: 'school',
+        role: 'student',
+        education_level: 'sma',
+        organization: 'SMA Negeri 5 Bandung',
+        license_tier: 'school',
+        auth_provider_hint: 'school',
+        school_license_code: 'JRM-SCH-2026-SMAN5B',
+        created_at: '2026-12-18T11:30:00Z',
+      },
+      {
+        id: 'usr-4',
+        display_name: 'Budi Santoso (Wali Murid)',
+        account_type: 'personal',
+        role: 'parent',
+        education_level: 'sd',
+        organization: 'Personal / Keluarga',
+        license_tier: 'pro',
+        auth_provider_hint: 'gmail',
+        school_license_code: '',
+        created_at: '2026-12-22T14:25:00Z',
+      },
+      {
+        id: 'usr-5',
+        display_name: 'Alya Putri (Belajar Mandiri)',
+        account_type: 'personal',
+        role: 'student',
+        education_level: 'paud',
+        organization: 'Personal / Keluarga',
+        license_tier: 'free',
+        auth_provider_hint: 'gmail',
+        school_license_code: '',
+        created_at: '2026-12-27T08:40:00Z',
+      },
+    ],
+    auditLogs: [
+      {
+        id: 'aud-1',
+        actor_email: 'admin@jarimatika3d.id',
+        module: 'CMS Releases',
+        action: 'PUBLISH_RELEASE',
+        target: 'v2.4.0',
+        created_at: '2026-12-29T08:00:00Z',
+      },
+      {
+        id: 'aud-2',
+        actor_email: 'hendro@jarimatika3d.id',
+        module: 'HRD & Payroll',
+        action: 'DISBURSE_PAYROLL',
+        target: 'Desember 2026 (5 pegawai)',
+        created_at: '2026-12-25T10:05:00Z',
+      },
+    ],
+  };
+}
+
+export function loadSandboxSnapshot(): EnterpriseSnapshot {
+  try {
+    const raw = localStorage.getItem(SANDBOX_STORAGE_KEY);
+    if (!raw) return createDefaultSandbox();
+    const parsed = JSON.parse(raw) as Partial<EnterpriseSnapshot>;
+    const def = createDefaultSandbox();
+    return {
+      ...def,
+      ...parsed,
+      mode: 'sandbox_preview',
+      menus: parsed.menus?.length ? parsed.menus : def.menus,
+      features: parsed.features?.length ? parsed.features : def.features,
+      releases: parsed.releases?.length ? parsed.releases : def.releases,
+      users: parsed.users?.length ? parsed.users : def.users,
+    };
+  } catch {
+    return createDefaultSandbox();
+  }
+}
+
+export function resetSandboxSnapshot(): EnterpriseSnapshot {
+  const fresh = createDefaultSandbox();
+  saveSandboxSnapshot(fresh);
+  return fresh;
+}
+
+export function saveSandboxSnapshot(snap: EnterpriseSnapshot) {
+  try {
+    localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(snap));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export { fetchPublicCMSConfig };
+
+// Load full Enterprise Snapshot: Live Postgres for verified enterprise_admin, Sandbox Preview otherwise
+export async function loadEnterpriseSnapshot(role: string | null | undefined): Promise<EnterpriseSnapshot> {
+  const local = loadSandboxSnapshot();
+  if (!isSuperAdminRole(role)) {
+    const pub = await fetchPublicCMSConfig();
+    return { ...local, ...pub, mode: 'sandbox_preview' };
+  }
+
+  try {
+    const [crm, erp, acc, lic, emp, pr, menus, feats, rels, logs, profs] = await Promise.all([
+      supabase.from('crm_accounts').select('*').order('created_at', { ascending: false }),
+      supabase.from('erp_operations').select('*').order('created_at', { ascending: false }),
+      supabase.from('accounting_transactions').select('*').order('tx_date', { ascending: false }),
+      supabase.from('licenses').select('*').order('created_at', { ascending: false }),
+      supabase.from('hr_employees').select('*').order('emp_code', { ascending: true }),
+      supabase.from('hr_payroll_runs').select('*').order('created_at', { ascending: false }),
+      supabase.from('cms_menus').select('*').order('sort_order', { ascending: true }),
+      supabase.from('cms_features').select('*').order('feature_key', { ascending: true }),
+      supabase.from('software_releases').select('*').order('released_at', { ascending: false }),
+      supabase.from('admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(40),
+      supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(200),
+    ]);
+
+    const mappedUsers: AdminUserAccount[] = (profs.data ?? []).map((p: Record<string, unknown>) => ({
+      id: String(p.id),
+      display_name: String(p.display_name || 'Pengguna APK'),
+      account_type: p.account_type === 'school' ? 'school' : 'personal',
+      role: (p.role as AdminUserAccount['role']) || 'student',
+      education_level: (p.education_level as AdminUserAccount['education_level']) || 'sd',
+      organization: String(p.organization || '—'),
+      license_tier: (p.license_tier as AdminUserAccount['license_tier']) || 'free',
+      auth_provider_hint: String(p.auth_provider_hint || 'email'),
+      school_license_code: String(p.school_license_code || ''),
+      created_at: String(p.created_at || new Date().toISOString()),
+    }));
+
+    return {
+      mode: 'live_supabase',
+      crm: (crm.data as CRMAccount[]) ?? [],
+      erp: (erp.data as ERPOperation[]) ?? [],
+      accounting: (acc.data as AccountingTransaction[]) ?? [],
+      licenses: (lic.data as LicenseRecord[]) ?? [],
+      employees: (emp.data as HREmployee[]) ?? [],
+      payrollRuns: (pr.data as HRPayrollRun[]) ?? [],
+      menus: menus.data?.length ? (menus.data as CMSMenu[]) : local.menus,
+      features: feats.data?.length ? (feats.data as CMSFeatureFlag[]) : local.features,
+      releases: rels.data?.length ? (rels.data as SoftwareRelease[]) : local.releases,
+      users: mappedUsers,
+      auditLogs: (logs.data as AuditLog[]) ?? [],
+    };
+  } catch {
+    return local;
+  }
+}
+
+export function generateLicenseKey(plan: LicenseRecord['plan']): string {
+  const prefix =
+    plan === 'Enterprise'
+      ? 'JRM-ENT'
+      : plan === 'Sekolah'
+        ? 'JRM-SCH'
+        : plan === 'Siswa Pro'
+          ? 'JRM-PRO'
+          : 'JRM-FRE';
+  const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `${prefix}-2026-${rand}`;
+}
+
+export function exportRowsToCSV(filename: string, rows: Array<Record<string, unknown>>) {
+  if (!rows.length || typeof document === 'undefined') return;
+  const headers = Object.keys(rows[0]);
+  const lines = [
+    headers.join(','),
+    ...rows.map((r) =>
+      headers
+        .map((h) => {
+          const val = r[h];
+          const str = Array.isArray(val) ? val.join('|') : String(val ?? '');
+          return `"${str.replace(/"/g, '""')}"`;
+        })
+        .join(','),
+    ),
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

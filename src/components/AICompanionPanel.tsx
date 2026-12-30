@@ -1,0 +1,431 @@
+import { useEffect, useRef, useState } from 'react';
+import { useAppStore } from '../store/useAppStore';
+import { getLevelStudioClip, getMethodStudioClip, runCurriculumAgent } from '../lib/agents/curriculumAgent';
+import {
+  askMultiAgentCompanion,
+  createCompanionWelcome,
+  orchestrateStepTutorial,
+} from '../lib/agents/companionAgent';
+import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
+import { buildProsodySegments } from '../lib/agents/prosodyAgent';
+import type { AgentContext, CompanionMessage, VoiceMode, VoicePace } from '../lib/agents/types';
+
+interface Props {
+  context: AgentContext;
+  externalMessage?: CompanionMessage | null;
+}
+
+const QUICK_PROMPTS = [
+  '🤔 Kenapa jari ini dilipat?',
+  '📖 Jelaskan aturan dasar',
+  '🐢 Ulangi pelan-pelan',
+  '🌬️ Aku butuh jeda',
+  '📊 Bagaimana progresku?',
+];
+
+export function AICompanionPanel({ context, externalMessage }: Props) {
+  const voiceMode = useAppStore((s) => s.voiceMode);
+  const voicePace = useAppStore((s) => s.voicePace);
+  const autoGuide = useAppStore((s) => s.autoGuide);
+  const cloudConfig = useAppStore((s) => s.cloudConfig);
+  const setVoiceMode = useAppStore((s) => s.setVoiceMode);
+  const setVoicePace = useAppStore((s) => s.setVoicePace);
+  const setAutoGuide = useAppStore((s) => s.setAutoGuide);
+  const setCloudConfig = useAppStore((s) => s.setCloudConfig);
+
+  const [messages, setMessages] = useState<CompanionMessage[]>(() => [
+    createCompanionWelcome(context),
+  ]);
+  const [input, setInput] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [voiceState, setVoiceState] = useState<VoicePlaybackState>(() => voiceDirector.getState());
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const lastLevelRef = useRef(context.levelId);
+
+  const diag = runCurriculumAgent(context);
+
+  useEffect(() => voiceDirector.subscribe(setVoiceState), []);
+
+  // Refresh greeting gently when level changes
+  useEffect(() => {
+    if (lastLevelRef.current !== context.levelId) {
+      lastLevelRef.current = context.levelId;
+      const welcome = createCompanionWelcome(context);
+      setMessages((prev) => [...prev.slice(-8), welcome]);
+    }
+  }, [context.levelId, context]);
+
+  // Append external reaction messages (e.g. from Practice right/wrong feedback)
+  useEffect(() => {
+    if (!externalMessage) return;
+    setMessages((prev) => [...prev.slice(-8), externalMessage]);
+    if (externalMessage.studioClip) {
+      voiceDirector.playNarration(
+        {
+          speaker: externalMessage.speaker,
+          displayText: externalMessage.text,
+          studioClip: externalMessage.studioClip,
+          segments: buildProsodySegments(externalMessage.text, voicePace, diag.pace),
+          traces: externalMessage.traces ?? [],
+        },
+        {
+          voiceMode,
+          pace: voicePace,
+          cloudConfig,
+          preferStudioClip: true,
+        },
+      );
+    }
+  }, [externalMessage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Optional auto-guide narration when stepping through Learn mode
+  useEffect(() => {
+    if (!autoGuide) return;
+    const narration = orchestrateStepTutorial(context, voicePace);
+    voiceDirector.playNarration(narration, { voiceMode, pace: voicePace, cloudConfig });
+  }, [autoGuide, context.stepIndex, context.problem, context.opId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  function playStepCalmly() {
+    const narration = orchestrateStepTutorial(context, voicePace);
+    voiceDirector.playNarration(narration, { voiceMode, pace: voicePace, cloudConfig });
+  }
+
+  function playLevelStudio() {
+    const clip = getLevelStudioClip(context.levelId);
+    voiceDirector.playStudioClip(
+      clip,
+      'nara',
+      `Sapaan hangat Kak Nara untuk jenjang ${context.levelName}`,
+    );
+  }
+
+  function playMethodStudio() {
+    const clip = getMethodStudioClip(context.opId);
+    voiceDirector.playStudioClip(
+      clip,
+      'raka',
+      `Penjelasan inti metode Jarimatika oleh Kak Raka`,
+    );
+  }
+
+  async function handleAsk(promptText?: string) {
+    const q = (promptText ?? input).trim();
+    if (!q || asking) return;
+    if (!promptText) setInput('');
+    setAsking(true);
+
+    const userMsg: CompanionMessage = {
+      id: `u-${Date.now()}`,
+      speaker: 'nara',
+      agentLabel: 'Kamu',
+      text: q,
+      timestamp: Date.now(),
+    };
+    setMessages((prev) => [...prev.slice(-8), userMsg]);
+
+    try {
+      const { message, narration } = await askMultiAgentCompanion(q, context, {
+        useCloudIfAvailable: voiceMode === 'cloud-neural' || Boolean(cloudConfig.apiKey),
+        cloudConfig,
+        pace: voicePace,
+      });
+      setMessages((prev) => [...prev.slice(-8), message]);
+      await voiceDirector.playNarration(narration, {
+        voiceMode,
+        pace: voicePace,
+        cloudConfig,
+        preferStudioClip: Boolean(narration.studioClip && voiceMode === 'studio-only'),
+      });
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  function replayMessage(m: CompanionMessage) {
+    const segments = buildProsodySegments(m.text, voicePace, diag.pace);
+    voiceDirector.playNarration(
+      {
+        speaker: m.speaker,
+        displayText: m.text,
+        studioClip: m.studioClip,
+        segments,
+        traces: m.traces ?? [],
+      },
+      {
+        voiceMode,
+        pace: voicePace,
+        cloudConfig,
+        preferStudioClip: Boolean(m.studioClip),
+      },
+    );
+  }
+
+  const naraActive = voiceState.playing && voiceState.speaker === 'nara';
+  const rakaActive = voiceState.playing && voiceState.speaker === 'raka';
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Multi-Agent Header */}
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+              naraActive
+                ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200 shadow-sm'
+                : 'border-white/10 bg-white/5 text-slate-300'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${naraActive ? 'animate-ping bg-emerald-400' : 'bg-emerald-400/70'}`} />
+            Kak Nara · Companion
+          </div>
+          <div
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+              rakaActive
+                ? 'border-amber-400 bg-amber-500/20 text-amber-200 shadow-sm'
+                : 'border-white/10 bg-white/5 text-slate-300'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${rakaActive ? 'animate-ping bg-amber-400' : 'bg-amber-400/70'}`} />
+            Kak Raka · Tutor 3D
+          </div>
+        </div>
+
+        <button
+          onClick={() => setSettingsOpen((v) => !v)}
+          className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:bg-white/10"
+          title="Pengaturan Suara & Prosodi AI"
+        >
+          ⚙️ Suara
+        </button>
+      </div>
+
+      {/* Curriculum diagnostic strip */}
+      <div className="mb-3 rounded-xl border border-cyan-400/20 bg-cyan-500/5 px-3 py-2 text-xs text-slate-300">
+        <span className="font-semibold text-cyan-300">Agen Kurikulum:</span> {diag.advice}
+      </div>
+
+      {/* Voice Settings Drawer */}
+      {settingsOpen && (
+        <div className="mb-3 space-y-2.5 rounded-xl border border-white/15 bg-slate-900/80 p-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-slate-200">Mode Mesin Suara</span>
+            <select
+              value={voiceMode}
+              onChange={(e) => setVoiceMode(e.target.value as VoiceMode)}
+              className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-slate-100 outline-none"
+            >
+              <option value="auto">Otomatis (Studio + Prosodi Alami)</option>
+              <option value="studio-only">Studio Saja (Anti-Robot / Teks Berjeda)</option>
+              <option value="cloud-neural">Cloud Neural TTS (Supabase / API)</option>
+            </select>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-slate-200">Tempo &amp; Jeda</span>
+            <div className="flex gap-1">
+              {(
+                [
+                  ['slow', 'Pelan'],
+                  ['calm', 'Kalem'],
+                  ['normal', 'Normal'],
+                ] as const
+              ).map(([p, label]) => (
+                <button
+                  key={p}
+                  onClick={() => setVoicePace(p as VoicePace)}
+                  className={`rounded-md px-2 py-1 font-medium transition ${
+                    voicePace === p
+                      ? 'bg-brand-500 text-white'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="flex cursor-pointer items-center justify-between">
+            <span className="font-semibold text-slate-200">Bacakan otomatis tiap langkah</span>
+            <input
+              type="checkbox"
+              checked={autoGuide}
+              onChange={(e) => setAutoGuide(e.target.checked)}
+              className="h-4 w-4 accent-brand-500"
+            />
+          </label>
+
+          <div>
+            <label className="mb-1 block text-slate-400">
+              Opsional: OpenAI API Key (hanya sesi ini, untuk suara neural penuh di soal dinamis)
+            </label>
+            <input
+              type="password"
+              value={cloudConfig.apiKey ?? ''}
+              onChange={(e) => setCloudConfig({ apiKey: e.target.value })}
+              placeholder="sk-... (kosongkan jika memakai audio studio bawaan)"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-400"
+            />
+          </div>
+
+          <p className="text-[11px] text-slate-400">
+            Deteksi browser:{' '}
+            <span className="text-slate-200">
+              {voiceState.browserTier === 'natural'
+                ? 'Suara Indonesia neural/alami tersedia'
+                : voiceState.browserTier === 'basic'
+                  ? 'Suara Indonesia dasar (diperhalus Agen Prosodi)'
+                  : 'Tidak ada suara Indonesia alami — Audio Studio & Teleprompter Berjeda aktif'}
+            </span>
+          </p>
+        </div>
+      )}
+
+      {/* Studio Audio Bar */}
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        <button
+          onClick={playLevelStudio}
+          className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20"
+        >
+          🎙️ Sapaan Nara
+        </button>
+        <button
+          onClick={playMethodStudio}
+          className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
+        >
+          🎙️ Inti Metode
+        </button>
+        {!voiceState.playing ? (
+          <button
+            onClick={playStepCalmly}
+            className="rounded-lg border border-brand-400/40 bg-brand-500/20 px-2.5 py-1.5 text-xs font-semibold text-brand-200 transition hover:bg-brand-500/30"
+          >
+            🔊 Bimbing Langkah Ini
+          </button>
+        ) : (
+          <button
+            onClick={() => voiceDirector.stop()}
+            className="rounded-lg border border-rose-400/40 bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"
+          >
+            ⏹️ Jeda / Stop
+          </button>
+        )}
+      </div>
+
+      {/* Live Prosody Teleprompter */}
+      {voiceState.playing && (
+        <div className="mb-3 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs">
+          <div className="mb-1 flex items-center justify-between text-[11px] text-amber-200/80">
+            <span>
+              {voiceState.speaker === 'nara' ? 'Kak Nara' : 'Kak Raka'} ·{' '}
+              {voiceState.isPausing ? 'Jeda napas alami…' : 'Membimbing pelan…'}
+            </span>
+            <span>{voiceState.engineLabel}</span>
+          </div>
+          {voiceState.activeClause && (
+            <p className="font-medium leading-relaxed text-amber-50">“{voiceState.activeClause}”</p>
+          )}
+        </div>
+      )}
+
+      {/* Dialogue feed */}
+      <div
+        ref={scrollRef}
+        className="thin-scroll mb-3 max-h-60 flex-1 space-y-2.5 overflow-y-auto pr-1"
+      >
+        {messages.map((m) => {
+          const isUser = m.agentLabel === 'Kamu';
+          const isNara = m.speaker === 'nara' && !isUser;
+          return (
+            <div
+              key={m.id}
+              className={`rounded-xl border p-3 text-sm ${
+                isUser
+                  ? 'ml-6 border-brand-400/30 bg-brand-500/15 text-slate-100'
+                  : isNara
+                    ? 'border-emerald-400/25 bg-emerald-500/10 text-slate-100'
+                    : 'border-amber-400/25 bg-amber-500/10 text-slate-100'
+              }`}
+            >
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span
+                  className={`text-xs font-bold ${
+                    isUser
+                      ? 'text-brand-300'
+                      : isNara
+                        ? 'text-emerald-300'
+                        : 'text-amber-300'
+                  }`}
+                >
+                  {m.agentLabel}
+                </span>
+                {!isUser && (
+                  <button
+                    onClick={() => replayMessage(m)}
+                    className="rounded-md bg-white/5 px-2 py-0.5 text-xs text-slate-300 hover:bg-white/15"
+                    title="Dengarkan pesan ini"
+                  >
+                    {m.studioClip ? '🎙️' : '🔊'}
+                  </button>
+                )}
+              </div>
+              <p className="leading-relaxed text-slate-200">{m.text}</p>
+              {m.traces && m.traces.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {m.traces.map((t, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-md bg-black/25 px-1.5 py-0.5 text-[10px] text-slate-400"
+                      title={t.summary}
+                    >
+                      {t.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Quick Prompts */}
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {QUICK_PROMPTS.map((q) => (
+          <button
+            key={q}
+            onClick={() => handleAsk(q)}
+            disabled={asking}
+            className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300 transition hover:bg-white/10 disabled:opacity-50"
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+
+      {/* Chat input */}
+      <div className="flex gap-2">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleAsk()}
+          placeholder="Tanya Kak Nara atau Kak Raka…"
+          className="flex-1 rounded-xl border border-slate-600 bg-slate-900/60 px-3 py-2 text-sm text-white outline-none focus:border-brand-400"
+        />
+        <button
+          onClick={() => handleAsk()}
+          disabled={asking || !input.trim()}
+          className="rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-400 disabled:opacity-40"
+        >
+          {asking ? '…' : 'Tanya'}
+        </button>
+      </div>
+    </div>
+  );
+}
