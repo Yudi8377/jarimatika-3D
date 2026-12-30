@@ -1,5 +1,4 @@
 import { supabase } from './supabaseClient';
-import { isSuperAdminRole } from './rbac';
 import {
   DEFAULT_CMS_FEATURES,
   DEFAULT_CMS_MENUS,
@@ -10,7 +9,18 @@ import {
   type SoftwareRelease,
 } from './cmsConfig';
 
-export type { CMSFeatureFlag, CMSMenu, SoftwareRelease };
+export function isSuperAdminRole(role: string | null | undefined): boolean {
+  return role === 'admin' || role === 'enterprise_admin';
+}
+import {
+  DEFAULT_PAYMENT_CHANNEL_TEMPLATES,
+  DEFAULT_PRICING_PLANS,
+  type BillingOrder,
+  type PaymentChannel,
+  type PricingPlan,
+} from './pricing';
+
+export type { BillingOrder, CMSFeatureFlag, CMSMenu, PaymentChannel, PricingPlan, SoftwareRelease };
 
 // ---------------------------------------------------------------------------
 // Enterprise Entity Interfaces (matching Supabase 0003_enterprise_admin.sql)
@@ -104,7 +114,7 @@ export interface AdminUserAccount {
   id: string;
   display_name: string;
   account_type: 'school' | 'personal';
-  role: 'student' | 'parent' | 'teacher' | 'school_admin' | 'enterprise_admin';
+  role: 'student' | 'parent' | 'general' | 'teacher' | 'school_admin' | 'enterprise_admin';
   education_level: 'paud' | 'sd' | 'smp' | 'sma' | 'umum';
   organization: string;
   license_tier: 'free' | 'pro' | 'school' | 'enterprise';
@@ -134,10 +144,13 @@ export interface EnterpriseSnapshot {
   features: CMSFeatureFlag[];
   releases: SoftwareRelease[];
   users: AdminUserAccount[];
+  pricingPlans: PricingPlan[];
+  paymentChannels: PaymentChannel[];
+  billingOrders: BillingOrder[];
   auditLogs: AuditLog[];
 }
 
-const SANDBOX_STORAGE_KEY = 'jarimatika_enterprise_sandbox_v1';
+const SANDBOX_STORAGE_KEY = 'jarimatika_enterprise_sandbox_v2';
 
 function createDefaultSandbox(): EnterpriseSnapshot {
   return {
@@ -542,6 +555,60 @@ function createDefaultSandbox(): EnterpriseSnapshot {
         created_at: '2026-12-25T10:05:00Z',
       },
     ],
+    pricingPlans: DEFAULT_PRICING_PLANS,
+    paymentChannels: DEFAULT_PAYMENT_CHANNEL_TEMPLATES,
+    billingOrders: [
+      {
+        id: 'ord-1',
+        invoice_no: 'INV-20261229-SDN01',
+        buyer_name: 'Ibu Sari Wijayanti (Bendahara BOS)',
+        buyer_email: 'bendahara@sdn01mojokerto.sch.id',
+        organization: 'SDN 01 Mojokerto',
+        account_type: 'school',
+        education_level: 'sd',
+        plan_code: 'school_sd',
+        billing_cycle: 'school_dp50',
+        seats: 120,
+        dpp_idr: 18000000,
+        ppn_11_idr: 1980000,
+        total_billed_idr: 19980000,
+        paid_now_idr: 9990000,
+        receivable_due_idr: 9990000,
+        gateway_fee_idr: 0,
+        cogs_ai_reserve_idr: 2160000,
+        sales_commission_idr: 900000,
+        net_margin_idr: 14940000,
+        channel_code: 'BCA_TRANSFER',
+        payment_ref: 'TRF-BCA-BOS-88412',
+        status: 'Waiting Verification',
+        created_at: '2026-12-29T07:45:00Z',
+      },
+      {
+        id: 'ord-2',
+        invoice_no: 'INV-20261229-UMUM02',
+        buyer_name: 'Nadia Putri',
+        buyer_email: 'nadia.umum@gmail.com',
+        organization: 'Pengguna Umum / SNBT',
+        account_type: 'personal',
+        education_level: 'umum',
+        plan_code: 'personal_sma',
+        billing_cycle: 'annual',
+        seats: 1,
+        dpp_idr: 531532,
+        ppn_11_idr: 58468,
+        total_billed_idr: 590000,
+        paid_now_idr: 590000,
+        receivable_due_idr: 0,
+        gateway_fee_idr: 4130,
+        cogs_ai_reserve_idr: 60000,
+        sales_commission_idr: 0,
+        net_margin_idr: 467402,
+        channel_code: 'GOPAY_QRIS',
+        payment_ref: 'QRIS-GP-991042',
+        status: 'Waiting Verification',
+        created_at: '2026-12-29T08:15:00Z',
+      },
+    ],
   };
 }
 
@@ -559,6 +626,9 @@ export function loadSandboxSnapshot(): EnterpriseSnapshot {
       features: parsed.features?.length ? parsed.features : def.features,
       releases: parsed.releases?.length ? parsed.releases : def.releases,
       users: parsed.users?.length ? parsed.users : def.users,
+      pricingPlans: parsed.pricingPlans?.length ? parsed.pricingPlans : def.pricingPlans,
+      paymentChannels: parsed.paymentChannels?.length ? parsed.paymentChannels : def.paymentChannels,
+      billingOrders: parsed.billingOrders?.length ? parsed.billingOrders : def.billingOrders,
     };
   } catch {
     return createDefaultSandbox();
@@ -590,19 +660,23 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
   }
 
   try {
-    const [crm, erp, acc, lic, emp, pr, menus, feats, rels, logs, profs] = await Promise.all([
-      supabase.from('crm_accounts').select('*').order('created_at', { ascending: false }),
-      supabase.from('erp_operations').select('*').order('created_at', { ascending: false }),
-      supabase.from('accounting_transactions').select('*').order('tx_date', { ascending: false }),
-      supabase.from('licenses').select('*').order('created_at', { ascending: false }),
-      supabase.from('hr_employees').select('*').order('emp_code', { ascending: true }),
-      supabase.from('hr_payroll_runs').select('*').order('created_at', { ascending: false }),
-      supabase.from('cms_menus').select('*').order('sort_order', { ascending: true }),
-      supabase.from('cms_features').select('*').order('feature_key', { ascending: true }),
-      supabase.from('software_releases').select('*').order('released_at', { ascending: false }),
-      supabase.from('admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(40),
-      supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(200),
-    ]);
+    const [crm, erp, acc, lic, emp, pr, menus, feats, rels, logs, profs, plansRes, chansRes, ordersRes] =
+      await Promise.all([
+        supabase.from('crm_accounts').select('*').order('created_at', { ascending: false }),
+        supabase.from('erp_operations').select('*').order('created_at', { ascending: false }),
+        supabase.from('accounting_transactions').select('*').order('tx_date', { ascending: false }),
+        supabase.from('licenses').select('*').order('created_at', { ascending: false }),
+        supabase.from('hr_employees').select('*').order('emp_code', { ascending: true }),
+        supabase.from('hr_payroll_runs').select('*').order('created_at', { ascending: false }),
+        supabase.from('cms_menus').select('*').order('sort_order', { ascending: true }),
+        supabase.from('cms_features').select('*').order('feature_key', { ascending: true }),
+        supabase.from('software_releases').select('*').order('released_at', { ascending: false }),
+        supabase.from('admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(40),
+        supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(200),
+        supabase.from('pricing_plans').select('*').order('sort_order', { ascending: true }),
+        supabase.from('payment_channels').select('*').order('sort_order', { ascending: true }),
+        supabase.from('billing_orders').select('*').order('created_at', { ascending: false }).limit(100),
+      ]);
 
     const mappedUsers: AdminUserAccount[] = (profs.data ?? []).map((p: Record<string, unknown>) => ({
       id: String(p.id),
@@ -629,6 +703,11 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
       features: feats.data?.length ? (feats.data as CMSFeatureFlag[]) : local.features,
       releases: rels.data?.length ? (rels.data as SoftwareRelease[]) : local.releases,
       users: mappedUsers,
+      pricingPlans: plansRes.data?.length ? (plansRes.data as PricingPlan[]) : local.pricingPlans,
+      paymentChannels: chansRes.data?.length
+        ? (chansRes.data as PaymentChannel[])
+        : local.paymentChannels,
+      billingOrders: (ordersRes.data as BillingOrder[]) ?? [],
       auditLogs: (logs.data as AuditLog[]) ?? [],
     };
   } catch {

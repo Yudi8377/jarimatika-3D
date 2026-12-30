@@ -58,5 +58,9 @@ jobs:
         with:
           path: _site
 
+      - name: Wait if legacy branch pages build is running concurrently
+        if: github.ref_name != 'main'
+        run: sleep 20
+
       - id: deployment
         uses: actions/deploy-pages@v4

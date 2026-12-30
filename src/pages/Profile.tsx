@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   useSession,
   fetchProfile,
   fetchProgress,
+  joinSchoolClassroom,
   updateProfileSettings,
   updateUserPassword,
   verifySchoolLicense,
@@ -11,6 +13,8 @@ import {
   type LicenseCheckResult,
 } from '../lib/auth';
 import { getRoleMeta, type AccountType } from '../lib/rbac';
+import { UpgradeCheckoutModal } from '../components/UpgradeCheckoutModal';
+import { fetchMyBillingOrders, type BillingOrder } from '../lib/pricing';
 
 const OP_LABEL: Record<string, string> = {
   counting: 'Menghitung (1–10)',
@@ -60,6 +64,10 @@ export function Profile() {
   const [pwMsg, setPwMsg] = useState<string | null>(null);
   const [pwErr, setPwErr] = useState<string | null>(null);
   const [pwSaving, setPwSaving] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [orders, setOrders] = useState<BillingOrder[]>([]);
+  const [classCodeInput, setClassCodeInput] = useState('');
+  const [classJoinMsg, setClassJoinMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -79,6 +87,7 @@ export function Profile() {
       setLicenseCode(p?.school_license_code ?? '');
     });
     fetchProgress(user.id).then((rows) => active && setProgress(rows));
+    fetchMyBillingOrders(user.id).then((rows) => active && setOrders(rows));
     return () => {
       active = false;
     };
@@ -164,6 +173,23 @@ export function Profile() {
     }
   }
 
+  async function handleJoinClass() {
+    if (!user || !classCodeInput.trim()) return;
+    setClassJoinMsg(null);
+    const res = await joinSchoolClassroom(classCodeInput);
+    if (res.joined) {
+      const p = await fetchProfile(user.id);
+      setProfile(p);
+      setAccountType(p?.account_type === 'school' ? 'school' : 'personal');
+      setOrganization(p?.organization ?? '');
+      setLicenseCode(p?.school_license_code ?? '');
+      setClassJoinMsg(`Berhasil masuk kelas "${res.class_name}" (${res.school_name}).`);
+      setClassCodeInput('');
+    } else {
+      setClassJoinMsg(`⚠️ ${res.reason}`);
+    }
+  }
+
   const roleMeta = getRoleMeta(profile?.role ?? role);
 
   return (
@@ -192,13 +218,22 @@ export function Profile() {
             </div>
             <p className="mt-1 text-sm text-slate-400">{user.email}</p>
           </div>
-          <button
-            onClick={saveProfile}
-            disabled={saving}
-            className="rounded-lg bg-brand-500 px-5 py-2 font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
-          >
-            {saving ? 'Menyimpan…' : 'Simpan Profil'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setCheckoutOpen(true)}
+              className="rounded-lg border border-amber-400/50 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/30"
+            >
+              💎 Upgrade / Bayar Paket
+            </button>
+            <button
+              onClick={saveProfile}
+              disabled={saving}
+              className="rounded-lg bg-brand-500 px-5 py-2 font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
+            >
+              {saving ? 'Menyimpan…' : 'Simpan Profil'}
+            </button>
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -213,7 +248,7 @@ export function Profile() {
             onChange={(e) => {
               const next = e.target.value as AccountType;
               setAccountType(next);
-              if (next === 'school' && role === 'parent') setRole('student');
+              if (next === 'school' && (role === 'parent' || role === 'general')) setRole('student');
               if (next === 'personal' && (role === 'teacher' || role === 'school_admin')) {
                 setRole('student');
               }
@@ -225,7 +260,11 @@ export function Profile() {
           </select>
           <select
             value={role}
-            onChange={(e) => setRole(e.target.value)}
+            onChange={(e) => {
+              const nextRole = e.target.value;
+              setRole(nextRole);
+              if (nextRole === 'general') setEducationLevel('umum');
+            }}
             className="rounded-lg border border-slate-600 bg-slate-900/80 px-3 py-2 text-sm text-white outline-none focus:border-brand-400"
           >
             {accountType === 'school' ? (
@@ -238,6 +277,7 @@ export function Profile() {
               <>
                 <option value="student">🎓 Pelajar Mandiri</option>
                 <option value="parent">👨‍👩‍👧 Orang Tua / Wali</option>
+                <option value="general">🌟 Pengguna Umum / Dewasa</option>
               </>
             )}
           </select>
@@ -261,27 +301,60 @@ export function Profile() {
         </div>
 
         {accountType === 'school' && (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-cyan-400/20 bg-cyan-950/20 p-3 text-xs">
+          <div className="space-y-2 rounded-xl border border-cyan-400/20 bg-cyan-950/20 p-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={licenseCode}
+                onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                placeholder="Kode Lisensi Sekolah (mis. JRM-SCH-2026-SMAN5B)"
+                className="flex-1 rounded-lg border border-slate-600 bg-slate-900/70 px-3 py-1.5 font-mono text-white"
+              />
+              <button
+                type="button"
+                onClick={handleVerifyLicense}
+                className="rounded-lg bg-cyan-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-cyan-400"
+              >
+                Verifikasi Kode
+              </button>
+              {(role === 'teacher' || role === 'school_admin') && (
+                <Link
+                  to="/school"
+                  className="rounded-lg bg-emerald-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-emerald-400"
+                >
+                  🏫 Buka Panel Guru / Operator →
+                </Link>
+              )}
+              {licenseStatus && (
+                <span className={licenseStatus.valid ? 'text-emerald-300' : 'text-rose-300'}>
+                  {licenseStatus.valid
+                    ? `✅ ${licenseStatus.holder_name} (${licenseStatus.plan_tier})`
+                    : `⚠️ ${licenseStatus.reason}`}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Gabung Kelas Guru untuk Siswa */}
+        {role === 'student' && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-900/50 p-3 text-xs">
             <input
-              value={licenseCode}
-              onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
-              placeholder="Kode Lisensi Sekolah (mis. JRM-SCH-2026-SMAN5B)"
+              value={classCodeInput}
+              onChange={(e) => setClassCodeInput(e.target.value.toUpperCase())}
+              placeholder="Punya Kode Kelas dari Guru? (cth: KLS-SDN01-4A)"
               className="flex-1 rounded-lg border border-slate-600 bg-slate-900/70 px-3 py-1.5 font-mono text-white"
             />
             <button
               type="button"
-              onClick={handleVerifyLicense}
-              className="rounded-lg bg-cyan-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-cyan-400"
+              onClick={handleJoinClass}
+              className="rounded-lg bg-brand-500 px-3 py-1.5 font-bold text-white hover:bg-brand-400"
             >
-              Verifikasi Kode
+              Gabung Kelas Guru
             </button>
-            {licenseStatus && (
-              <span className={licenseStatus.valid ? 'text-emerald-300' : 'text-rose-300'}>
-                {licenseStatus.valid
-                  ? `✅ ${licenseStatus.holder_name} (${licenseStatus.plan_tier})`
-                  : `⚠️ ${licenseStatus.reason}`}
-              </span>
+            {profile?.classroom_code && (
+              <span className="text-emerald-300">✓ Terdaftar di kelas: {profile.classroom_code}</span>
             )}
+            {classJoinMsg && <span className="text-cyan-200">{classJoinMsg}</span>}
           </div>
         )}
 
@@ -397,6 +470,72 @@ export function Profile() {
           </div>
         )}
       </div>
+
+      {/* Billing & Invoice History */}
+      <div className="glass mt-6 rounded-2xl p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold text-white">Riwayat Tagihan, Pembayaran &amp; Lisensi</h2>
+          <button
+            type="button"
+            onClick={() => setCheckoutOpen(true)}
+            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30"
+          >
+            + Buat Tagihan Baru
+          </button>
+        </div>
+        {orders.length === 0 ? (
+          <p className="text-sm text-slate-400">
+            Belum ada pesanan berbayar. Klik &ldquo;Upgrade / Bayar Paket&rdquo; untuk memilih paket sesuai jenjang.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {orders.map((ord) => (
+              <div
+                key={ord.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-900/50 p-3 text-xs"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-white">{ord.invoice_no}</span>
+                    <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-300">
+                      {ord.plan_code}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-slate-400">
+                    {ord.seats} kursi · Channel {ord.channel_code} · Ref: {ord.payment_ref || '—'}
+                  </p>
+                  {ord.issued_license_key && (
+                    <p className="mt-1 font-mono text-[11px] font-bold text-emerald-300">
+                      🔑 Lisensi Aktif: {ord.issued_license_key}
+                    </p>
+                  )}
+                </div>
+                <div className="text-right">
+                  <div className="font-extrabold text-white">
+                    Rp {ord.paid_now_idr.toLocaleString('id-ID')}
+                  </div>
+                  {ord.receivable_due_idr > 0 && (
+                    <div className="text-[11px] text-amber-300">
+                      Sisa termin: Rp {ord.receivable_due_idr.toLocaleString('id-ID')}
+                    </div>
+                  )}
+                  <span className="mt-1 inline-block rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                    {ord.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <UpgradeCheckoutModal
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        profile={profile}
+        userEmail={user.email}
+        onOrderCreated={(newOrd) => setOrders((prev) => [newOrd, ...prev])}
+      />
     </div>
   );
 }

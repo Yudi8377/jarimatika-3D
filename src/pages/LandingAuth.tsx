@@ -68,7 +68,7 @@ export function LandingAuth({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [name, setName] = useState('');
-  const [role, setRole] = useState<'student' | 'parent' | 'teacher' | 'school_admin'>('student');
+  const [role, setRole] = useState<'student' | 'parent' | 'general' | 'teacher' | 'school_admin'>('student');
   const [educationLevel, setEducationLevel] = useState<EducationLevelId>('sd');
   const [organization, setOrganization] = useState('');
   const [licenseCode, setLicenseCode] = useState('');
@@ -101,7 +101,7 @@ export function LandingAuth({
   function handleAccountTypeChange(nextType: AccountType) {
     setAccountType(nextType);
     if (nextType === 'school') {
-      if (role === 'parent') setRole('student');
+      if (role === 'parent' || role === 'general') setRole('student');
       if (providerChoice === 'gmail') setProviderChoice('school');
     } else {
       if (role === 'teacher' || role === 'school_admin') setRole('student');
@@ -619,11 +619,18 @@ export function LandingAuth({
                     <label className="mb-1 block text-[11px] text-slate-400">Peran</label>
                     <select
                       value={role}
-                      onChange={(e) =>
-                        setRole(
-                          e.target.value as 'student' | 'parent' | 'teacher' | 'school_admin',
-                        )
-                      }
+                      onChange={(e) => {
+                        const nextRole = e.target.value as
+                          | 'student'
+                          | 'parent'
+                          | 'general'
+                          | 'teacher'
+                          | 'school_admin';
+                        setRole(nextRole);
+                        if (nextRole === 'general') {
+                          setEducationLevel('umum');
+                        }
+                      }}
                       className="w-full rounded-xl border border-slate-600 bg-slate-900/80 px-3 py-2 text-xs text-white outline-none focus:border-brand-400"
                     >
                       {activeCategorySpec.roles.map((r) => (

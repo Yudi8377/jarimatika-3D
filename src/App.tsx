@@ -9,6 +9,7 @@ const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })
 const Learn = lazy(() => import('./pages/Learn').then((m) => ({ default: m.Learn })));
 const Practice = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Practice })));
 const Profile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.Profile })));
+const SchoolPanel = lazy(() => import('./pages/SchoolPanel').then((m) => ({ default: m.SchoolPanel })));
 
 export default function App() {
   const { user, loading, isRecoveryMode, clearRecoveryMode } = useSession();
@@ -59,6 +60,7 @@ export default function App() {
                 <Route path="/learn" element={<Learn />} />
                 <Route path="/practice" element={<Practice />} />
                 <Route path="/profile" element={<Profile />} />
+                <Route path="/school" element={<SchoolPanel />} />
                 <Route path="*" element={<Home />} />
               </Routes>
             </Suspense>

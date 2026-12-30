@@ -2,10 +2,10 @@ export type UserRole =
   | 'guest'
   | 'student'
   | 'parent'
+  | 'general'
   | 'teacher'
   | 'school_admin'
-  | 'admin'
-  | 'enterprise_admin';
+  | 'admin';
 
 export type AccountType = 'school' | 'personal';
 
@@ -18,7 +18,7 @@ export interface AccountCategorySpec {
   subtitle: string;
   loginMethods: string[];
   roles: Array<{
-    id: Extract<UserRole, 'student' | 'parent' | 'teacher' | 'school_admin'>;
+    id: Extract<UserRole, 'student' | 'parent' | 'general' | 'teacher' | 'school_admin'>;
     label: string;
     description: string;
     rights: string[];
@@ -98,10 +98,20 @@ export const APK_ACCOUNT_CATEGORIES: AccountCategorySpec[] = [
           'Atur tempo suara tenang & pendampingan aman bagi anak',
         ],
       },
+      {
+        id: 'general',
+        label: 'Pengguna Umum / Dewasa',
+        description: 'Mahasiswa, persiapan tes TPA/CPNS/UTBK, profesional, atau tutor privat.',
+        rights: [
+          'Akses lintas fase termasuk Perkalian Basis 100/200, Trigonometri, & Kalkulus',
+          'Latihan kecepatan berhitung untuk ujian TPA, CPNS, BUMN, & UTBK',
+          'AI Companion Kak Nara & Kak Raka untuk tanya jawab konsep cepat',
+        ],
+      },
     ],
     highlights: [
       'Daftar Cepat dengan Akun Gmail',
-      'Mode Ramah Anak (PAUD & SD Terpandu)',
+      'Cocok untuk Pelajar, Orang Tua, & Umum/TPA',
       'Progres Tersimpan di Akun Pribadi',
     ],
   },
@@ -110,6 +120,7 @@ export const APK_ACCOUNT_CATEGORIES: AccountCategorySpec[] = [
 export const APK_ROLES_ONLY = [
   'student',
   'parent',
+  'general',
   'teacher',
   'school_admin',
 ] as const;
@@ -163,6 +174,20 @@ export const ROLES: RoleMeta[] = [
       'Kontrol Tempo Suara & AI Companion',
     ],
     accentClass: 'border-rose-400/40 bg-rose-500/10 text-rose-200',
+  },
+  {
+    id: 'general',
+    label: 'Pengguna Umum / Dewasa',
+    badge: 'Umum & TPA',
+    emoji: '🌟',
+    summary: 'Mahasiswa, persiapan tes CPNS/TPA/UTBK, pembelajar dewasa, atau tutor mandiri.',
+    allowedLevels: ['paud', 'sd', 'smp', 'sma', 'umum'],
+    permissions: [
+      'Akses penuh Perkalian Cepat, Logaritma, Trigonometri & Kalkulus',
+      'Latihan Kecepatan Berhitung (ms) untuk Tes TPA / CPNS / SNBT',
+      'AI Companion Kak Nara & Pembaruan Modul Belajar',
+    ],
+    accentClass: 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200',
   },
   {
     id: 'teacher',
@@ -265,17 +290,8 @@ export const EDUCATION_ACCESS_MATRIX: EducationTierAccess[] = [
 ];
 
 export function getRoleMeta(role: string | null | undefined): RoleMeta {
-  const normalized =
-    role === 'admin' || role === 'enterprise_admin' ? 'school_admin' : role;
+  const normalized = role === 'admin' ? 'school_admin' : role;
   return ROLES.find((r) => r.id === normalized) ?? ROLES[1];
-}
-
-export function isAdminRole(role: string | null | undefined): boolean {
-  return role === 'admin' || role === 'enterprise_admin' || role === 'school_admin';
-}
-
-export function isSuperAdminRole(role: string | null | undefined): boolean {
-  return role === 'admin' || role === 'enterprise_admin';
 }
 
 export function formatIDR(amount: number): string {
@@ -300,11 +316,7 @@ export function isFeatureEnabled(
   const f = features.find((x) => x.feature_key === key);
   if (!f) return true;
   if (!f.enabled) return false;
-  const normRole = role === 'admin' ? 'enterprise_admin' : role;
-  const roleOk =
-    !f.allowed_roles?.length ||
-    f.allowed_roles.includes(normRole) ||
-    f.allowed_roles.includes(role);
+  const roleOk = !f.allowed_roles?.length || f.allowed_roles.includes(role);
   const levelOk = !f.allowed_levels?.length || f.allowed_levels.includes(levelId);
   return roleOk && levelOk;
 }
