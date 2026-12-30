@@ -140,10 +140,10 @@ export const DEFAULT_RELEASES: SoftwareRelease[] = [
     id: 'rel-240',
     version: 'v2.4.0',
     channel: 'stable',
-    title: 'Gerbang Akun Sekolah/Gmail & Pemisahan Portal Web Enterprise',
+    title: 'Gerbang Akun Sekolah/Gmail & Paket Harga Berjenjang',
     changelog: [
       'Gerbang Sign Up / Sign In Gmail & Akun Sekolah dengan View Password & Lupa Password',
-      'Pemisahan ketat APK Belajar & Portal Web Enterprise Management System',
+      'Paket Harga per jenjang PAUD–SMA serta pembayaran BCA, SeaBank, GoPay/QRIS',
       'Tangan 3D skeletal realistis bertekstur kulit & kuku',
     ],
     rollout_percent: 100,

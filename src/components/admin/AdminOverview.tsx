@@ -6,6 +6,7 @@ import { LEVELS } from '../../lib/levels';
 export type AdminTabId =
   | 'overview'
   | 'users'
+  | 'billing'
   | 'crm'
   | 'erp'
   | 'accounting'
@@ -88,6 +89,13 @@ export function AdminOverview({ snapshot, dynamicModules, onNavigate }: Props) {
               stat={`${snapshot.users.length} Akun (${snapshot.users.filter((u) => u.account_type === 'school').length} Sekolah)`}
               desc="Kelola peran, jenjang, & lisensi user APK."
               onClick={() => onNavigate('users')}
+            />
+            <ModuleTile
+              icon="💳"
+              title="Harga, Billing & Rekening"
+              stat={`${snapshot.billingOrders.filter((o) => o.status === 'Waiting Verification' || o.status === 'Pending').length} Menunggu · ${snapshot.paymentChannels.length} Channel`}
+              desc="Verifikasi transfer BCA/SeaBank/GoPay, DP 50%, & auto-jurnal PPN."
+              onClick={() => onNavigate('billing')}
             />
             <ModuleTile
               icon="🤝"

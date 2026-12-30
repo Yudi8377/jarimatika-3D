@@ -2,24 +2,29 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useSession, fetchProfile, type Profile } from '../lib/auth';
 import { useAppStore } from '../store/useAppStore';
-import { isSuperAdminRole } from '../lib/rbac';
 import {
+  generateLicenseKey,
+  isSuperAdminRole,
   loadEnterpriseSnapshot,
   loadSandboxSnapshot,
   resetSandboxSnapshot,
   saveSandboxSnapshot,
   type AccountingTransaction,
   type AdminUserAccount,
+  type BillingOrder,
   type CMSMenu,
   type CRMAccount,
   type ERPOperation,
   type EnterpriseSnapshot,
   type HREmployee,
   type LicenseRecord,
+  type PaymentChannel,
+  type PricingPlan,
   type SoftwareRelease,
 } from '../lib/enterpriseStore';
 import { AdminOverview, type AdminTabId } from '../components/admin/AdminOverview';
 import { AdminUsers } from '../components/admin/AdminUsers';
+import { AdminBilling } from '../components/admin/AdminBilling';
 import { AdminCRM } from '../components/admin/AdminCRM';
 import { AdminERP } from '../components/admin/AdminERP';
 import { AdminAccounting } from '../components/admin/AdminAccounting';
@@ -32,6 +37,7 @@ import type { DynamicCurriculumModule } from '../lib/agents/curriculumUpdaterAge
 const NAV_ITEMS: Array<{ id: AdminTabId; icon: string; label: string }> = [
   { id: 'overview', icon: '📊', label: 'Overview & Audit' },
   { id: 'users', icon: '🛡️', label: 'Pengguna & Peran APK' },
+  { id: 'billing', icon: '💳', label: 'Harga, Billing & Rekening' },
   { id: 'crm', icon: '🤝', label: 'CRM & Sekolah' },
   { id: 'erp', icon: '⚙️', label: 'ERP & Aset' },
   { id: 'accounting', icon: '💰', label: 'Accounting & PPN' },
@@ -367,6 +373,162 @@ export function AdminDashboard() {
     notify(`Operasi "${mod.label}" aktif di modul Belajar & Latihan.`);
   }
 
+  // Billing, Pricing & Payment Channels handlers
+  async function handleApproveBillingOrder(orderId: string) {
+    if (isLivePostgres) {
+      const { error } = await supabase.rpc('approve_billing_order', { p_order_id: orderId });
+      if (error) {
+        notify(`Gagal verifikasi order: ${error.message}`);
+        return;
+      }
+      const refreshed = await loadEnterpriseSnapshot(profile?.role);
+      setSnapshot(refreshed);
+      notify('Order diverifikasi, lisensi aktif, & jurnal akunting diposting otomatis.');
+      return;
+    }
+
+    const target = snapshot.billingOrders.find((o) => o.id === orderId);
+    if (!target) return;
+
+    const licPlan: LicenseRecord['plan'] =
+      target.plan_code === 'school_enterprise'
+        ? 'Enterprise'
+        : target.account_type === 'school'
+          ? 'Sekolah'
+          : 'Siswa Pro';
+    const key = generateLicenseKey(licPlan);
+    const nextStatus: BillingOrder['status'] =
+      target.receivable_due_idr > 0 ? 'DP Paid' : 'Paid';
+    const chan = snapshot.paymentChannels.find((c) => c.channel_code === target.channel_code);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const newLic: LicenseRecord = {
+      id: `lic-${Date.now()}`,
+      license_key: key,
+      holder_name: target.organization || target.buyer_name,
+      holder_email: target.buyer_email,
+      plan: licPlan,
+      education_levels: target.education_level === 'all' ? ['paud', 'sd', 'smp', 'sma'] : [target.education_level],
+      max_seats: target.seats,
+      used_seats: 1,
+      status: 'Active',
+      expires_at: '2027-12-29',
+      entitlements: ['3d_hands', 'ai_companion', 'curriculum_pro'],
+      created_at: new Date().toISOString(),
+    };
+
+    const revTx: AccountingTransaction = {
+      id: `acc-rev-${Date.now()}`,
+      tx_date: today,
+      ref_no: target.invoice_no,
+      tx_type: 'Revenue',
+      category: target.account_type === 'school' ? 'B2B Lisensi Sekolah' : 'B2C Personal',
+      description: `Aktivasi ${target.plan_code} (${target.seats} kursi) via ${target.channel_code}`,
+      amount_idr: target.paid_now_idr,
+      tax_ppn_idr: target.ppn_11_idr,
+      invoice_status: nextStatus === 'Paid' ? 'Paid' : 'Sent',
+      account_name: chan?.settlement_account || 'Bank BCA',
+      created_at: new Date().toISOString(),
+    };
+
+    const expTx: AccountingTransaction | null =
+      target.gateway_fee_idr + target.cogs_ai_reserve_idr > 0
+        ? {
+            id: `acc-cogs-${Date.now() + 1}`,
+            tx_date: today,
+            ref_no: `${target.invoice_no}-COGS`,
+            tx_type: 'Expense',
+            category: 'COGS Cloud AI & MDR Payment',
+            description: `Cadangan Cloud AI & Biaya MDR (${target.channel_code})`,
+            amount_idr: target.gateway_fee_idr + target.cogs_ai_reserve_idr,
+            tax_ppn_idr: 0,
+            invoice_status: 'Paid',
+            account_name: 'Cadangan Infrastruktur AI & Fee Gateway',
+            created_at: new Date().toISOString(),
+          }
+        : null;
+
+    mutateSandbox((prev) => ({
+      ...prev,
+      billingOrders: prev.billingOrders.map((o) =>
+        o.id === orderId ? { ...o, status: nextStatus, issued_license_key: key } : o,
+      ),
+      licenses: [newLic, ...prev.licenses],
+      accounting: expTx ? [revTx, expTx, ...prev.accounting] : [revTx, ...prev.accounting],
+    }));
+
+    await recordAudit('Billing & Accounting', 'APPROVE_ORDER', `${target.invoice_no} -> ${key}`);
+    notify(`Invoice ${target.invoice_no} diverifikasi & lisensi ${key} diterbitkan.`);
+  }
+
+  async function handleRejectBillingOrder(orderId: string) {
+    if (isLivePostgres) {
+      await supabase.from('billing_orders').update({ status: 'Rejected' }).eq('id', orderId);
+    }
+    mutateSandbox((prev) => ({
+      ...prev,
+      billingOrders: prev.billingOrders.map((o) =>
+        o.id === orderId ? { ...o, status: 'Rejected' } : o,
+      ),
+    }));
+    await recordAudit('Billing', 'REJECT_ORDER', orderId);
+    notify('Order ditandai ditolak.');
+  }
+
+  async function handleSavePaymentChannel(channel: PaymentChannel) {
+    if (isLivePostgres) {
+      const payload = {
+        channel_code: channel.channel_code,
+        channel_name: channel.channel_name,
+        provider_type: channel.provider_type,
+        account_number: channel.account_number,
+        account_holder: channel.account_holder,
+        contact_hint: channel.contact_hint,
+        mdr_percent: channel.mdr_percent,
+        fixed_fee_idr: channel.fixed_fee_idr,
+        settlement_account: channel.settlement_account,
+        instructions: channel.instructions,
+        is_active: channel.is_active,
+        sort_order: channel.sort_order,
+      };
+      await supabase.from('payment_channels').upsert(payload, { onConflict: 'channel_code' });
+    }
+    mutateSandbox((prev) => {
+      const exists = prev.paymentChannels.some((c) => c.channel_code === channel.channel_code);
+      return {
+        ...prev,
+        paymentChannels: exists
+          ? prev.paymentChannels.map((c) =>
+              c.channel_code === channel.channel_code ? channel : c,
+            )
+          : [...prev.paymentChannels, channel],
+      };
+    });
+    await recordAudit('Billing Channels', 'UPSERT_CHANNEL', channel.channel_code);
+    notify(`Channel "${channel.channel_name}" disimpan.`);
+  }
+
+  async function handleSavePricingPlan(plan: PricingPlan) {
+    if (isLivePostgres) {
+      await supabase
+        .from('pricing_plans')
+        .update({
+          monthly_idr: plan.monthly_idr,
+          annual_idr: plan.annual_idr,
+          per_seat_annual_idr: plan.per_seat_annual_idr,
+          cogs_ai_monthly_idr: plan.cogs_ai_monthly_idr,
+          is_active: plan.is_active,
+        })
+        .eq('code', plan.code);
+    }
+    mutateSandbox((prev) => ({
+      ...prev,
+      pricingPlans: prev.pricingPlans.map((p) => (p.code === plan.code ? plan : p)),
+    }));
+    await recordAudit('Pricing Catalog', 'UPDATE_PLAN', plan.code);
+    notify(`Harga paket "${plan.name}" diperbarui.`);
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       {/* Top Enterprise Header */}
@@ -392,7 +554,7 @@ export function AdminDashboard() {
             Jarimatika 3D · Command Center
           </h1>
           <p className="mt-0.5 text-xs text-slate-300">
-            9 Modul Terpadu: Pengguna &amp; Peran APK, CRM, ERP, Accounting (PPN 11%), License Management, HRD &amp; Payroll, CMS Menu/Fitur/OTA, &amp; Kurikulum 3D.
+            10 Modul Terpadu: Pengguna &amp; Peran APK, Harga/Billing/Rekening, CRM, ERP, Accounting (PPN 11%), License Management, HRD &amp; Payroll, CMS Menu/Fitur/OTA, &amp; Kurikulum 3D.
           </p>
         </div>
 
@@ -456,6 +618,18 @@ export function AdminDashboard() {
           )}
           {tab === 'users' && (
             <AdminUsers users={snapshot.users} onUpdateUser={handleUpdateUser} />
+          )}
+          {tab === 'billing' && (
+            <AdminBilling
+              orders={snapshot.billingOrders}
+              channels={snapshot.paymentChannels}
+              plans={snapshot.pricingPlans}
+              isLivePostgres={isLivePostgres}
+              onApproveOrder={handleApproveBillingOrder}
+              onRejectOrder={handleRejectBillingOrder}
+              onSaveChannel={handleSavePaymentChannel}
+              onSavePlan={handleSavePricingPlan}
+            />
           )}
           {tab === 'crm' && (
             <AdminCRM

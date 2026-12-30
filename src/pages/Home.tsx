@@ -5,6 +5,8 @@ import { useAppStore } from '../store/useAppStore';
 import { multiplyToFingers, type Operation } from '../lib/jarimatika';
 import { Scene3D } from '../components/Scene3D';
 import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
+import { UpgradeCheckoutModal } from '../components/UpgradeCheckoutModal';
+import { DEFAULT_PRICING_PLANS, fetchPricingPlans, type PricingPlan } from '../lib/pricing';
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import { fetchProfile, useSession, type Profile } from '../lib/auth';
@@ -26,6 +28,12 @@ export function Home() {
   const cmsFeatures = useAppStore((s) => s.cmsFeatures);
   const [voiceState, setVoiceState] = useState<VoicePlaybackState>(() => voiceDirector.getState());
   const [updaterOpen, setUpdaterOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(DEFAULT_PRICING_PLANS);
+
+  useEffect(() => {
+    void fetchPricingPlans().then(setPricingPlans);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -106,6 +114,12 @@ export function Home() {
               className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-5 py-3 font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
             >
               {voiceState.playing ? '⏹️ Hentikan Suara' : '🎙️ Sapaan Kak Nara'}
+            </button>
+            <button
+              onClick={() => setCheckoutOpen(true)}
+              className="rounded-xl border border-amber-400/45 bg-amber-500/15 px-5 py-3 font-semibold text-amber-200 transition hover:bg-amber-500/25"
+            >
+              💎 Paket &amp; Upgrade
             </button>
           </div>
         </div>
@@ -369,10 +383,83 @@ export function Home() {
         </div>
       </section>
 
+      {/* Tiered Pricing Showcase per Education Level */}
+      <section className="mt-16">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="inline-block rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200">
+              Paket Berlangganan Resmi · PPN 11% Transparan
+            </span>
+            <h2 className="mt-2 text-2xl font-bold text-white">
+              Harga Sesuai Jenjang Pendidikan (Personal &amp; Sekolah)
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-slate-400">
+              Dukung pembayaran fleksibel via Bank BCA, SeaBank, GoPay/QRIS Merchant, serta termin
+              DP 50% (dana BOS) khusus sekolah.
+            </p>
+          </div>
+          <button
+            onClick={() => setCheckoutOpen(true)}
+            className="rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-5 py-2.5 text-sm font-black text-slate-950 shadow-soft transition hover:brightness-110"
+          >
+            💳 Pilih Paket &amp; Bayar →
+          </button>
+        </div>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {pricingPlans
+            .filter((p) => p.monthly_idr > 0)
+            .slice(0, 8)
+            .map((plan) => (
+              <div
+                key={plan.code}
+                className="glass flex flex-col justify-between rounded-2xl border-white/10 p-4"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-300">
+                      {plan.account_type === 'school' ? '🏫 Sekolah' : '👤 Personal'} ·{' '}
+                      {plan.education_level}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 text-base font-bold text-white">{plan.name}</h3>
+                  <p className="mt-1 text-lg font-black text-emerald-400">
+                    {plan.account_type === 'school'
+                      ? `Rp ${plan.per_seat_annual_idr.toLocaleString('id-ID')}/kursi/thn`
+                      : `Rp ${plan.monthly_idr.toLocaleString('id-ID')}/bln`}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {plan.account_type === 'school'
+                      ? `Min. ${plan.min_seats} kursi · Bisa DP 50%`
+                      : `Tahunan: Rp ${plan.annual_idr.toLocaleString('id-ID')}`}
+                  </p>
+                  <ul className="mt-3 space-y-1 text-xs text-slate-300">
+                    {plan.features.slice(0, 2).map((f) => (
+                      <li key={f}>✓ {f}</li>
+                    ))}
+                  </ul>
+                </div>
+                <button
+                  onClick={() => setCheckoutOpen(true)}
+                  className="mt-4 w-full rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-bold text-white transition hover:bg-brand-500/30"
+                >
+                  Pilih Paket Ini
+                </button>
+              </div>
+            ))}
+        </div>
+      </section>
+
       <CurriculumUpdaterModal
         open={updaterOpen}
         onClose={() => setUpdaterOpen(false)}
         activeLevelId="sma"
+      />
+      <UpgradeCheckoutModal
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        profile={profile}
+        userEmail={user?.email}
       />
     </div>
   );

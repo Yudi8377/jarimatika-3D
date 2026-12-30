@@ -4,8 +4,7 @@ export type UserRole =
   | 'parent'
   | 'teacher'
   | 'school_admin'
-  | 'admin'
-  | 'enterprise_admin';
+  | 'admin';
 
 export type AccountType = 'school' | 'personal';
 
@@ -265,17 +264,8 @@ export const EDUCATION_ACCESS_MATRIX: EducationTierAccess[] = [
 ];
 
 export function getRoleMeta(role: string | null | undefined): RoleMeta {
-  const normalized =
-    role === 'admin' || role === 'enterprise_admin' ? 'school_admin' : role;
+  const normalized = role === 'admin' ? 'school_admin' : role;
   return ROLES.find((r) => r.id === normalized) ?? ROLES[1];
-}
-
-export function isAdminRole(role: string | null | undefined): boolean {
-  return role === 'admin' || role === 'enterprise_admin' || role === 'school_admin';
-}
-
-export function isSuperAdminRole(role: string | null | undefined): boolean {
-  return role === 'admin' || role === 'enterprise_admin';
 }
 
 export function formatIDR(amount: number): string {
@@ -300,11 +290,7 @@ export function isFeatureEnabled(
   const f = features.find((x) => x.feature_key === key);
   if (!f) return true;
   if (!f.enabled) return false;
-  const normRole = role === 'admin' ? 'enterprise_admin' : role;
-  const roleOk =
-    !f.allowed_roles?.length ||
-    f.allowed_roles.includes(normRole) ||
-    f.allowed_roles.includes(role);
+  const roleOk = !f.allowed_roles?.length || f.allowed_roles.includes(role);
   const levelOk = !f.allowed_levels?.length || f.allowed_levels.includes(levelId);
   return roleOk && levelOk;
 }

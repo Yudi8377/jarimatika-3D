@@ -11,6 +11,8 @@ import {
   type LicenseCheckResult,
 } from '../lib/auth';
 import { getRoleMeta, type AccountType } from '../lib/rbac';
+import { UpgradeCheckoutModal } from '../components/UpgradeCheckoutModal';
+import { fetchMyBillingOrders, type BillingOrder } from '../lib/pricing';
 
 const OP_LABEL: Record<string, string> = {
   counting: 'Menghitung (1–10)',
@@ -60,6 +62,8 @@ export function Profile() {
   const [pwMsg, setPwMsg] = useState<string | null>(null);
   const [pwErr, setPwErr] = useState<string | null>(null);
   const [pwSaving, setPwSaving] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [orders, setOrders] = useState<BillingOrder[]>([]);
 
   useEffect(() => {
     if (!user) {
@@ -79,6 +83,7 @@ export function Profile() {
       setLicenseCode(p?.school_license_code ?? '');
     });
     fetchProgress(user.id).then((rows) => active && setProgress(rows));
+    fetchMyBillingOrders(user.id).then((rows) => active && setOrders(rows));
     return () => {
       active = false;
     };
@@ -192,13 +197,22 @@ export function Profile() {
             </div>
             <p className="mt-1 text-sm text-slate-400">{user.email}</p>
           </div>
-          <button
-            onClick={saveProfile}
-            disabled={saving}
-            className="rounded-lg bg-brand-500 px-5 py-2 font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
-          >
-            {saving ? 'Menyimpan…' : 'Simpan Profil'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setCheckoutOpen(true)}
+              className="rounded-lg border border-amber-400/50 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/30"
+            >
+              💎 Upgrade / Bayar Paket
+            </button>
+            <button
+              onClick={saveProfile}
+              disabled={saving}
+              className="rounded-lg bg-brand-500 px-5 py-2 font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
+            >
+              {saving ? 'Menyimpan…' : 'Simpan Profil'}
+            </button>
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -397,6 +411,72 @@ export function Profile() {
           </div>
         )}
       </div>
+
+      {/* Billing & Invoice History */}
+      <div className="glass mt-6 rounded-2xl p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold text-white">Riwayat Tagihan, Pembayaran &amp; Lisensi</h2>
+          <button
+            type="button"
+            onClick={() => setCheckoutOpen(true)}
+            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30"
+          >
+            + Buat Tagihan Baru
+          </button>
+        </div>
+        {orders.length === 0 ? (
+          <p className="text-sm text-slate-400">
+            Belum ada pesanan berbayar. Klik &ldquo;Upgrade / Bayar Paket&rdquo; untuk memilih paket sesuai jenjang.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {orders.map((ord) => (
+              <div
+                key={ord.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-900/50 p-3 text-xs"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-white">{ord.invoice_no}</span>
+                    <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-300">
+                      {ord.plan_code}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-slate-400">
+                    {ord.seats} kursi · Channel {ord.channel_code} · Ref: {ord.payment_ref || '—'}
+                  </p>
+                  {ord.issued_license_key && (
+                    <p className="mt-1 font-mono text-[11px] font-bold text-emerald-300">
+                      🔑 Lisensi Aktif: {ord.issued_license_key}
+                    </p>
+                  )}
+                </div>
+                <div className="text-right">
+                  <div className="font-extrabold text-white">
+                    Rp {ord.paid_now_idr.toLocaleString('id-ID')}
+                  </div>
+                  {ord.receivable_due_idr > 0 && (
+                    <div className="text-[11px] text-amber-300">
+                      Sisa termin: Rp {ord.receivable_due_idr.toLocaleString('id-ID')}
+                    </div>
+                  )}
+                  <span className="mt-1 inline-block rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                    {ord.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <UpgradeCheckoutModal
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        profile={profile}
+        userEmail={user.email}
+        onOrderCreated={(newOrd) => setOrders((prev) => [newOrd, ...prev])}
+      />
     </div>
   );
 }
