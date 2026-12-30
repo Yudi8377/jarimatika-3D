@@ -1,0 +1,238 @@
+import { formatIDR } from '../../lib/rbac';
+import type { EnterpriseSnapshot } from '../../lib/enterpriseStore';
+import type { DynamicCurriculumModule } from '../../lib/agents/curriculumUpdaterAgent';
+import { LEVELS } from '../../lib/levels';
+
+export type AdminTabId =
+  | 'overview'
+  | 'users'
+  | 'crm'
+  | 'erp'
+  | 'accounting'
+  | 'licenses'
+  | 'hrd'
+  | 'cms'
+  | 'operations';
+
+interface Props {
+  snapshot: EnterpriseSnapshot;
+  dynamicModules: DynamicCurriculumModule[];
+  onNavigate: (tab: AdminTabId) => void;
+}
+
+export function AdminOverview({ snapshot, dynamicModules, onNavigate }: Props) {
+  const totalRevenue = snapshot.accounting
+    .filter((t) => t.tx_type === 'Revenue')
+    .reduce((acc, t) => acc + t.amount_idr, 0);
+  const totalExpense = snapshot.accounting
+    .filter((t) => t.tx_type !== 'Revenue')
+    .reduce((acc, t) => acc + t.amount_idr, 0);
+  const netProfit = totalRevenue - totalExpense;
+  const totalPPN = snapshot.accounting.reduce((acc, t) => acc + (t.tax_ppn_idr || 0), 0);
+
+  const activeLicenses = snapshot.licenses.filter((l) => l.status === 'Active');
+  const totalSeats = activeLicenses.reduce((acc, l) => acc + l.max_seats, 0);
+  const usedSeats = activeLicenses.reduce((acc, l) => acc + l.used_seats, 0);
+
+  const totalPipelineARR = snapshot.crm.reduce((acc, c) => acc + c.arr_idr, 0);
+  const activeEmployees = snapshot.employees.filter((e) => e.status === 'Active').length;
+  const latestRelease = snapshot.releases.find((r) => r.status === 'Published') ?? snapshot.releases[0];
+  const builtInOpsCount = LEVELS.reduce((s, l) => s + l.operations.length, 0);
+
+  return (
+    <div className="space-y-6">
+      {/* Executive KPI Grid */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          title="Pendapatan Tercatat"
+          value={formatIDR(totalRevenue)}
+          sub={`PPN Keluaran: ${formatIDR(totalPPN)}`}
+          badge="Accounting"
+          accent="emerald"
+          onClick={() => onNavigate('accounting')}
+        />
+        <KpiCard
+          title="Laba Bersih Operasional"
+          value={formatIDR(netProfit)}
+          sub={`Total Beban & Payroll: ${formatIDR(totalExpense)}`}
+          badge="P&L Live"
+          accent={netProfit >= 0 ? 'cyan' : 'rose'}
+          onClick={() => onNavigate('accounting')}
+        />
+        <KpiCard
+          title="Pipeline CRM & ARR"
+          value={formatIDR(totalPipelineARR)}
+          sub={`${snapshot.crm.length} akun sekolah & keluarga`}
+          badge="CRM"
+          accent="amber"
+          onClick={() => onNavigate('crm')}
+        />
+        <KpiCard
+          title="Lisensi & Kursi Aktif"
+          value={`${usedSeats} / ${totalSeats}`}
+          sub={`${activeLicenses.length} lisensi aktif · ${activeEmployees} SDM`}
+          badge="Licenses"
+          accent="violet"
+          onClick={() => onNavigate('licenses')}
+        />
+      </div>
+
+      {/* System Status & Quick Module Shortcuts */}
+      <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+        <div className="glass rounded-2xl p-5">
+          <h3 className="text-base font-bold text-white">Ringkasan Modul Enterprise</h3>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <ModuleTile
+              icon="🛡️"
+              title="Pengguna APK & Hak Akses"
+              stat={`${snapshot.users.length} Akun (${snapshot.users.filter((u) => u.account_type === 'school').length} Sekolah)`}
+              desc="Kelola peran, jenjang, & lisensi user APK."
+              onClick={() => onNavigate('users')}
+            />
+            <ModuleTile
+              icon="🤝"
+              title="CRM & Sekolah"
+              stat={`${snapshot.crm.filter((c) => c.stage === 'Aktif').length} Aktif / ${snapshot.crm.length} Total`}
+              desc="Kelola prospek sekolah B2B, demo, dan keluarga Pro."
+              onClick={() => onNavigate('crm')}
+            />
+            <ModuleTile
+              icon="⚙️"
+              title="ERP & Operasional"
+              stat={`${snapshot.erp.filter((e) => e.status === 'In Progress').length} Berjalan`}
+              desc="Proyek infrastruktur AI, pengadaan lab, & tiket SLA."
+              onClick={() => onNavigate('erp')}
+            />
+            <ModuleTile
+              icon="👥"
+              title="HRD & Payroll"
+              stat={`${activeEmployees} Pegawai · ${snapshot.payrollRuns.length} Run`}
+              desc="Direktori tim, BPJS/PPh21, & pencairan gaji ke jurnal."
+              onClick={() => onNavigate('hrd')}
+            />
+            <ModuleTile
+              icon="🧩"
+              title="CMS & Update Software"
+              stat={`${snapshot.menus.filter((m) => m.is_active).length} Menu · ${latestRelease?.version ?? 'v2.4.0'}`}
+              desc="Atur menu, feature flags, rilis OTA, & operasi bilangan."
+              onClick={() => onNavigate('cms')}
+            />
+            <ModuleTile
+              icon="🧮"
+              title="Operasi Bilangan & Kurikulum"
+              stat={`${builtInOpsCount} Bawaan + ${dynamicModules.length} Dinamis`}
+              desc="Tambah operasi baru & pratinjau tangan 3D langsung."
+              onClick={() => onNavigate('operations')}
+            />
+            <ModuleTile
+              icon="🔑"
+              title="Manajemen Lisensi"
+              stat={`${activeLicenses.length} Kunci Aktif`}
+              desc="Terbitkan kode lisensi sekolah, kuota kursi, & hak fitur."
+              onClick={() => onNavigate('licenses')}
+            />
+          </div>
+        </div>
+
+        {/* Recent Audit Logs */}
+        <div className="glass rounded-2xl p-5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold text-white">Jejak Audit Sistem</h3>
+            <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] text-slate-300">
+              {snapshot.auditLogs.length} aktivitas
+            </span>
+          </div>
+          <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto pr-1">
+            {snapshot.auditLogs.slice(0, 12).map((log) => (
+              <div
+                key={log.id}
+                className="rounded-xl border border-white/10 bg-slate-900/50 px-3 py-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-cyan-300">
+                    [{log.module}] {log.action}
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    {new Date(log.created_at).toLocaleString('id-ID')}
+                  </span>
+                </div>
+                <p className="mt-1 text-slate-200">{log.target}</p>
+                <p className="mt-0.5 text-[11px] text-slate-400">Oleh: {log.actor_email}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function KpiCard({
+  title,
+  value,
+  sub,
+  badge,
+  accent,
+  onClick,
+}: {
+  title: string;
+  value: string;
+  sub: string;
+  badge: string;
+  accent: 'emerald' | 'cyan' | 'amber' | 'violet' | 'rose';
+  onClick: () => void;
+}) {
+  const ring = {
+    emerald: 'border-emerald-400/30 bg-emerald-500/10',
+    cyan: 'border-cyan-400/30 bg-cyan-500/10',
+    amber: 'border-amber-400/30 bg-amber-500/10',
+    violet: 'border-violet-400/30 bg-violet-500/10',
+    rose: 'border-rose-400/30 bg-rose-500/10',
+  }[accent];
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`card-hover rounded-2xl border p-4 text-left ${ring}`}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-slate-300">{title}</span>
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white">
+          {badge}
+        </span>
+      </div>
+      <p className="mt-2 text-2xl font-extrabold text-white">{value}</p>
+      <p className="mt-1 text-xs text-slate-300">{sub}</p>
+    </button>
+  );
+}
+
+function ModuleTile({
+  icon,
+  title,
+  stat,
+  desc,
+  onClick,
+}: {
+  icon: string;
+  title: string;
+  stat: string;
+  desc: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-xl border border-white/10 bg-slate-900/50 p-3.5 text-left transition hover:border-cyan-400/40 hover:bg-slate-900/80"
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xl">{icon}</span>
+        <span className="text-[11px] font-semibold text-cyan-300">{stat}</span>
+      </div>
+      <h4 className="mt-2 text-sm font-bold text-white">{title}</h4>
+      <p className="mt-1 text-xs text-slate-400">{desc}</p>
+    </button>
+  );
+}

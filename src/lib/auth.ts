@@ -1,0 +1,184 @@
+import { useEffect, useState } from 'react';
+import { supabase } from './supabaseClient';
+import type { Session, User } from '@supabase/supabase-js';
+import type { AccountType } from './rbac';
+
+export interface Profile {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  role: string;
+  education_level: string;
+  organization: string | null;
+  license_tier: string;
+  account_type: AccountType;
+  auth_provider_hint: string;
+  school_license_code: string | null;
+  created_at: string;
+}
+
+export interface LicenseCheckResult {
+  valid: boolean;
+  reason?: string;
+  holder_name?: string;
+  plan_tier?: string;
+  education_levels?: string[];
+  seats_remaining?: number;
+  status?: string;
+}
+
+export function useSession() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      setSession(data.session);
+      setUser(data.session?.user ?? null);
+      setLoading(false);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, sess) => {
+      setSession(sess);
+      setUser(sess?.user ?? null);
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecoveryMode(true);
+      } else if (event === 'SIGNED_OUT') {
+        setIsRecoveryMode(false);
+      }
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  return {
+    session,
+    user,
+    loading,
+    isRecoveryMode,
+    clearRecoveryMode: () => setIsRecoveryMode(false),
+  };
+}
+
+export async function fetchProfile(userId: string): Promise<Profile | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .single();
+  if (error) {
+    console.warn('fetchProfile error', error.message);
+    return null;
+  }
+  return data as Profile;
+}
+
+export async function updateDisplayName(userId: string, name: string) {
+  const { error } = await supabase.from('profiles').update({ display_name: name }).eq('id', userId);
+  if (error) throw error;
+}
+
+export async function updateProfileSettings(
+  userId: string,
+  patch: {
+    display_name?: string;
+    role?: string;
+    education_level?: string;
+    organization?: string;
+    account_type?: AccountType;
+    school_license_code?: string | null;
+  },
+) {
+  const { error } = await supabase.from('profiles').update(patch).eq('id', userId);
+  if (error) throw error;
+}
+
+export async function sendPasswordReset(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/` : undefined,
+  });
+  if (error) throw error;
+}
+
+export async function updateUserPassword(newPassword: string) {
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) throw error;
+}
+
+export async function signInWithGoogleOAuth() {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/` : undefined,
+      queryParams: { prompt: 'select_account' },
+    },
+  });
+  if (error) throw error;
+}
+
+export async function verifySchoolLicense(code: string): Promise<LicenseCheckResult> {
+  const clean = code.trim().toUpperCase();
+  if (clean.length < 6) {
+    return { valid: false, reason: 'Kode lisensi minimal 6 karakter.' };
+  }
+  try {
+    const { data, error } = await supabase.rpc('verify_school_license', { p_code: clean });
+    if (error) {
+      return { valid: false, reason: 'Tidak dapat memverifikasi ke server saat ini.' };
+    }
+    return (data ?? { valid: false, reason: 'Kode tidak dikenali' }) as LicenseCheckResult;
+  } catch {
+    return { valid: false, reason: 'Koneksi verifikasi lisensi gagal.' };
+  }
+}
+
+export interface ProgressRow {
+  id: string;
+  user_id: string;
+  level: string;
+  operation: string;
+  problem: string;
+  given_answer: number | null;
+  correct: boolean;
+  answer_ms: number | null;
+  created_at: string;
+}
+
+export async function saveProgress(row: {
+  level: string;
+  operation: string;
+  problem: string;
+  given_answer: number | null;
+  correct: boolean;
+  answer_ms: number | null;
+}) {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error('Not authenticated');
+  const { error } = await supabase.from('progress').insert({
+    user_id: auth.user.id,
+    ...row,
+  });
+  if (error) throw error;
+}
+
+export async function fetchProgress(userId: string): Promise<ProgressRow[]> {
+  const { data, error } = await supabase
+    .from('progress')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) {
+    console.warn('fetchProgress error', error.message);
+    return [];
+  }
+  return data as ProgressRow[];
+}

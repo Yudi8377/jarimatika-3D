@@ -1,0 +1,404 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { LEVELS } from '../lib/levels';
+import { useAppStore } from '../store/useAppStore';
+import { multiplyToFingers, type Operation } from '../lib/jarimatika';
+import { Scene3D } from '../components/Scene3D';
+import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
+import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
+import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
+import { fetchProfile, useSession, type Profile } from '../lib/auth';
+import {
+  APK_ACCOUNT_CATEGORIES,
+  EDUCATION_ACCESS_MATRIX,
+  getRoleMeta,
+  isFeatureEnabled,
+} from '../lib/rbac';
+
+export function Home() {
+  const { user } = useSession();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const setLevel = useAppStore((s) => s.setLevel);
+  const setOp = useAppStore((s) => s.setOp);
+  const dynamicModules = useAppStore((s) => s.dynamicModules);
+  const syncDynamicModules = useAppStore((s) => s.syncDynamicModules);
+  const activeLevelId = useAppStore((s) => s.levelId);
+  const cmsFeatures = useAppStore((s) => s.cmsFeatures);
+  const [voiceState, setVoiceState] = useState<VoicePlaybackState>(() => voiceDirector.getState());
+  const [updaterOpen, setUpdaterOpen] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    fetchProfile(user.id).then((p) => active && setProfile(p));
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const activeRoleMeta = getRoleMeta(profile?.role ?? 'student');
+  const canUpdateCurriculum = isFeatureEnabled(
+    cmsFeatures,
+    'curriculum_updater',
+    activeRoleMeta.id,
+    activeLevelId,
+  );
+
+  useEffect(() => {
+    syncDynamicModules();
+    const unsub = voiceDirector.subscribe(setVoiceState);
+    return () => {
+      unsub();
+      voiceDirector.stop();
+    };
+  }, [syncDynamicModules]);
+
+  function start(levelId: string, op: Operation) {
+    setLevel(levelId);
+    setOp(op);
+  }
+
+  function playWelcomeVoice() {
+    if (voiceState.playing) {
+      voiceDirector.stop();
+      return;
+    }
+    voiceDirector.playStudioClip(
+      '/audio/nara-welcome.mp3',
+      'nara',
+      'Halo, aku Nara, teman belajarmu di Jarimatika 3D.',
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10">
+      {/* Hero */}
+      <section className="grid items-center gap-8 md:grid-cols-2">
+        <div>
+          <span className="inline-block rounded-full bg-brand-500/15 px-3 py-1 text-sm font-medium text-brand-200">
+            Kurikulum Merdeka · Multi-Agen AI &amp; AI Companion Alami
+          </span>
+          <h1 className="mt-4 text-4xl font-extrabold leading-tight text-white md:text-5xl">
+            Jarimatika <span className="text-brand-300">3D</span>
+            <br />
+            Belajar Pelan, Tenang, &amp; Seru!
+          </h1>
+          <p className="mt-4 max-w-md text-slate-300">
+            Dipandu <b>Kak Nara</b> (AI Companion lembut &amp; kalem) dan <b>Kak Raka</b> (Tutor
+            Jarimatika 3D) dengan materi Kurikulum Merdeka lengkap — mulai dari berhitung PAUD,
+            KPK/FPB &amp; sudut SD, aljabar SMP, hingga trigonometri 5 jari &amp; kalkulus SMA!
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              to="/learn"
+              className="rounded-xl bg-brand-500 px-6 py-3 font-semibold text-white shadow-soft transition hover:bg-brand-400"
+            >
+              Mulai Belajar
+            </Link>
+            <Link
+              to="/practice"
+              className="rounded-xl border border-slate-600 px-6 py-3 font-semibold text-slate-200 transition hover:bg-white/5"
+            >
+              Mode Latihan
+            </Link>
+            <button
+              onClick={playWelcomeVoice}
+              className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-5 py-3 font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              {voiceState.playing ? '⏹️ Hentikan Suara' : '🎙️ Sapaan Kak Nara'}
+            </button>
+          </div>
+        </div>
+
+        <div className="glass relative h-72 overflow-hidden rounded-3xl md:h-80">
+          <Scene3D
+            left={multiplyToFingers(7)}
+            right={multiplyToFingers(8)}
+            leftLabel="7"
+            rightLabel="8"
+            leftTitle="7 × 8 = 56"
+            rightTitle="Geser untuk putar"
+            leftHighlight
+            rightHighlight
+          />
+        </div>
+      </section>
+
+      {/* Multi-Agent AI Architecture */}
+      <section className="mt-12 grid gap-4 md:grid-cols-5">
+        <AgentCard
+          badge="Agen 1"
+          emoji="🌿"
+          title="Kak Nara · AI Companion"
+          body="Suara studio lembut & kalem, memberi semangat serta tanya jawab interaktif kapan saja."
+        />
+        <AgentCard
+          badge="Agen 2"
+          emoji="🖐️"
+          title="Kak Raka · Tutor 3D"
+          body="Membimbing gerakan tiap jari 3D secara perlahan, dari bilangan dasar hingga kalkulus."
+        />
+        <AgentCard
+          badge="Agen 3"
+          emoji="🧭"
+          title="Agen Kurikulum"
+          body="Menganalisis jenjang dan riwayat latihan Supabase untuk menyesuaikan tempo belajar."
+        />
+        <AgentCard
+          badge="Agen 4"
+          emoji="🎙️"
+          title="Agen Prosodi & Jeda"
+          body="Mengatur jeda napas alami dan pelafalan simbol matematika tanpa suara robot kaku."
+        />
+        <div
+          onClick={() => setUpdaterOpen(true)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && setUpdaterOpen(true)}
+          className="card-hover glass cursor-pointer rounded-2xl border-cyan-400/35 bg-cyan-500/10 p-4"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-2xl">🔄</span>
+            <span className="rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-200">
+              Agen 5
+            </span>
+          </div>
+          <h3 className="mt-2 text-sm font-bold text-white">Update Kurikulum AI</h3>
+          <p className="mt-1 text-xs leading-relaxed text-cyan-100/80">
+            Tambahkan operasi terbaru seperti sudut radian, limit kalkulus, faktorial, &amp; barisan.
+          </p>
+        </div>
+      </section>
+
+      {/* Levels */}
+      <section className="mt-14">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-bold text-white">Pilih Jenjang Belajarmu</h2>
+            <p className="mt-1 text-slate-400">
+              Disesuaikan dengan Kurikulum Merdeka (Fase Fondasi hingga Fase F) dan Umum.
+            </p>
+          </div>
+          {canUpdateCurriculum && (
+            <button
+              onClick={() => setUpdaterOpen(true)}
+              className="rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+            >
+              🔄 Tambah Materi Kurikulum Terbaru
+            </button>
+          )}
+        </div>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {LEVELS.map((lvl) => {
+            const extraOps = dynamicModules
+              .filter((m) => m.levelIds.includes(lvl.id))
+              .map(moduleToOperationDef);
+            const allOps = [...lvl.operations, ...extraOps];
+            return (
+              <div key={lvl.id} className="card-hover glass rounded-2xl border-white/10 p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-3xl">{lvl.emoji}</span>
+                    <div>
+                      <h3 className="font-bold text-white">{lvl.name}</h3>
+                      <p className="text-xs text-slate-400">
+                        {lvl.grade} · {lvl.fase}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 text-sm text-slate-300">{lvl.description}</p>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {allOps.map((op) => (
+                    <Link
+                      key={op.id}
+                      to="/learn"
+                      onClick={() => start(lvl.id, op.id)}
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                        op.addedByAgent
+                          ? 'border border-cyan-400/30 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/30'
+                          : 'bg-white/5 text-slate-200 hover:bg-brand-500/30'
+                      }`}
+                    >
+                      {op.symbol} {op.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Role-Based Access Control: Sekolah vs User Personal & Jenjang Matrix */}
+      <section className="mt-16">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="inline-block rounded-full bg-cyan-500/15 px-3 py-1 text-xs font-semibold text-cyan-200">
+              Hak &amp; Peran Pengguna Aplikasi Belajar
+            </span>
+            <h2 className="mt-2 text-2xl font-bold text-white">
+              Akun Sekolah vs User Personal &amp; Hak Akses Jenjang
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-slate-400">
+              Status akun Anda saat ini:{' '}
+              <b className="text-white">
+                {profile?.account_type === 'school' ? '🏫 Akun Sekolah' : '👤 User Personal'}
+              </b>{' '}
+              ({activeRoleMeta.label})
+              {profile?.organization ? ` · ${profile.organization}` : ''}.
+            </p>
+          </div>
+          <Link
+            to="/profile"
+            className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+          >
+            ⚙️ Atur Profil &amp; Sandi →
+          </Link>
+        </div>
+
+        {/* Sekolah vs User Personal Role Overview */}
+        <div className="mt-6 grid gap-5 lg:grid-cols-2">
+          {APK_ACCOUNT_CATEGORIES.map((cat) => {
+            const isCurrentCat =
+              (profile?.account_type === 'school' ? 'school' : 'personal') === cat.type;
+            return (
+              <div
+                key={cat.type}
+                className={`glass rounded-2xl p-5 ${
+                  isCurrentCat ? 'border-cyan-400/50 bg-cyan-500/5 ring-1 ring-cyan-400/30' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-bold text-white">
+                    {cat.emoji} {cat.title}
+                  </h3>
+                  {isCurrentCat && (
+                    <span className="rounded-full bg-cyan-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-950">
+                      Akun Aktif Anda
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-300">{cat.subtitle}</p>
+                <div className="mt-4 space-y-2.5">
+                  {cat.roles.map((r) => (
+                    <div
+                      key={r.id}
+                      className={`rounded-xl border p-3 ${
+                        profile?.role === r.id && isCurrentCat
+                          ? 'border-brand-400/60 bg-brand-500/15'
+                          : 'border-white/10 bg-slate-900/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-sm font-bold text-white">
+                        <span>{r.label}</span>
+                        {profile?.role === r.id && isCurrentCat && (
+                          <span className="text-[11px] font-semibold text-brand-300">
+                            ✓ Peran Anda
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-400">{r.description}</p>
+                      <ul className="mt-2 space-y-1 text-[11px] text-slate-200">
+                        {r.rights.map((rt) => (
+                          <li key={rt} className="flex items-center gap-1.5">
+                            <span className="text-emerald-400">✓</span>
+                            <span>{rt}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Matriks Hak Akses per Jenjang Pendidikan */}
+        <div className="glass mt-6 overflow-x-auto rounded-2xl">
+          <div className="border-b border-white/10 px-5 py-3.5">
+            <h3 className="text-sm font-bold text-white">
+              Matriks Hak Akses Materi, Suara AI &amp; Keamanan Berdasarkan Jenjang Pendidikan
+            </h3>
+          </div>
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-white/10 text-slate-400">
+              <tr>
+                <th className="px-4 py-3">Jenjang &amp; Fase</th>
+                <th className="px-4 py-3">Peran Utama</th>
+                <th className="px-4 py-3">Operasi Terbuka</th>
+                <th className="px-4 py-3">Gaya Suara AI</th>
+                <th className="px-4 py-3">Cakupan Akses &amp; Cloud AI</th>
+                <th className="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {EDUCATION_ACCESS_MATRIX.map((row) => (
+                <tr
+                  key={row.levelId}
+                  className={activeLevelId === row.levelId ? 'bg-brand-500/10' : 'hover:bg-white/5'}
+                >
+                  <td className="px-4 py-3">
+                    <div className="font-bold text-white">{row.levelName}</div>
+                    <div className="text-[11px] text-slate-400">
+                      {row.fase} · {row.ageRange}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 font-medium text-cyan-200">{row.primaryRole}</td>
+                  <td className="px-4 py-3 text-slate-200">{row.unlockedOps}</td>
+                  <td className="px-4 py-3 text-slate-300">{row.voiceStyle}</td>
+                  <td className="px-4 py-3">
+                    <div className="text-slate-200">{row.accessScope}</div>
+                    <div className="text-[11px] text-emerald-300">{row.canUseCloudAI}</div>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      to="/learn"
+                      onClick={() => setLevel(row.levelId)}
+                      className="inline-block rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-500"
+                    >
+                      Masuk Jenjang
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <CurriculumUpdaterModal
+        open={updaterOpen}
+        onClose={() => setUpdaterOpen(false)}
+        activeLevelId="sma"
+      />
+    </div>
+  );
+}
+
+function AgentCard({
+  badge,
+  emoji,
+  title,
+  body,
+}: {
+  badge: string;
+  emoji: string;
+  title: string;
+  body: string;
+}) {
+  return (
+    <div className="glass rounded-2xl border-white/10 p-4">
+      <div className="flex items-center justify-between">
+        <span className="text-2xl">{emoji}</span>
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+          {badge}
+        </span>
+      </div>
+      <h3 className="mt-2 text-sm font-bold text-white">{title}</h3>
+      <p className="mt-1 text-xs leading-relaxed text-slate-300">{body}</p>
+    </div>
+  );
+}

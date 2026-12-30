@@ -1,0 +1,222 @@
+import { supabase } from '../supabaseClient';
+import type { DynamicTemplateKind } from '../jarimatika';
+import type { OperationDef } from '../levels';
+
+export interface DynamicCurriculumModule {
+  slug: string;
+  levelIds: string[];
+  fase: string;
+  element: string;
+  label: string;
+  symbol: string;
+  hint: string;
+  templateKind: DynamicTemplateKind;
+  createdAt?: string;
+}
+
+const STORAGE_KEY = 'jarimatika_dynamic_curriculum_v1';
+
+export const RECOMMENDED_CURRICULUM_UPDATES: DynamicCurriculumModule[] = [
+  {
+    slug: 'ai_radian_deg',
+    levelIds: ['sma', 'umum'],
+    fase: 'Fase E',
+    element: 'Trigonometri & Sudut',
+    label: 'Sudut Radian ↔ Derajat',
+    symbol: 'π rad',
+    hint: 'Konversi π/n radian ke derajat menggunakan patokan π = 180°.',
+    templateKind: 'radian_deg',
+  },
+  {
+    slug: 'ai_limit_poly',
+    levelIds: ['sma', 'umum'],
+    fase: 'Fase F',
+    element: 'Kalkulus',
+    label: 'Kalkulus: Limit Fungsi',
+    symbol: 'lim',
+    hint: 'Hitung nilai limit aljabar lim x→c (kx + 3) secara bertahap dengan jari.',
+    templateKind: 'limit_poly',
+  },
+  {
+    slug: 'ai_factorial_perm',
+    levelIds: ['sma', 'umum'],
+    fase: 'Fase F',
+    element: 'Peluang & Kombinatorika',
+    label: 'Faktorial & Peluang (n!)',
+    symbol: 'n!',
+    hint: 'Hitung nilai faktorial n! untuk menentukan banyaknya susunan.',
+    templateKind: 'factorial_perm',
+  },
+  {
+    slug: 'ai_arith_seq',
+    levelIds: ['smp', 'sma'],
+    fase: 'Fase D–E',
+    element: 'Aljabar & Pola',
+    label: 'Barisan Aritmatika (Un)',
+    symbol: 'Un',
+    hint: 'Cari suku ke-n dengan suku awal a di kiri dan beda b di kanan.',
+    templateKind: 'arith_seq',
+  },
+  {
+    slug: 'ai_percent_discount',
+    levelIds: ['sd', 'smp', 'umum'],
+    fase: 'Fase C–D',
+    element: 'Bilangan Terapan',
+    label: 'Diskon & Aritmatika Sosial',
+    symbol: '% OFF',
+    hint: 'Hitung harga setelah diskon puluhan persen secara cepat.',
+    templateKind: 'percent_discount',
+  },
+];
+
+export function moduleToOperationDef(mod: DynamicCurriculumModule): OperationDef {
+  return {
+    id: mod.slug,
+    label: mod.label,
+    symbol: mod.symbol,
+    fase: mod.fase,
+    category: 'AI Update',
+    hint: mod.hint,
+    range: { a: [1, 9], b: [1, 9] },
+    templateKind: mod.templateKind,
+    addedByAgent: true,
+  };
+}
+
+export function loadLocalModules(): DynamicCurriculumModule[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalModules(mods: DynamicCurriculumModule[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(mods));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export async function fetchCurriculumModules(): Promise<DynamicCurriculumModule[]> {
+  const local = loadLocalModules();
+  try {
+    const { data, error } = await supabase
+      .from('curriculum_modules')
+      .select('*')
+      .order('created_at', { ascending: true });
+    if (error || !data) return local;
+
+    const remote: DynamicCurriculumModule[] = data.map((row: Record<string, unknown>) => ({
+      slug: String(row.slug),
+      levelIds: Array.isArray(row.level_ids) ? (row.level_ids as string[]) : ['sma', 'umum'],
+      fase: String(row.fase || 'Fase F'),
+      element: String(row.element || 'Kurikulum Terbaru'),
+      label: String(row.label || 'Modul Baru'),
+      symbol: String(row.symbol || '✨'),
+      hint: String(row.hint || ''),
+      templateKind: (row.template_kind as DynamicTemplateKind) || 'limit_poly',
+      createdAt: String(row.created_at || ''),
+    }));
+
+    const mergedMap = new Map<string, DynamicCurriculumModule>();
+    for (const m of [...local, ...remote]) {
+      mergedMap.set(m.slug, m);
+    }
+    const merged = Array.from(mergedMap.values());
+    saveLocalModules(merged);
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
+export async function installCurriculumModule(
+  mod: DynamicCurriculumModule,
+  userId?: string | null,
+): Promise<DynamicCurriculumModule[]> {
+  const existing = loadLocalModules();
+  const next = existing.some((m) => m.slug === mod.slug) ? existing : [...existing, mod];
+  saveLocalModules(next);
+
+  if (userId) {
+    try {
+      await supabase.from('curriculum_modules').upsert(
+        {
+          slug: mod.slug,
+          level_ids: mod.levelIds,
+          fase: mod.fase,
+          element: mod.element,
+          label: mod.label,
+          symbol: mod.symbol,
+          hint: mod.hint,
+          template_kind: mod.templateKind,
+          created_by: userId,
+        },
+        { onConflict: 'slug' },
+      );
+    } catch {
+      // keep local copy if offline or unauthorized
+    }
+  }
+
+  return next;
+}
+
+/**
+ * Multi-Agent AI Curriculum Synthesizer:
+ * Interprets a free-text request from the educator/learner and builds a ready-to-use
+ * Kurikulum Merdeka 3D operation module backed by our finger-math templates.
+ */
+export function synthesizeModuleFromPrompt(
+  promptText: string,
+  targetLevelId: string,
+): { module: DynamicCurriculumModule; explanation: string } {
+  const q = promptText.toLowerCase();
+
+  let matched: DynamicCurriculumModule;
+  if (q.includes('radian') || q.includes('sudut') || q.includes('trigon')) {
+    matched = RECOMMENDED_CURRICULUM_UPDATES[0];
+  } else if (q.includes('limit') || q.includes('kalkulus')) {
+    matched = RECOMMENDED_CURRICULUM_UPDATES[1];
+  } else if (q.includes('faktorial') || q.includes('peluang') || q.includes('permutasi') || q.includes('kombin')) {
+    matched = RECOMMENDED_CURRICULUM_UPDATES[2];
+  } else if (q.includes('barisan') || q.includes('deret') || q.includes('aritmatika') || q.includes('pola')) {
+    matched = RECOMMENDED_CURRICULUM_UPDATES[3];
+  } else if (q.includes('diskon') || q.includes('persen') || q.includes('belanja') || q.includes('untung')) {
+    matched = RECOMMENDED_CURRICULUM_UPDATES[4];
+  } else {
+    // Generic custom module anchored to the selected level
+    const cleanTitle = promptText.trim().slice(0, 28) || 'Modul Kurikulum AI';
+    const slug = `ai_custom_${Date.now().toString(36)}`;
+    const isHigher = targetLevelId === 'sma' || targetLevelId === 'umum';
+    matched = {
+      slug,
+      levelIds: Array.from(new Set([targetLevelId, 'umum'])),
+      fase: targetLevelId === 'sd' ? 'Fase C' : targetLevelId === 'smp' ? 'Fase D' : 'Fase F',
+      element: 'Pembaruan Kurikulum AI',
+      label: cleanTitle,
+      symbol: '✨',
+      hint: `Modul adaptif hasil Agen Pembaruan Kurikulum untuk topik "${cleanTitle}".`,
+      templateKind: isHigher ? 'limit_poly' : 'percent_discount',
+    };
+  }
+
+  const moduleWithLevel: DynamicCurriculumModule = {
+    ...matched,
+    levelIds: matched.levelIds.includes(targetLevelId)
+      ? matched.levelIds
+      : [...matched.levelIds, targetLevelId],
+  };
+
+  return {
+    module: moduleWithLevel,
+    explanation: `Agen Pembaruan Kurikulum telah menyiapkan modul "${moduleWithLevel.label}" (${moduleWithLevel.fase} · ${moduleWithLevel.element}) dan menambahkannya langsung ke menu operasi.`,
+  };
+}

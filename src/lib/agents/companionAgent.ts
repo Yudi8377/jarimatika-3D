@@ -1,0 +1,286 @@
+import { runCurriculumAgent, getLevelStudioClip } from './curriculumAgent';
+import { answerTechnicalQuestion, buildTutorStepNarration } from './tutorAgent';
+import { buildProsodySegments } from './prosodyAgent';
+import type {
+  AgentContext,
+  AgentTrace,
+  CloudAIConfig,
+  CompanionMessage,
+  NaturalNarration,
+  VoicePace,
+} from './types';
+
+function makeId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function createCompanionWelcome(ctx: AgentContext): CompanionMessage {
+  const diag = runCurriculumAgent(ctx);
+  const nameGreeting = ctx.userName ? ` ${ctx.userName}` : '';
+  const studioClip = getLevelStudioClip(ctx.levelId);
+
+  let text = '';
+  if (ctx.levelId === 'paud') {
+    text = `Halo adik manis${nameGreeting}. Aku Nara, teman belajarmu. Jangan buru-buru ya... kita lihat jari tangan pelan-pelan bersama Kak Raka.`;
+  } else if (ctx.levelId === 'sd') {
+    text = `Halo${nameGreeting}! Aku Nara, pendamping belajarmu untuk jenjang SD. Tarik napas pelan, lalu kita ikuti gerakan jari bersama Kak Raka langkah demi langkah.`;
+  } else if (ctx.levelId === 'smp' || ctx.levelId === 'sma') {
+    text = `Halo${nameGreeting}. Aku Nara, siap menemanimu melatih hitung mental ${ctx.levelName} dengan tenang. Fokus pada polanya ya, tidak perlu tergesa-gesa.`;
+  } else {
+    text = `Selamat datang${nameGreeting}. Aku Nara, teman belajarmu di sesi Umum. Mari berlatih dengan santai, satu pola jari pada satu waktu.`;
+  }
+
+  return {
+    id: makeId(),
+    speaker: 'nara',
+    agentLabel: 'Kak Nara · AI Companion',
+    text,
+    studioClip,
+    timestamp: Date.now(),
+    traces: [
+      {
+        role: 'curriculum',
+        label: 'Agen Kurikulum',
+        summary: diag.advice,
+      },
+      {
+        role: 'companion',
+        label: 'Kak Nara',
+        summary: `Menyapa jenjang ${ctx.levelName}`,
+      },
+    ],
+  };
+}
+
+export function createPracticeReaction(
+  ctx: AgentContext,
+  isCorrect: boolean,
+): CompanionMessage {
+  const diag = runCurriculumAgent(ctx);
+
+  if (isCorrect) {
+    const text =
+      ctx.streakCorrect >= 3
+        ? `Luar biasa, sudah ${ctx.streakCorrect} kali benar berturut-turut! Fokusmu sangat tenang dan rapi. Lanjut ke soal berikutnya saat kamu siap ya.`
+        : `Hebat sekali, jawabanmu tepat! Tenang dan teliti memang kuncinya. Yuk lanjut pelan-pelan ke soal berikutnya.`;
+
+    return {
+      id: makeId(),
+      speaker: 'nara',
+      agentLabel: 'Kak Nara · Apresiasi',
+      text,
+      studioClip: '/audio/nara-praise.mp3',
+      timestamp: Date.now(),
+      traces: [
+        { role: 'companion', label: 'Kak Nara', summary: 'Memberi apresiasi hangat' },
+        { role: 'curriculum', label: 'Agen Kurikulum', summary: diag.advice },
+      ],
+    };
+  }
+
+  const text =
+    ctx.streakWrong >= 2
+      ? `Tidak apa-apa kalau masih keliru. Tarik napas sebentar ya... Kita pelankan temponya dan lihat langkah Kak Raka di sebelah kanan pelan-pelan.`
+      : `Belum tepat, tidak apa-apa kok. Belajar memang butuh proses. Ayo kita perhatikan formasi jarinya bersama Kak Raka.`;
+
+  return {
+    id: makeId(),
+    speaker: 'nara',
+    agentLabel: 'Kak Nara · Dukungan',
+    text,
+    studioClip: '/audio/nara-encourage.mp3',
+    timestamp: Date.now(),
+    traces: [
+      { role: 'companion', label: 'Kak Nara', summary: 'Menenangkan & menyemangati' },
+      { role: 'tutor', label: 'Kak Raka', summary: 'Menyiapkan bedah langkah 3D' },
+    ],
+  };
+}
+
+export function orchestrateStepTutorial(
+  ctx: AgentContext,
+  pace: VoicePace,
+): NaturalNarration {
+  const diag = runCurriculumAgent(ctx);
+  return buildTutorStepNarration(ctx, diag, pace);
+}
+
+async function tryEdgeCompanionChat(
+  question: string,
+  ctx: AgentContext,
+  cloudConfig?: CloudAIConfig,
+): Promise<{ text: string; speaker: 'nara' | 'raka' } | null> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+  if (!supabaseUrl || !supabaseKey) return null;
+
+  try {
+    const res = await fetch(`${supabaseUrl}/functions/v1/ai-companion`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+      },
+      body: JSON.stringify({
+        mode: 'chat',
+        question,
+        apiKey: cloudConfig?.apiKey || undefined,
+        model: cloudConfig?.model || undefined,
+        context: {
+          levelName: ctx.levelName,
+          operation: ctx.opId,
+          problem: ctx.problem,
+          stepIndex: ctx.stepIndex + 1,
+          totalSteps: ctx.solution.steps.length,
+          stepText: ctx.step.text,
+          result: ctx.solution.result,
+        },
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data?.fallback || !data?.text) return null;
+    return {
+      text: String(data.text),
+      speaker: data.speaker === 'raka' ? 'raka' : 'nara',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function askMultiAgentCompanion(
+  question: string,
+  ctx: AgentContext,
+  options?: { useCloudIfAvailable?: boolean; cloudConfig?: CloudAIConfig; pace?: VoicePace },
+): Promise<{ message: CompanionMessage; narration: NaturalNarration }> {
+  const diag = runCurriculumAgent(ctx);
+  const pace = options?.pace ?? 'calm';
+  const q = question.toLowerCase().trim();
+
+  // Check emotional / breathing / progress intent first for Kak Nara
+  if (
+    q.includes('napas') ||
+    q.includes('jeda') ||
+    q.includes('lelah') ||
+    q.includes('capek') ||
+    q.includes('takut') ||
+    q.includes('stres')
+  ) {
+    const text =
+      'Tentu, kita berhenti sejenak ya. Tarik napas perlahan selama tiga detik... lalu embuskan pelan. Matematika bukan lomba lari. Kalau sudah lebih tenang, klik langkah berikutnya saat kamu siap.';
+    const segments = buildProsodySegments(text, 'slow', 'gentle');
+    const traces: AgentTrace[] = [
+      { role: 'companion', label: 'Kak Nara', summary: 'Memandu jeda tenang' },
+      { role: 'prosody', label: 'Agen Prosodi', summary: 'Tempo sangat pelan & lembut' },
+    ];
+    return {
+      message: {
+        id: makeId(),
+        speaker: 'nara',
+        agentLabel: 'Kak Nara · Pendamping',
+        text,
+        studioClip: '/audio/nara-welcome.mp3',
+        timestamp: Date.now(),
+        traces,
+      },
+      narration: {
+        speaker: 'nara',
+        displayText: text,
+        studioClip: '/audio/nara-welcome.mp3',
+        segments,
+        traces,
+      },
+    };
+  }
+
+  if (q.includes('skor') || q.includes('progres') || q.includes('nilai') || q.includes('perkembangan')) {
+    const acc =
+      diag.recentAccuracy !== null
+        ? `ketepatan latihan terakhirmu sekitar ${diag.recentAccuracy} persen dari ${diag.totalAttempts} percobaan`
+        : ctx.sessionScore.total > 0
+          ? `skor sesi ini ${ctx.sessionScore.correct} benar dari ${ctx.sessionScore.total} soal`
+          : 'kamu belum mengerjakan latihan pada operasi ini';
+
+    const text = `Dari catatan Agen Kurikulum, ${acc}. ${diag.advice} Terus berlatih pelan-pelan ya, aku menemanimu di sini.`;
+    const segments = buildProsodySegments(text, pace, diag.pace);
+    const traces: AgentTrace[] = [
+      { role: 'curriculum', label: 'Agen Kurikulum', summary: 'Menganalisis riwayat belajar' },
+      { role: 'companion', label: 'Kak Nara', summary: 'Menyampaikan umpan balik suportif' },
+    ];
+    return {
+      message: {
+        id: makeId(),
+        speaker: 'nara',
+        agentLabel: 'Kak Nara · Refleksi Progres',
+        text,
+        timestamp: Date.now(),
+        traces,
+      },
+      narration: { speaker: 'nara', displayText: text, segments, traces },
+    };
+  }
+
+  // Optional Cloud AI via Supabase Edge Function
+  if (options?.useCloudIfAvailable) {
+    const cloudReply = await tryEdgeCompanionChat(question, ctx, options.cloudConfig);
+    if (cloudReply) {
+      const segments = buildProsodySegments(cloudReply.text, pace, diag.pace);
+      const traces: AgentTrace[] = [
+        { role: 'curriculum', label: 'Agen Kurikulum', summary: `Konteks ${ctx.levelName}` },
+        {
+          role: cloudReply.speaker === 'raka' ? 'tutor' : 'companion',
+          label: cloudReply.speaker === 'raka' ? 'Kak Raka (Cloud AI)' : 'Kak Nara (Cloud AI)',
+          summary: 'Respons LLM natural',
+        },
+        { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen berjeda` },
+      ];
+      return {
+        message: {
+          id: makeId(),
+          speaker: cloudReply.speaker,
+          agentLabel: cloudReply.speaker === 'raka' ? 'Kak Raka · Tutor AI' : 'Kak Nara · Companion AI',
+          text: cloudReply.text,
+          timestamp: Date.now(),
+          traces,
+        },
+        narration: { speaker: cloudReply.speaker, displayText: cloudReply.text, segments, traces },
+      };
+    }
+  }
+
+  // Collaborative local multi-agent reasoning: Tutor explains math, Companion adds gentle framing
+  const tutorAns = answerTechnicalQuestion(question, ctx, diag);
+  const companionWrap =
+    diag.pace === 'gentle'
+      ? `${tutorAns.text} Pelan-pelan saja ya, tidak usah terburu-buru.`
+      : tutorAns.text;
+
+  const segments = buildProsodySegments(companionWrap, pace, diag.pace);
+  const traces: AgentTrace[] = [
+    { role: 'curriculum', label: 'Agen Kurikulum', summary: `Jenjang ${ctx.levelName} (${diag.pace})` },
+    { role: 'tutor', label: 'Kak Raka · Tutor 3D', summary: 'Menjelaskan logika formasi jari' },
+    { role: 'companion', label: 'Kak Nara', summary: 'Menyesuaikan nada lembut & membimbing' },
+    { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen jeda` },
+  ];
+
+  return {
+    message: {
+      id: makeId(),
+      speaker: 'raka',
+      agentLabel: 'Kak Raka & Kak Nara',
+      text: companionWrap,
+      studioClip: tutorAns.studioClip,
+      timestamp: Date.now(),
+      traces,
+    },
+    narration: {
+      speaker: 'raka',
+      displayText: companionWrap,
+      studioClip: tutorAns.studioClip,
+      segments,
+      traces,
+    },
+  };
+}
