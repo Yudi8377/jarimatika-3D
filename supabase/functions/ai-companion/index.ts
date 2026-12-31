@@ -108,11 +108,35 @@ function buildBuiltInCloudTutorReply(
     };
   }
 
+  if (q.includes('telunjuk') || q.includes('jari 1') || q.includes('urutan')) {
+    return {
+      speaker: 'raka',
+      text: 'Mengapa angka satu harus mulai dari telunjuk dan bukan jempol? Karena telunjuk paling lentur menunjuk satu benda tanpa menarik jari lain, sedangkan ibu jari disimpan untuk nilai lima. Saat angka lima, keempat jari kecil ditutup dan diganti ibu jari agar empat jari kecil bisa kosong kembali untuk menghitung enam sampai sembilan!',
+      studioClip: '/audio/raka-method-satuan.mp3',
+    };
+  }
+
+  if (q.includes('jempol') || q.includes('ibu jari') || q.includes('lima')) {
+    return {
+      speaker: 'raka',
+      text: 'Mengapa ibu jari nilainya lima di kanan dan lima puluh di kiri? Karena ibu jari paling besar dan terpisah dari empat jari kecil lainnya. Dengan menyimpannya sebagai nilai lima, empat jari kecil bisa dipakai lagi menghitung enam sampai sembilan sehingga satu tangan cukup sampai sembilan!',
+      studioClip: '/audio/raka-method-satuan.mp3',
+    };
+  }
+
+  if (q.includes('kiri') || q.includes('kanan') || (q.includes('aturan') && q.includes('begini'))) {
+    return {
+      speaker: 'raka',
+      text: 'Mengapa tangan kiri puluhan dan tangan kanan satuan? Karena saat kita menulis atau membaca angka seperti tiga puluh delapan, angka puluhan selalu di sebelah kiri dan satuan di kanan. Menyamakan posisi tangan dengan posisi tulisan membuat otak lebih gampang mengingatnya.',
+      studioClip: '/audio/raka-method-satuan.mp3',
+    };
+  }
+
   if (q.includes('aturan') || q.includes('dasar') || q.includes('konsep')) {
     if (op === 'trig_finger') {
       return {
         speaker: 'raka',
-        text: 'Untuk trik lima jari trigonometri, urutkan jari kiri dari kelingking nol derajat, manis tiga puluh, tengah empat puluh lima, telunjuk enam puluh, hingga ibu jari sembilan puluh derajat. Tekuk jari sudutnya: jari di bawah untuk sinus dan jari di atas untuk kosinus dengan rumus setengah akar n.',
+        text: 'Mengapa kelingking nol derajat sampai ibu jari sembilan puluh derajat? Bayangkan telapak tangan kiri seperti kipas sudut dari datar sampai tegak huruf L. Tekuk jari sudutnya agar jari di bawahnya langsung terlihat sebagai sinus dan jari di atasnya sebagai kosinus dengan rumus setengah akar n.',
         studioClip: '/audio/raka-method-trig.mp3',
       };
     }
@@ -121,15 +145,15 @@ function buildBuiltInCloudTutorReply(
         speaker: 'raka',
         text:
           op === 'calculus_derivative'
-            ? 'Pada turunan polinomial, tangan kiri mewakili pangkat dan tangan kanan koefisien. Kalikan koefisien dengan pangkatnya, lalu turunkan pangkatnya satu tingkat.'
-            : 'Pada integral polinomial, tangan kiri menaikkan pangkat sebanyak satu, lalu tangan kanan membagi koefisien awal dengan pangkat baru itu dan menambahkan konstanta C.',
+            ? 'Mengapa tangan kiri memegang pangkat dan kanan koefisien? Supaya mata langsung melihat pasangan yang berubah: pangkat turun satu di kiri, dan koefisien dikali pangkat awal di kanan.'
+            : 'Pada integral, kebalikannya turunan: tangan kiri menaikkan pangkat satu tingkat, lalu tangan kanan membagi koefisien awal dengan pangkat baru itu dan menambah konstanta C.',
         studioClip: '/audio/raka-method-calculus.mp3',
       };
     }
     if (op === 'multiplication') {
       return {
         speaker: 'raka',
-        text: 'Pada perkalian enam sampai sepuluh, lipat jari dari kelingking sebanyak angka dikurangi lima. Jumlah jari terlipat menjadi puluhan, sedangkan jari berdiri kiri dikali jari berdiri kanan menjadi satuan.',
+        text: 'Mengapa pada perkalian enam sampai sepuluh kita buka lima jari dulu lalu melipat dari kelingking? Karena angka enam ke atas sudah punya modal awal lima, dan kelingking paling nyaman ditekuk sambil menjaga ibu jari dan telunjuk tetap tegak. Jari terlipat menjadi puluhan, sedangkan jari berdiri kiri dikali jari berdiri kanan menjadi satuan.',
         studioClip: '/audio/raka-method-mult6-10.mp3',
       };
     }
@@ -138,45 +162,37 @@ function buildBuiltInCloudTutorReply(
         speaker: 'raka',
         text:
           op === 'multiplication_11_15'
-            ? 'Untuk perkalian sebelas sampai lima belas, simpan angka dasar seratus di ingatan. Lipat jari sebanyak angka dikurangi sepuluh, jumlahkan sebagai puluhan, lalu kalikan jari terlipat sebagai satuan.'
-            : 'Untuk perkalian enam belas sampai dua puluh, simpan angka dasar dua ratus. Setiap jari terlipat bernilai dua puluh, lalu tambahkan hasil kali jari yang berdiri.',
+            ? 'Untuk perkalian sebelas sampai lima belas, simpan angka dasar seratus di ingatan. Lipat dari kelingking sebanyak angka dikurangi sepuluh supaya pola jarinya sama persis dengan perkalian enam sampai sepuluh, jumlahkan sebagai puluhan, lalu kalikan jari terlipat sebagai satuan.'
+            : 'Untuk perkalian enam belas sampai dua puluh, simpan angka dasar dua ratus. Setiap jari terlipat dari kelingking bernilai dua puluh, lalu tambahkan hasil kali jari yang berdiri.',
         studioClip: '/audio/raka-method-mult11-20.mp3',
       };
     }
     if (op === 'counting') {
       return {
         speaker: 'raka',
-        text: 'Dalam berhitung satu sampai seratus, tangan kanan untuk satuan satu sampai sembilan dengan ibu jari bernilai lima, dan tangan kiri untuk puluhan sepuluh sampai sembilan puluh dengan ibu jari bernilai lima puluh. Pada angka seratus, kedua tangan tertutup sebagai satu ratusan.',
+        text: 'Mengapa satu tangan bisa berhitung satu sampai sembilan padahal jarinya cuma lima? Karena empat jari kecil bernilai satu sedangkan ibu jari yang besar dijadikan lima. Telunjuk dibuka duluan karena paling lentur menunjuk angka satu, lalu saat lima empat jari kecil ditutup dan diganti ibu jari agar jari kecil siap menghitung enam sampai sembilan. Tangan kiri jadi puluhan dan kanan satuan seperti cara kita menulis dari kiri ke kanan.',
         studioClip: '/audio/raka-method-satuan.mp3',
       };
     }
     return {
       speaker: 'raka',
-      text: `Aturan metode ${op} berjalan bertahap antara tangan kiri dan tangan kanan. ${stepText || 'Ikuti posisi jari yang menyala pada layar tiga D secara perlahan.'}`,
+      text: `Aturan metode ${op} memisahkan peran tangan kiri dan tangan kanan agar mudah dipahami otak. ${stepText || 'Ikuti posisi jari yang menyala pada layar tiga D secara perlahan.'}`,
       studioClip: pickStudioClip(op, 'raka', lvlId),
     };
   }
 
-  if (q.includes('lipat') || q.includes('kenapa') || q.includes('berdiri') || q.includes('kelingking')) {
+  if (q.includes('lipat') || q.includes('kenapa') || q.includes('mengapa') || q.includes('berdiri') || q.includes('kelingking')) {
     if (op === 'multiplication') {
       return {
         speaker: 'raka',
-        text: `Untuk ${a} dikali ${b}, tangan kiri melipat ${a - 5} jari dari kelingking dan tangan kanan melipat ${b - 5} jari. Jari yang masih berdiri tersisa ${10 - a} di kiri dan ${10 - b} di kanan untuk dikalikan menjadi satuan.`,
+        text: `Mengapa melipat mulai dari kelingking? Karena kelingking paling nyaman ditekuk ke dalam sambil menjaga telunjuk dan ibu jari tetap berdiri tegak. Untuk ${a} dikali ${b}, tangan kiri melipat ${a - 5} jari dan kanan ${b - 5} jari karena itu kelebihan di atas modal lima. Jari berdiri tersisa ${10 - a} di kiri dan ${10 - b} di kanan untuk dikalikan menjadi satuan.`,
       };
     }
     return {
       speaker: 'raka',
       text: stepText
         ? `Pada langkah ${stepNum} dari ${totalSteps}, ${stepText}`
-        : `Perhatikan jari yang ditekuk dan berdiri pada langkah ${stepNum}; itulah cara visual Jarimatika menjaga hitungan tetap rapi.`,
-    };
-  }
-
-  if (q.includes('jempol') || q.includes('ibu jari') || q.includes('lima')) {
-    return {
-      speaker: 'raka',
-      text: 'Ibu jari bernilai istimewa: bernilai lima di tangan kanan, bernilai lima puluh di tangan kiri, dan bernilai sembilan puluh derajat pada trik lima jari trigonometri.',
-      studioClip: '/audio/raka-method-satuan.mp3',
+        : `Perhatikan jari yang ditekuk dan berdiri pada langkah ${stepNum}; setiap aturan jari dibuat agar tangan kiri dan kanan memisahkan nilai secara jelas.`,
     };
   }
 
@@ -299,8 +315,9 @@ Deno.serve(async (req) => {
     // Chat mode (Multi-Agent Tutor + Companion)
     const ctx = body.context || {};
     const sysPrompt = [
-      'Kamu adalah sistem Multi-Agen AI Jarimatika 3D berbahasa Indonesia yang sangat lembut, kalem, sabar, dan membimbing.',
+      'Kamu adalah sistem Multi-Agen AI Jarimatika 3D berbahasa Indonesia yang sangat lembut, kalem, sabar, dan membimbing pemula dari nol (termasuk anak kecil atau siswa yang kesulitan menangkap konsep abstrak).',
       'Ada dua persona: "nara" (Kak Nara, AI Companion perempuan yang hangat dan suportif) dan "raka" (Kak Raka, Tutor Jarimatika laki-laki yang jelas dan terstruktur).',
+      'SELALU jelaskan "mengapa / kenapa" di balik aturan jari bila siswa bertanya (misalnya: mengapa 1 mulai dari telunjuk, mengapa jempol = 5 atau 50 agar 4 jari kecil kosong lagi untuk 6-9, mengapa tangan kiri puluhan dan kanan satuan seperti menulis dari kiri ke kanan, mengapa perkalian melipat dari kelingking).',
       'Gunakan bahasa Indonesia lisan yang natural dengan koma dan titik untuk jeda napas alami. Hindari simbol matematika mentah; tulis "dikali", "dibagi", "ditambah", "dikurangi".',
       `Konteks siswa: Jenjang ${ctx.levelName ?? 'SD'}, operasi ${ctx.operation ?? 'multiplication'}, soal (${ctx.problem?.a ?? 7}, ${ctx.problem?.b ?? 8}), langkah ${ctx.stepIndex ?? 1}/${ctx.totalSteps ?? 1}: "${ctx.stepText ?? ''}", hasil ${ctx.answerDisplay ?? ctx.result ?? ''}.`,
       'Jawab singkat (2-4 kalimat hangat) dalam JSON {"speaker":"nara"|"raka","text":"..."}.',

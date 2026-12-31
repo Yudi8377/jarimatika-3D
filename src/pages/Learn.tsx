@@ -417,6 +417,105 @@ function getMethodTutorial(
   }
 }
 
+function getWhyFingerRule(opId: Operation, opDef?: OperationDef): string[] {
+  if (opDef?.templateKind) {
+    switch (opDef.templateKind) {
+      case 'limit_poly':
+        return [
+          '• Mengapa langsung mengganti huruf x dengan angka tujuan a? Karena untuk garis dan kurva polinomial mulus tanpa pecahan nol, nilai limit tepat sama dengan nilai fungsinya saat x mendekati a.',
+          '• Mengapa hasilnya ditaruh di kiri (puluhan) & kanan (satuan)? Agar sesuai cara kita menulis dan membaca angka dari kiri ke kanan.',
+        ];
+      case 'factorial_perm':
+        return [
+          '• Mengapa perkalian harus mundur dari n sampai 1? Karena faktorial menghitung banyaknya cara menyusun n benda berurutan: pilihan pertama ada n cara, pilihan kedua tersisa (n−1) cara, hingga terakhir tersisa 1 cara.',
+        ];
+      case 'arith_seq':
+        return [
+          '• Mengapa tangan kiri jadi suku awal (a) dan tangan kanan jadi beda (b)? Supaya kita melihat mana angka awal yang tidak berubah, dan mana jarak lompatan yang diulang (n−1) kali.',
+          '• Mengapa suku ke-4 hanya melompat 3 kali (bukan 4 kali)? Karena posisi awal (suku ke-1) sudah ditempati angka a, sehingga untuk melangkah ke posisi ke-4 cukup 3 lompatan.',
+        ];
+      case 'radian_deg':
+        return [
+          '• Mengapa π radian selalu diganti 180°? Karena satu lingkaran penuh memiliki sudut 360° yang setara dengan keliling 2π, maka setengah lingkaran = π radian = 180°.',
+        ];
+      case 'percent_discount':
+        return [
+          '• Mengapa 1 jari bernilai 10% diskon? Karena manusia punya total 10 jari dan harga penuh selalu 100%, sehingga 100% dibagi 10 jari membuat setiap jari tepat 10%.',
+        ];
+    }
+  }
+
+  switch (opId) {
+    case 'counting':
+    case 'addition':
+    case 'subtraction':
+      return [
+        '• Mengapa 1 tangan yang hanya punya 5 jari bisa menghitung sampai 9? Karena kita punya 4 jari kecil yang tipis (nilai 1 masing-masing) dan 1 ibu jari yang gemuk/terpisah sehingga dijadikan "bos" bernilai 5.',
+        '• Mengapa angka 1 harus mulai dari telunjuk (bukan jempol atau kelingking)? Karena telunjuk paling lentur menunjuk 1 benda tanpa menarik otot jari lain, sedangkan ibu jari disimpan terakhir untuk angka 5.',
+        '• Mengapa saat angka 5 empat jari kecil ditutup lalu hanya ibu jari yang dibuka? Karena kalau ke-5 jari dibuka semua, jari kita habis dan tidak bisa menghitung 6, 7, 8, 9! Dengan menyimpannya ke ibu jari (= 5), empat jari kecil menjadi kosong dan bisa dipakai menghitung 6 (5+1) sampai 9 (5+4).',
+        '• Mengapa tangan kiri untuk puluhan dan tangan kanan untuk satuan? Karena kita membaca dan menulis angka dari kiri ke kanan (contoh menulis 38: angka 3 puluhan di kiri, angka 8 satuan di kanan) — sama persis dengan letak tangan kita!',
+      ];
+    case 'multiplication':
+      return [
+        '• Mengapa dimulai dari 5 jari terbuka (bukan tangan mengepal 0)? Karena perkalian ini menghitung angka 6 sampai 10, jadi setiap tangan dianggap sudah punya modal awal 5.',
+        '• Mengapa harus melipat mulai dari jari KELINGKING (bukan dari jempol)? Karena jari kelingking dan manis paling nyaman ditekuk ke dalam sementara jempol & telunjuk tetap mudah berdiri tegak tanpa membuat tangan kaku.',
+        '• Mengapa jari terlipat jadi puluhan (×10) dan jari berdiri dikalikan jadi satuan? Setiap jari terlipat mencatat jarak kelebihan di atas 5 (×10), sedangkan sisa jari berdiri mencatat jarak kurangnya menuju 10 untuk dikalikan menjadi satuan.',
+      ];
+    case 'multiplication_11_15':
+    case 'multiplication_16_20':
+      return [
+        '• Mengapa angka 100 atau 200 disimpan di ingatan, lalu mulai melipat dari kelingking lagi? Karena pola tekukan jarinya dibuat sama persis seperti perkalian 6–10 agar otak tidak perlu menghafal gerakan baru.',
+      ];
+    case 'division':
+      return [
+        '• Mengapa pembagian memakai pose yang sama dengan perkalian 6–10? Karena pembagian hanyalah membalik perkalian: jika satu tangan sudah memegang pembagi, tangan lainnya otomatis menunjukkan angka pasangannya.',
+      ];
+    case 'kpk_fpb':
+      return [
+        '• Mengapa untuk KPK kita mencari angka kembar pertama dari kelipatan, sedangkan FPB mencari angka kembar terbesar dari pembagi? KPK berarti kelipatan bersama paling awal bertemu (seperti dua jadwal bus bertemu lagi), sedangkan FPB berarti potongan terbesar yang pas membagi kedua kelompok secara adil.',
+      ];
+    case 'fraction_percent':
+      return [
+        '• Mengapa 10 jari disamakan dengan 100%, sehingga 1 jari = 10%? Karena kedua tangan kita berisi 10 jari dan 100% dibagi 10 jari tepat bernilai 10% per jari — mudah dibayangkan seperti 10 keping bagian utuh.',
+      ];
+    case 'angle_classify':
+    case 'angle_geometry':
+      return [
+        '• Mengapa patokan sudut selalu pakai ibu jari dan telunjuk membentuk huruf L? Karena sudut di pojok buku, pintu, dan huruf L adalah siku-siku tepat 90° yang paling gampang dilihat mata sebagai pembanding kecil (lancip) atau lebar (tumpul).',
+      ];
+    case 'integers':
+      return [
+        '• Mengapa tangan kanan jadi Positif (+) dan tangan kiri jadi Negatif (−)? Untuk memisahkan dua arah yang berlawanan di otak: seperti langkah maju vs mundur atau uang tabungan vs utang yang saling meniadakan satu pasang demi satu pasang.',
+      ];
+    case 'power_root':
+      return [
+        '• Mengapa kuadrat memakai pose jari kembar di tangan kiri dan kanan? Karena pangkat dua (a²) artinya mengalikan suatu bilangan dengan dirinya sendiri, sehingga kiri dan kanan harus sama.',
+      ];
+    case 'linear_algebra':
+      return [
+        '• Mengapa konstanta b harus dipindah dulu sebelum dibagi koefisien a? Bayangkan timbangan seimbang: singkirkan dulu beban tambahan (+b) di sisi kanan agar tinggal berat murni a kotak x, baru dibagi rata sebanyak a kotak.',
+      ];
+    case 'trig_finger':
+      return [
+        '• Mengapa kelingking = 0°, manis = 30°, tengah = 45°, telunjuk = 60°, dan jempol = 90°? Karena telapak tangan kiri membentuk kipas seperempat lingkaran: kelingking datar seperti lantai (0°), jari tengah tepat di tengah (45°), hingga jempol berdiri tegak huruf L (90°).',
+        '• Mengapa jari sudut ditekuk untuk membagi bagian bawah (Sinus) dan atas (Kosinus)? Agar mata langsung melihat jumlah jari sisanya tanpa menghafal tabel.',
+      ];
+    case 'exponent_log':
+      return [
+        '• Mengapa setiap 1 jari dibuka nilainya dikali 2 (bukan ditambah 2)? Karena pangkat basis 2 adalah penggandaan beruntun (2 → 4 → 8 → 16 → 32), dan setiap jari menjadi penghitung sudah berapa kali angka 2 itu digandakan.',
+      ];
+    case 'calculus_derivative':
+    case 'calculus_integral':
+      return [
+        '• Mengapa tangan kiri memegang pangkat dan tangan kanan memegang koefisien? Karena dalam turunan dan integral polinomial, hanya dua angka ini yang berubah beriringan — memisahkannya di dua tangan membuat alur turun pangkat atau naik pangkat terlihat langsung.',
+      ];
+    default:
+      return [
+        '• Mengapa menggunakan dua tangan dengan peran berbeda? Memisahkan puluhan/basis di tangan kiri dan satuan/koefisien di tangan kanan membantu otak melihat pola angka secara visual tanpa membebani hafalan.',
+      ];
+  }
+}
+
 export function Learn() {
   const levelId = useAppStore((s) => s.levelId);
   const opId = useAppStore((s) => s.opId);
@@ -627,6 +726,13 @@ export function Learn() {
     voiceDirector.playNarration(narration, { voiceMode, pace: voicePace, cloudConfig });
   }
 
+  function speakWhyRules() {
+    if (isPlaying) suppressCleanupStopRef.current = true;
+    setIsPlaying(false);
+    const cleanText = whyReasons.map((line) => line.replace(/^•\s*/, '')).join(' ');
+    voiceDirector.speakPlain(cleanText, 'raka', { voiceMode, pace: voicePace, cloudConfig });
+  }
+
   function jumpToStep(idx: number) {
     const bounded = Math.max(0, Math.min(solution.steps.length - 1, idx));
     if (isPlaying && autoGuide) suppressCleanupStopRef.current = true;
@@ -729,6 +835,7 @@ export function Learn() {
     : getHandTitles(validOp, safeIdx, solution.result, opDef);
 
   const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
+  const whyReasons = useMemo(() => getWhyFingerRule(validOp, opDef), [validOp, opDef]);
   const problemText =
     validOp === 'counting'
       ? problem.variant === 'tens'
@@ -846,6 +953,27 @@ export function Learn() {
                   </li>
                 ))}
               </ul>
+              <div className="mt-3 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold text-cyan-200">
+                    🧠 Mengapa &amp; Kenapa Harus Jari Itu? (Pahami Logikanya!)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={speakWhyRules}
+                    className="rounded-md border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-100 transition hover:bg-cyan-500/25"
+                  >
+                    🔊 Dengar Alasan “Mengapa”
+                  </button>
+                </div>
+                <ul className="space-y-1 text-slate-100/95">
+                  {whyReasons.map((reason) => (
+                    <li key={reason} className="leading-relaxed">
+                      {reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           )}
         </div>

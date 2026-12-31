@@ -26,6 +26,8 @@ interface Props {
 }
 
 const QUICK_PROMPTS = [
+  '👆 Kenapa mulai dari telunjuk?',
+  '🧠 Kenapa aturannya begini?',
   '🤔 Kenapa jari ini dilipat?',
   '📖 Jelaskan aturan dasar',
   '🐢 Ulangi pelan-pelan',
