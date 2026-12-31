@@ -525,6 +525,7 @@ export function Learn() {
   const voicePace = useAppStore((s) => s.voicePace);
   const cloudConfig = useAppStore((s) => s.cloudConfig);
   const dynamicModules = useAppStore((s) => s.dynamicModules);
+  const knowledgeBase = useAppStore((s) => s.knowledgeBase);
   const syncDynamicModules = useAppStore((s) => s.syncDynamicModules);
   const setLevel = useAppStore((s) => s.setLevel);
   const setOp = useAppStore((s) => s.setOp);
@@ -638,29 +639,34 @@ export function Learn() {
       streakCorrect: 0,
       progressHistory,
       userName,
+      knowledgeEntries: knowledgeBase,
     }),
-    [level.id, level.name, validOp, problem, opDef?.templateKind, solution, safeIdx, step, progressHistory, userName],
+    [level.id, level.name, validOp, problem, opDef?.templateKind, solution, safeIdx, step, progressHistory, userName, knowledgeBase],
   );
 
-  // Lockstep synchronized auto-play: 3D hand animation + AI companion voice run together per step
+  // Lockstep synchronized auto-play: 3D hand curls settle FIRST (~260ms), THEN Kak Raka speaks that pose
   useEffect(() => {
     if (!isPlaying || sandboxMode) return;
     let cancelled = false;
 
     const runStep = async () => {
       if (autoGuide) {
+        // Allow Hand3D mesh curl lerp (dt * 9.0) to arrive at the new pose before voice starts
+        await new Promise<void>((r) => window.setTimeout(r, 260));
+        if (cancelled) return;
         const narration = orchestrateStepTutorial(agentContext, voicePace);
         await voiceDirector.playNarration(narration, {
           voiceMode,
           pace: voicePace,
           cloudConfig,
+          preferStudioClip: false,
         });
         if (cancelled) return;
-        const afterVoiceMs = voicePace === 'slow' ? 700 : voicePace === 'normal' ? 350 : 520;
+        const afterVoiceMs = voicePace === 'slow' ? 550 : voicePace === 'normal' ? 250 : 380;
         await new Promise<void>((r) => window.setTimeout(r, afterVoiceMs));
       } else {
-        const paceBase = voicePace === 'slow' ? 2900 : voicePace === 'normal' ? 1400 : 2150;
-        const delayMs = safeIdx === 0 ? paceBase + 350 : validOp === 'counting' ? paceBase - 250 : paceBase;
+        const paceBase = voicePace === 'slow' ? 2800 : voicePace === 'normal' ? 1350 : 2050;
+        const delayMs = safeIdx === 0 ? paceBase + 300 : validOp === 'counting' ? paceBase - 250 : paceBase;
         await new Promise<void>((r) => window.setTimeout(r, delayMs));
       }
 
@@ -682,7 +688,7 @@ export function Learn() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, sandboxMode, safeIdx, autoGuide, solution.steps.length, validOp, problem, playbackNonce, voiceMode, voicePace]);
+  }, [isPlaying, sandboxMode, safeIdx, autoGuide, solution.steps.length, validOp, problem, customAsked, playbackNonce, voiceMode, voicePace, cloudConfig]);
 
   function startFreshProblem(nextProblem: { a: number; b: number; variant?: string }, targetOp = validOp) {
     voiceDirector.stop();
@@ -699,8 +705,9 @@ export function Learn() {
 
   function handleApplyAskedQuestion(resolved: ResolvedMathQuestion, mode: 'load' | 'play') {
     if (mode === 'load') {
-      suppressCleanupStopRef.current = true;
+      suppressCleanupStopRef.current = isPlaying;
     } else {
+      suppressCleanupStopRef.current = false;
       voiceDirector.stop();
     }
     const pose = defaultSandboxPose(resolved.opId);

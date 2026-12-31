@@ -32,6 +32,7 @@ interface Props {
 
 const QUICK_PROMPTS = [
   '🔢 Berapa hasil -10 + 4?',
+  '📚 Apa saja materimu?',
   '👆 Kenapa mulai dari telunjuk?',
   '🧠 Kenapa aturannya begini?',
   '🤔 Kenapa jari ini dilipat?',
@@ -78,24 +79,64 @@ export function AICompanionPanel({
 
   useEffect(() => voiceDirector.subscribe(setVoiceState), []);
 
-  // Auto-advance inline 3D animation preview when not handled by Learn's main 3D stage
+  // Lockstep synchronized inline 3D animation + AI voice preview (used on Practice)
+  const inlinePlaying = Boolean(inlineAnim?.playing);
+  const inlineStepIdx = inlineAnim?.stepIdx ?? 0;
+  const inlineResolved = inlineAnim?.resolved ?? null;
+
   useEffect(() => {
-    if (!inlineAnim || !inlineAnim.playing) return;
-    const totalSteps = inlineAnim.resolved.solution.steps.length;
-    if (inlineAnim.stepIdx >= totalSteps - 1) {
-      setInlineAnim((prev) => (prev ? { ...prev, playing: false } : null));
-      return;
-    }
-    const ms = voicePace === 'slow' ? 2800 : voicePace === 'normal' ? 1700 : 2200;
-    const t = window.setTimeout(() => {
-      setInlineAnim((prev) =>
-        prev && prev.playing
-          ? { ...prev, stepIdx: Math.min(totalSteps - 1, prev.stepIdx + 1) }
-          : prev,
-      );
-    }, ms);
-    return () => window.clearTimeout(t);
-  }, [inlineAnim, voicePace]);
+    if (!inlinePlaying || !inlineResolved) return;
+    let cancelled = false;
+    const steps = inlineResolved.solution.steps;
+    const idx = Math.min(inlineStepIdx, steps.length - 1);
+
+    const runInlineStep = async () => {
+      if (autoGuide) {
+        await new Promise<void>((r) => window.setTimeout(r, 260));
+        if (cancelled) return;
+        const inlineCtx: AgentContext = {
+          ...context,
+          levelId: inlineResolved.levelId,
+          levelName: inlineResolved.levelId.toUpperCase(),
+          opId: inlineResolved.opId,
+          problem: inlineResolved.problem,
+          solution: inlineResolved.solution,
+          stepIndex: idx,
+          step: steps[idx],
+        };
+        const narration = orchestrateStepTutorial(inlineCtx, voicePace);
+        await voiceDirector.playNarration(narration, {
+          voiceMode,
+          pace: voicePace,
+          cloudConfig,
+          preferStudioClip: false,
+        });
+        if (cancelled) return;
+        const afterMs = voicePace === 'slow' ? 500 : voicePace === 'normal' ? 240 : 360;
+        await new Promise<void>((r) => window.setTimeout(r, afterMs));
+      } else {
+        const ms = voicePace === 'slow' ? 2600 : voicePace === 'normal' ? 1350 : 1950;
+        await new Promise<void>((r) => window.setTimeout(r, ms));
+      }
+      if (cancelled) return;
+      if (idx < steps.length - 1) {
+        setInlineAnim((prev) =>
+          prev && prev.playing
+            ? { ...prev, stepIdx: Math.min(steps.length - 1, idx + 1) }
+            : prev,
+        );
+      } else {
+        setInlineAnim((prev) => (prev ? { ...prev, playing: false } : null));
+      }
+    };
+
+    void runInlineStep();
+    return () => {
+      cancelled = true;
+      voiceDirector.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inlinePlaying, inlineStepIdx, inlineResolved, autoGuide, voicePace, voiceMode, cloudConfig]);
 
   // Refresh greeting gently when level changes
   useEffect(() => {
@@ -196,11 +237,20 @@ export function AICompanionPanel({
 
       const resolved = message.resolvedQuestion;
       if (resolved) {
+        if (!autoGuide) {
+          if (onApplyAskedQuestion) {
+            lastLevelRef.current = resolved.levelId;
+            onApplyAskedQuestion(resolved, 'play');
+          } else {
+            setInlineAnim({ resolved, stepIdx: 0, playing: true });
+          }
+          return;
+        }
         if (onApplyAskedQuestion) {
           lastLevelRef.current = resolved.levelId;
           onApplyAskedQuestion(resolved, 'load');
         } else {
-          setInlineAnim({ resolved, stepIdx: 0, playing: true });
+          setInlineAnim({ resolved, stepIdx: 0, playing: false });
         }
       }
 
@@ -211,13 +261,12 @@ export function AICompanionPanel({
         preferStudioClip: Boolean(narration.studioClip && voiceMode === 'studio-only'),
       });
 
-      if (
-        resolved &&
-        onApplyAskedQuestion &&
-        askSeqRef.current === myAskId &&
-        !userStoppedRef.current
-      ) {
-        onApplyAskedQuestion(resolved, 'play');
+      if (resolved && askSeqRef.current === myAskId && !userStoppedRef.current) {
+        if (onApplyAskedQuestion) {
+          onApplyAskedQuestion(resolved, 'play');
+        } else {
+          setInlineAnim({ resolved, stepIdx: 0, playing: true });
+        }
       }
     } finally {
       setAsking(false);
@@ -458,6 +507,7 @@ export function AICompanionPanel({
           <button
             onClick={() => {
               userStoppedRef.current = true;
+              setInlineAnim((prev) => (prev ? { ...prev, playing: false } : null));
               voiceDirector.stop();
             }}
             className="rounded-lg border border-rose-400/40 bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"

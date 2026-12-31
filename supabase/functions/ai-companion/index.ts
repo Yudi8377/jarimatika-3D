@@ -38,7 +38,118 @@ interface ChatRequest {
     stepText?: string;
     result?: number;
     answerDisplay?: string;
+    knowledgeDigest?: string;
   };
+}
+
+interface EdgeKnowledgeRow {
+  slug: string;
+  title: string;
+  category: string;
+  level_ids: string[];
+  operation_id?: string | null;
+  keywords: string[];
+  answer_summary: string;
+  why_explanation: string;
+  step_by_step_guide: string;
+  requested_by?: string | null;
+  source: string;
+  priority: number;
+}
+
+async function fetchLiveKnowledgeRows(): Promise<EdgeKnowledgeRow[]> {
+  const url = Deno.env.get('SUPABASE_URL');
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY');
+  if (!url || !key) return [];
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/ai_knowledge_entries?is_active=eq.true&select=slug,title,category,level_ids,operation_id,keywords,answer_summary,why_explanation,step_by_step_guide,requested_by,source,priority&order=priority.desc,updated_at.desc`,
+      {
+        headers: { apikey: key, Authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(2200),
+      },
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? (data as EdgeKnowledgeRow[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const EDGE_STOPWORDS = new Set([
+  'apa', 'apakah', 'bagaimana', 'kenapa', 'mengapa', 'jelaskan', 'tolong',
+  'kak', 'nara', 'raka', 'trik', 'cara', 'metode', 'aturan', 'dasar',
+  'konsep', 'jari', 'tangan', 'kiri', 'kanan', 'materi', 'soal', 'hitung',
+  'angka', 'bilangan', 'untuk', 'dengan', 'yang', 'dari', 'atau', 'dan',
+]);
+
+function matchEdgeKnowledge(
+  question: string,
+  rows: EdgeKnowledgeRow[],
+  opId = '',
+  levelId = '',
+): EdgeKnowledgeRow | null {
+  const q = question.toLowerCase().trim();
+  if (!q || rows.length === 0) return null;
+  const words = q
+    .replace(/[^a-z0-9\s+\-°√²ⁿ]/gi, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !EDGE_STOPWORDS.has(w));
+  let best: { row: EdgeKnowledgeRow; score: number } | null = null;
+  for (const r of rows) {
+    let textScore = 0;
+    for (const kw of r.keywords || []) {
+      const k = kw.toLowerCase().trim();
+      if (!k) continue;
+      const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const boundaryHit =
+        k.includes(' ') || /[^a-z0-9]/.test(k)
+          ? q.includes(k)
+          : new RegExp(`(?:^|\\s)${escaped}(?:$|\\s|[?.!,])`).test(q);
+      if (boundaryHit) textScore += k.includes(' ') ? 36 : 24;
+      else {
+        for (const w of words) {
+          if (w.length >= 4 && k.includes(w)) textScore += 8;
+        }
+      }
+    }
+    const titleLower = r.title.toLowerCase();
+    for (const w of words) {
+      if (w.length >= 4 && titleLower.includes(w)) textScore += 12;
+    }
+    if (r.requested_by && q.includes(r.requested_by.toLowerCase())) textScore += 40;
+    if (textScore >= 24) {
+      let totalScore = textScore;
+      if (opId && r.operation_id === opId) totalScore += 8;
+      if (levelId && Array.isArray(r.level_ids) && r.level_ids.includes(levelId)) totalScore += 4;
+      if (r.source === 'admin_update') {
+        totalScore += 24 + Math.min(36, Math.max(0, Math.round((r.priority - 100) / 2)));
+      }
+      if (!best || totalScore > best.score) best = { row: r, score: totalScore };
+    }
+  }
+  return best && best.score >= 24 ? best.row : null;
+}
+
+function formatEdgeKnowledgeDigest(rows: EdgeKnowledgeRow[], clientDigest?: string): string {
+  if (rows.length > 0) {
+    const custom = rows.filter((r) => r.source === 'admin_update');
+    const base = rows.filter((r) => r.source !== 'admin_update');
+    const lines: string[] = [];
+    if (custom.length > 0) {
+      lines.push('=== UPDATE KHUSUS ADMIN (PESANAN USER) ===');
+      for (const r of custom.slice(0, 12)) {
+        lines.push(`- [${r.title}]${r.requested_by ? ` (${r.requested_by})` : ''}: ${r.answer_summary} | Mengapa: ${r.why_explanation}`);
+      }
+    }
+    lines.push('=== BASIS PENGETAHUAN JARIMATIKA APLIKASI ===');
+    for (const r of base.slice(0, 20)) {
+      lines.push(`- [${r.title}]: ${r.answer_summary}`);
+    }
+    return lines.join('\n');
+  }
+  return clientDigest || '';
 }
 
 function pickStudioClip(operation = '', speaker: 'nara' | 'raka' = 'raka', levelId = 'sd'): string {
@@ -154,11 +265,41 @@ function trySolveCloudMathQuestion(
 function buildBuiltInCloudTutorReply(
   question: string,
   ctx: NonNullable<ChatRequest['context']>,
+  kbRows: EdgeKnowledgeRow[] = [],
 ): { speaker: 'nara' | 'raka'; text: string; studioClip?: string } {
   const directMath = trySolveCloudMathQuestion(question);
   if (directMath) return directMath;
 
   const q = question.toLowerCase();
+  if (
+    kbRows.length > 0 &&
+    (/(apa saja|daftar|semua|list|rangkuman).*(pengetahuan|materi|topik|pelajaran|update)/.test(q) ||
+      /(pengetahuan|materi).*(apa saja|yang ada|kamu punya|kamu tahu|dikuasai|terbaru)/.test(q))
+  ) {
+    const custom = kbRows.filter((r) => r.source === 'admin_update');
+    const base = kbRows.filter((r) => r.source !== 'admin_update');
+    const customPart =
+      custom.length > 0
+        ? ` Ditambah ${custom.length} update khusus dari Admin sesuai pesanan user: ${custom.map((c) => c.title).join(', ')}.`
+        : '';
+    return {
+      speaker: 'nara',
+      text: `Kak Nara dan Kak Raka menguasai seluruh pengetahuan Jarimatika dasar dari PAUD hingga SMA dan Umum (${base.length} materi utama seperti filosofi jari, berhitung 1 sampai 100, penjumlahan, pengurangan, perkalian hingga 20, pembagian, KPK FPB, persen, sudut, bilangan bulat, kuadrat, aljabar, trigonometri, eksponen, serta turunan dan integral).${customPart} Tanyakan topik mana saja atau ketik langsung soal hitunganmu!`,
+    };
+  }
+
+  const bestMatch = matchEdgeKnowledge(question, kbRows, ctx.operation, ctx.levelId);
+  if (bestMatch?.source === 'admin_update') {
+    const reqNote = bestMatch.requested_by ? ` (Materi khusus: ${bestMatch.requested_by})` : '';
+    const text = [
+      `${bestMatch.title}${reqNote}: ${bestMatch.answer_summary}`,
+      bestMatch.why_explanation ? `Mengapa demikian? ${bestMatch.why_explanation}` : '',
+      bestMatch.step_by_step_guide ? `Panduan jari: ${bestMatch.step_by_step_guide}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return { speaker: 'nara', text };
+  }
   const op = ctx.operation || 'multiplication';
   const a = ctx.problem?.a ?? 7;
   const b = ctx.problem?.b ?? 8;
@@ -277,6 +418,22 @@ function buildBuiltInCloudTutorReply(
     };
   }
 
+  const matchedKb = matchEdgeKnowledge(question, kbRows, ctx.operation, ctx.levelId);
+  if (matchedKb) {
+    const text = [
+      `${matchedKb.title}: ${matchedKb.answer_summary}`,
+      matchedKb.why_explanation || '',
+      matchedKb.step_by_step_guide ? `Langkah jari: ${matchedKb.step_by_step_guide}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      speaker: 'raka',
+      text,
+      studioClip: pickStudioClip(matchedKb.operation_id || op, 'raka', lvlId),
+    };
+  }
+
   return {
     speaker: 'raka',
     text: `Kita sedang berada di langkah ${stepNum} dari ${totalSteps} untuk jenjang ${ctx.levelName ?? 'Belajar'}. ${stepText || 'Amati perubahan jari tangan kiri dan kanan pada model tiga D secara perlahan.'}`,
@@ -388,14 +545,20 @@ Deno.serve(async (req) => {
 
     // Chat mode (Multi-Agent Tutor + Companion)
     const ctx = body.context || {};
+    const liveKbRows = await fetchLiveKnowledgeRows();
+    const kbDigest = formatEdgeKnowledgeDigest(liveKbRows, ctx.knowledgeDigest);
     const sysPrompt = [
       'Kamu adalah sistem Multi-Agen AI Jarimatika 3D berbahasa Indonesia yang sangat lembut, kalem, sabar, dan membimbing pemula dari nol (termasuk anak kecil atau siswa yang kesulitan menangkap konsep abstrak).',
       'Ada dua persona: "nara" (Kak Nara, AI Companion perempuan yang hangat dan suportif) dan "raka" (Kak Raka, Tutor Jarimatika laki-laki yang jelas dan terstruktur).',
       'SELALU jelaskan "mengapa / kenapa" di balik aturan jari bila siswa bertanya (misalnya: mengapa 1 mulai dari telunjuk, mengapa jempol = 5 atau 50 agar 4 jari kecil kosong lagi untuk 6-9, mengapa tangan kiri puluhan dan kanan satuan seperti menulis dari kiri ke kanan, mengapa perkalian melipat dari kelingking).',
+      'Gunakan semua materi pada Basis Pengetahuan Aplikasi dan PRIORITASKAN Update Khusus Admin (Pesanan User) jika relevan dengan pertanyaan.',
       'Gunakan bahasa Indonesia lisan yang natural dengan koma dan titik untuk jeda napas alami. Hindari simbol matematika mentah; tulis "dikali", "dibagi", "ditambah", "dikurangi".',
+      kbDigest,
       `Konteks siswa: Jenjang ${ctx.levelName ?? 'SD'}, operasi ${ctx.operation ?? 'multiplication'}, soal (${ctx.problem?.a ?? 7}, ${ctx.problem?.b ?? 8}), langkah ${ctx.stepIndex ?? 1}/${ctx.totalSteps ?? 1}: "${ctx.stepText ?? ''}", hasil ${ctx.answerDisplay ?? ctx.result ?? ''}.`,
       'Jawab singkat (2-4 kalimat hangat) dalam JSON {"speaker":"nara"|"raka","text":"..."}.',
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     // 1. Optional Google Gemini (tanpa OpenAI)
     if (geminiKey && (provider === 'gemini' || provider === 'supabase-edge')) {
@@ -491,7 +654,7 @@ Deno.serve(async (req) => {
     }
 
     // 3. Autonomous Zero-Key Supabase Cloud Multi-Agent Engine (no OpenAI needed!)
-    const builtIn = buildBuiltInCloudTutorReply(body.question || '', ctx);
+    const builtIn = buildBuiltInCloudTutorReply(body.question || '', ctx, liveKbRows);
     return new Response(
       JSON.stringify({
         fallback: false,

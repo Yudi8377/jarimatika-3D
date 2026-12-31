@@ -13,7 +13,8 @@ export type AdminTabId =
   | 'licenses'
   | 'hrd'
   | 'cms'
-  | 'operations';
+  | 'operations'
+  | 'knowledge';
 
 interface Props {
   snapshot: EnterpriseSnapshot;

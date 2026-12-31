@@ -2,6 +2,13 @@ import { buildProsodySegments } from './prosodyAgent';
 import { getMethodStudioClip } from './curriculumAgent';
 import { buildMistakeAnalysis } from './mistakeCoach';
 import { parseMathQuestion } from './mathQuestionParser';
+import {
+  BASE_JARIMATIKA_KNOWLEDGE,
+  buildKnowledgeOverviewAnswer,
+  isKnowledgeInventoryQuestion,
+  searchKnowledgeBase,
+  type KnowledgeEntry,
+} from './knowledgeBase';
 import type { AgentContext, DiagnosticReport, NaturalNarration } from './types';
 
 function fingerNames(up: [boolean, boolean, boolean, boolean, boolean]): string {
@@ -65,11 +72,33 @@ export function buildTutorStepNarration(
 export function answerTechnicalQuestion(
   question: string,
   ctx: AgentContext,
-  diag: DiagnosticReport,
-): { text: string; studioClip?: string } {
+  _diag: DiagnosticReport,
+): { text: string; studioClip?: string; matchedKnowledge?: KnowledgeEntry } {
   const directMath = parseMathQuestion(question);
   if (directMath) {
     return { text: directMath.explanationText };
+  }
+
+  const kb =
+    ctx.knowledgeEntries && ctx.knowledgeEntries.length > 0
+      ? ctx.knowledgeEntries
+      : BASE_JARIMATIKA_KNOWLEDGE;
+
+  if (isKnowledgeInventoryQuestion(question)) {
+    return { text: buildKnowledgeOverviewAnswer(kb) };
+  }
+
+  // Evaluasi seluruh Basis Pengetahuan bersama-sama; jika pemenangnya adalah Update Admin, prioritaskan langsung!
+  const bestMatch = searchKnowledgeBase(question, kb, ctx.opId, ctx.levelId);
+  if (bestMatch?.entry.source === 'admin_update') {
+    const e = bestMatch.entry;
+    const reqNote = e.requested_by ? ` (Materi khusus: ${e.requested_by})` : '';
+    const parts = [
+      `${e.title}${reqNote}: ${e.answer_summary}`,
+      e.why_explanation ? `Mengapa demikian? ${e.why_explanation}` : '',
+      e.step_by_step_guide ? `Panduan jari: ${e.step_by_step_guide}` : '',
+    ].filter(Boolean);
+    return { text: parts.join(' '), matchedKnowledge: e };
   }
 
   const q = question.toLowerCase();
@@ -88,6 +117,24 @@ export function answerTechnicalQuestion(
     return {
       text: `${analysis.diagnosis} ${analysis.memoryTrick} ${analysis.exampleSimilar}`,
     };
+  }
+
+  // Jika user bertanya tentang topik lain di luar operasi yang sedang terbuka,
+  // cek langsung ke seluruh Basis Pengetahuan Jarimatika agar AI menguasai 100% aplikasi!
+  const crossTopicMatch = searchKnowledgeBase(question, kb, ctx.opId, ctx.levelId);
+  if (
+    crossTopicMatch &&
+    crossTopicMatch.entry.operation_id &&
+    crossTopicMatch.entry.operation_id !== 'all' &&
+    crossTopicMatch.entry.operation_id !== ctx.opId
+  ) {
+    const e = crossTopicMatch.entry;
+    const parts = [
+      `${e.title}: ${e.answer_summary}`,
+      e.why_explanation ? `${e.why_explanation}` : '',
+      e.step_by_step_guide ? `Langkah jari: ${e.step_by_step_guide}` : '',
+    ].filter(Boolean);
+    return { text: parts.join(' '), matchedKnowledge: e };
   }
 
   if (q.includes('telunjuk') || q.includes('jari 1') || q.includes('urutan')) {
@@ -297,6 +344,16 @@ export function answerTechnicalQuestion(
     return {
       text: `${analysis.memoryTrick} ${analysis.exampleSimilar}`,
     };
+  }
+
+  if (crossTopicMatch) {
+    const e = crossTopicMatch.entry;
+    const parts = [
+      `${e.title}: ${e.answer_summary}`,
+      e.why_explanation || '',
+      e.step_by_step_guide ? `Langkah jari: ${e.step_by_step_guide}` : '',
+    ].filter(Boolean);
+    return { text: parts.join(' '), matchedKnowledge: e };
   }
 
   return {

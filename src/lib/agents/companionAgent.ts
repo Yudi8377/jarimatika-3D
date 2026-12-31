@@ -3,6 +3,13 @@ import { answerTechnicalQuestion, buildTutorStepNarration } from './tutorAgent';
 import { buildProsodySegments } from './prosodyAgent';
 import { buildMistakeAnalysis } from './mistakeCoach';
 import { parseMathQuestion } from './mathQuestionParser';
+import {
+  BASE_JARIMATIKA_KNOWLEDGE,
+  buildKnowledgeDigestForCloud,
+  buildKnowledgeOverviewAnswer,
+  isKnowledgeInventoryQuestion,
+  searchKnowledgeBase,
+} from './knowledgeBase';
 import type {
   AgentContext,
   AgentTrace,
@@ -130,6 +137,11 @@ async function tryEdgeCompanionChat(
   const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
   if (!supabaseUrl || !supabaseKey) return null;
 
+  const kb =
+    ctx.knowledgeEntries && ctx.knowledgeEntries.length > 0
+      ? ctx.knowledgeEntries
+      : BASE_JARIMATIKA_KNOWLEDGE;
+
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/ai-companion`, {
       method: 'POST',
@@ -156,6 +168,7 @@ async function tryEdgeCompanionChat(
           stepText: ctx.step.text,
           result: ctx.solution.result,
           answerDisplay: ctx.solution.answerDisplay,
+          knowledgeDigest: buildKnowledgeDigestForCloud(kb),
         },
       }),
     });
@@ -274,6 +287,70 @@ export async function askMultiAgentCompanion(
     };
   }
 
+  const kb =
+    ctx.knowledgeEntries && ctx.knowledgeEntries.length > 0
+      ? ctx.knowledgeEntries
+      : BASE_JARIMATIKA_KNOWLEDGE;
+
+  if (isKnowledgeInventoryQuestion(question)) {
+    const overviewText = buildKnowledgeOverviewAnswer(kb);
+    const segments = buildProsodySegments(overviewText, pace, diag.pace);
+    const traces: AgentTrace[] = [
+      {
+        role: 'knowledge',
+        label: `Basis Pengetahuan (${kb.filter((e) => e.is_active).length} materi)`,
+        summary: 'Merangkum pengetahuan dasar & update admin',
+      },
+      { role: 'companion', label: 'Kak Nara', summary: 'Menampilkan daftar materi Jarimatika' },
+    ];
+    return {
+      message: {
+        id: makeId(),
+        speaker: 'nara',
+        agentLabel: 'Kak Nara · Basis Pengetahuan Lengkap',
+        text: overviewText,
+        timestamp: Date.now(),
+        traces,
+      },
+      narration: { speaker: 'nara', displayText: overviewText, segments, traces },
+    };
+  }
+
+  // Update Pengetahuan Khusus Admin (sesuai pesanan user) diprioritaskan bila memang topik tsb yang paling cocok!
+  const bestKbMatch = searchKnowledgeBase(question, kb, ctx.opId, ctx.levelId);
+  if (bestKbMatch?.entry.source === 'admin_update') {
+    const e = bestKbMatch.entry;
+    const reqNote = e.requested_by ? ` (Materi khusus: ${e.requested_by})` : '';
+    const adminText = [
+      `${e.title}${reqNote}: ${e.answer_summary}`,
+      e.why_explanation ? `Mengapa demikian? ${e.why_explanation}` : '',
+      e.step_by_step_guide ? `Panduan jari: ${e.step_by_step_guide}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const segments = buildProsodySegments(adminText, pace, diag.pace);
+    const traces: AgentTrace[] = [
+      {
+        role: 'knowledge',
+        label: `Update Admin${e.requested_by ? ` · ${e.requested_by}` : ''}`,
+        summary: e.title,
+      },
+      { role: 'companion', label: 'Kak Nara', summary: 'Menyampaikan materi pesanan khusus' },
+      { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen jeda` },
+    ];
+    return {
+      message: {
+        id: makeId(),
+        speaker: 'nara',
+        agentLabel: 'Kak Nara · Update Pengetahuan Admin',
+        text: adminText,
+        timestamp: Date.now(),
+        traces,
+      },
+      narration: { speaker: 'nara', displayText: adminText, segments, traces },
+    };
+  }
+
   // Optional Cloud AI via Supabase Edge Function (works with 0 keys via built-in engine, or Gemini/Groq/etc.)
   if (options?.useCloudIfAvailable) {
     const cloudReply = await tryEdgeCompanionChat(question, ctx, options.cloudConfig);
@@ -329,6 +406,18 @@ export async function askMultiAgentCompanion(
 
   const segments = buildProsodySegments(companionWrap, pace, diag.pace);
   const traces: AgentTrace[] = [
+    ...(tutorAns.matchedKnowledge
+      ? [
+          {
+            role: 'knowledge' as const,
+            label:
+              tutorAns.matchedKnowledge.source === 'admin_update'
+                ? 'Update Admin (Pesanan User)'
+                : 'Basis Pengetahuan Jarimatika',
+            summary: tutorAns.matchedKnowledge.title,
+          },
+        ]
+      : []),
     { role: 'curriculum', label: 'Agen Kurikulum', summary: `Jenjang ${ctx.levelName} (${diag.pace})` },
     { role: 'tutor', label: 'Kak Raka · Tutor 3D', summary: 'Menjelaskan logika formasi jari' },
     { role: 'companion', label: 'Kak Nara', summary: 'Menyesuaikan nada lembut & membimbing' },

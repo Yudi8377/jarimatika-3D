@@ -187,6 +187,14 @@ export function StepPanel({
                     </span>
                   </div>
                 )}
+                {active && voiceState.playing && voiceState.activeClause && (
+                  <div className="mt-1.5 ml-5 flex items-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-200">
+                    <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+                    <span className="truncate">
+                      {voiceState.speaker === 'nara' ? 'Kak Nara' : 'Kak Raka'}: “{voiceState.activeClause}”
+                    </span>
+                  </div>
+                )}
               </button>
             );
           })}
