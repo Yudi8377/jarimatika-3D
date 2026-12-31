@@ -141,6 +141,34 @@ function numberToHands(n: number): { left: FingerArray; right: FingerArray } {
   };
 }
 
+const FINGER_UNIT_NAMES = ['ibu jari', 'telunjuk', 'jari tengah', 'jari manis', 'kelingking'] as const;
+
+function describeDigitAction(d: number, hand: 'kanan' | 'kiri'): string {
+  const unitVal = hand === 'kiri' ? 10 : 1;
+  const thumbVal = hand === 'kiri' ? 50 : 5;
+  if (d <= 0) return `kepalkan semua jari tangan ${hand} (0)`;
+  if (d <= 4) {
+    const names = FINGER_UNIT_NAMES.slice(1, 1 + d).join(', ');
+    return `angkat ${d} jari kecil tangan ${hand} (${names}), masing-masing bernilai ${unitVal}`;
+  }
+  if (d === 5) {
+    return `angkat ibu jari tangan ${hand} saja (bernilai ${thumbVal})`;
+  }
+  const extra = d - 5;
+  const extraNames = FINGER_UNIT_NAMES.slice(1, 1 + extra).join(', ');
+  return `angkat ibu jari tangan ${hand} (${thumbVal}) ditambah ${extra} jari kecil (${extraNames} = ${extra * unitVal})`;
+}
+
+function describeFoldedNames(foldCount: number): string {
+  if (foldCount <= 0) return 'tidak ada jari';
+  const folded: string[] = [];
+  for (let k = 0; k < Math.min(5, foldCount); k++) {
+    folded.push(FINGER_UNIT_NAMES[4 - k]);
+  }
+  if (folded.length === 1) return folded[0];
+  return `${folded.slice(0, -1).join(', ')} dan ${folded[folded.length - 1]}`;
+}
+
 /** Fold `foldCount` (0..5) fingers starting from the pinky. */
 function foldFromPinky(foldCount: number): FingerArray {
   const up: FingerArray = [true, true, true, true, true];
@@ -352,56 +380,60 @@ export function solveCounting(n: number, variant?: string): Solution {
   }
 
   if (clamped === 100) {
-    steps.push({
-      left: digitToFingers(9),
-      right: FIST,
-      text: 'Buka kelima jari tangan kiri sebagai puluhan 90.',
-      highlight: 'left',
-      leftLabel: '90',
-      rightLabel: '0',
-    });
-    steps.push({
-      left: digitToFingers(9),
-      right: digitToFingers(9),
-      text: 'Buka kelima jari tangan kanan sebagai satuan 9 sehingga mencapai angka maksimal 99.',
-      highlight: 'both',
-      leftLabel: '90',
-      rightLabel: '9',
-    });
+    for (let t = 1; t <= 9; t++) {
+      const val = t * 10;
+      const hands = numberToHands(val);
+      steps.push({
+        left: hands.left,
+        right: FIST,
+        text:
+          t === 5
+            ? 'Puluhan 50: tutup 4 jari kecil kiri, lalu angkat ibu jari kiri saja bernilai 50.'
+            : t > 5
+              ? `Puluhan ${val}: tambah 10 di tangan kiri (${describeDigitAction(t, 'kiri')}).`
+              : `Puluhan ${val}: tambah 10 di tangan kiri (${describeDigitAction(t, 'kiri')}).`,
+        highlight: 'left',
+        leftLabel: String(val),
+        rightLabel: '0',
+      });
+    }
+    for (let u = 1; u <= 9; u++) {
+      const k = 90 + u;
+      steps.push(makeCountingPose(k, false));
+    }
     steps.push(makeCountingPose(100, true));
     return wrapNum(100, steps);
   }
 
   const t = Math.floor(clamped / 10);
   const u = clamped % 10;
-  steps.push({
-    left: digitToFingers(t),
-    right: FIST,
-    text:
-      t === 5
-        ? 'Langkah puluhan: angkat ibu jari kiri saja bernilai 50.'
-        : t > 5
-          ? `Langkah puluhan: buka ibu jari kiri bernilai 50 dan ${t - 5} jari kiri lainnya sehingga bernilai ${t * 10}.`
-          : `Langkah puluhan: buka ${t} jari tangan kiri sehingga bernilai ${t * 10}.`,
-    highlight: 'left',
-    leftLabel: String(t * 10),
-    rightLabel: '0',
-  });
 
-  if (u > 0) {
+  // Langkah puluhan bertahap (+10 per langkah) agar pemula melihat transisi 10..40 -> 50 -> 60..90
+  for (let stepTen = 1; stepTen <= t; stepTen++) {
+    const val = stepTen * 10;
+    const hands = numberToHands(val);
+    let msg = `Langkah puluhan (+10 → ${val}): ${describeDigitAction(stepTen, 'kiri')}.`;
+    if (stepTen === 5) {
+      msg =
+        'Langkah puluhan (+10 → 50): tutup keempat jari kecil kiri, lalu angkat ibu jari kiri saja bernilai 50.';
+    } else if (stepTen === 6) {
+      msg =
+        'Langkah puluhan (+10 → 60): ibu jari kiri (50) tetap terbuka, angkat telunjuk kiri (+10) menjadi 60.';
+    }
     steps.push({
-      left: digitToFingers(t),
-      right: digitToFingers(u),
-      text:
-        u === 5
-          ? `Langkah satuan: angkat ibu jari kanan bernilai 5. Gabungan ${t * 10} dan 5 adalah ${clamped}.`
-          : u > 5
-            ? `Langkah satuan: buka ibu jari kanan bernilai 5 dan ${u - 5} jari kanan lainnya bernilai ${u}. Jadi totalnya ${clamped}.`
-            : `Langkah satuan: buka ${u} jari tangan kanan bernilai ${u}. Gabungan ${t * 10} dan ${u} adalah ${clamped}.`,
-      highlight: 'both',
-      leftLabel: String(t * 10),
-      rightLabel: String(u),
+      left: hands.left,
+      right: FIST,
+      text: msg + (stepTen === t && u === 0 ? ` Selesai di angka ${clamped}!` : ''),
+      highlight: 'left',
+      leftLabel: String(val),
+      rightLabel: '0',
     });
+  }
+
+  // Langkah satuan bertahap (+1 per langkah) hingga angka target
+  for (let stepUnit = 1; stepUnit <= u; stepUnit++) {
+    const cur = t * 10 + stepUnit;
+    steps.push(makeCountingPose(cur, stepUnit === u));
   }
 
   return wrapNum(clamped, steps);
@@ -415,17 +447,10 @@ export function solveAddition(a: number, b: number): Solution {
   steps.push({
     left: FIST,
     right: FIST,
-    text: `Posisi awal penjumlahan ${a} + ${b}: kedua tangan terkepal pada angka 0. Tangan kiri untuk puluhan, tangan kanan untuk satuan.`,
+    text: `Posisi awal penjumlahan ${a} + ${b}: kepalkan kedua tangan di angka 0. Ingat aturan dasar: tangan kanan bernilai satuan (jari kecil = 1, ibu jari = 5) dan tangan kiri bernilai puluhan (jari kecil = 10, ibu jari = 50).`,
     highlight: 'both',
     leftLabel: '0',
     rightLabel: '0',
-  });
-
-  steps.push({
-    left: digitToFingers(tens),
-    right: digitToFingers(units),
-    text: `Tunjukkan bilangan ${a}: ${tens ? `tangan kiri ${tens * 10} dan ` : ''}tangan kanan ${units}.`,
-    highlight: tens > 0 ? 'both' : 'right',
   });
 
   const bTens = Math.floor(b / 10);
@@ -434,13 +459,21 @@ export function solveAddition(a: number, b: number): Solution {
 
   // For small PAUD/fondasi sums (a <= 9, b <= 5, result <= 10), count up finger-by-finger!
   if (a <= 9 && b <= 5 && result <= 10) {
+    steps.push({
+      left: FIST,
+      right: digitToFingers(units),
+      text: `Langkah pertama, bentuk angka ${a} di tangan kanan: ${describeDigitAction(units, 'kanan')}.`,
+      highlight: 'right',
+      leftLabel: '0',
+      rightLabel: String(units),
+    });
     for (let k = a + 1; k <= result; k++) {
       const h = numberToHands(k);
-      let msg = `Tambah 1 jari kanan menjadi ${k}.`;
+      let msg = `Tambah 1 jari kanan (${FINGER_UNIT_NAMES[k <= 4 ? k : k - 5]}) menjadi ${k}.`;
       if (k === 5) {
         msg = 'Tambah 1 jadi 5! Tutup 4 jari kecil dan angkat ibu jari kanan saja bernilai 5.';
       } else if (k === 10) {
-        msg = 'Tambah 1 jadi 10! Tutup tangan kanan lalu buka jari telunjuk kiri untuk puluhan 10.';
+        msg = 'Tambah 1 jadi 10! Tutup semua jari kanan lalu buka jari telunjuk kiri untuk puluhan 10.';
       }
       if (k === result) {
         msg += ` Jadi ${a} + ${b} = ${result}.`;
@@ -450,55 +483,150 @@ export function solveAddition(a: number, b: number): Solution {
         right: h.right,
         text: msg,
         highlight: k === 10 ? 'both' : 'right',
+        leftLabel: k === 10 ? '10' : '0',
+        rightLabel: String(k === 10 ? 0 : k),
       });
     }
     return wrapNum(result, steps);
   }
 
-  if (bTens > 0) {
-    const prevTens = tens;
-    tens += bTens;
-    const crossedFifty = prevTens < 5 && tens >= 5;
+  // Langkah bentuk bilangan pertama `a`: puluhan di kiri (jika ada), lalu satuan di kanan
+  if (tens > 0) {
     steps.push({
       left: digitToFingers(tens),
-      right: digitToFingers(units),
-      text: `Tambahkan ${bTens * 10} di tangan kiri: ${prevTens * 10} + ${bTens * 10} = ${tens * 10}${
-        crossedFifty ? ' (saat melewati 50, tukar 4 jari kecil kiri menjadi ibu jari kiri = 50)' : ''
-      }.${bUnits === 0 ? ` Hasilnya ${a} + ${b} = ${result}.` : ''}`,
+      right: FIST,
+      text: `Bentuk bilangan pertama ${a}${units > 0 ? ` (${tens * 10} + ${units})` : ''}: ${describeDigitAction(tens, 'kiri')}.`,
       highlight: 'left',
+      leftLabel: String(tens * 10),
+      rightLabel: '0',
     });
-  }
-
-  if (bUnits > 0) {
-    const sum = units + bUnits;
-    if (sum >= 10) {
-      const carryResult = sum - 10;
-      const prevTens = tens;
-      tens += 1;
-      const crossedFifty = prevTens < 5 && tens >= 5;
-      steps.push({
-        left: digitToFingers(tens),
-        right: digitToFingers(carryResult),
-        text: `Tambahkan ${bUnits} di tangan kanan: ${units} + ${bUnits} = ${sum}. Simpan 10 ke tangan kiri menjadi ${tens * 10}${
-          crossedFifty ? ' (gunakan ibu jari kiri = 50)' : ''
-        } dan sisakan ${carryResult} di tangan kanan, hasilnya ${a} + ${b} = ${result}.`,
-        highlight: 'both',
-      });
-      units = carryResult;
-    } else {
-      const prevUnits = units;
-      const crossedFive = prevUnits < 5 && sum >= 5;
-      units = sum;
+    if (units > 0) {
       steps.push({
         left: digitToFingers(tens),
         right: digitToFingers(units),
-        text: crossedFive
-          ? `Tambahkan ${bUnits} di tangan kanan: ${prevUnits} + ${bUnits} = ${units} (saat melewati 5, tukar 4 jari kecil menjadi ibu jari = 5). Hasilnya ${a} + ${b} = ${result}.`
-          : `Tambahkan ${bUnits} di tangan kanan: ${prevUnits} + ${bUnits} = ${units}. Hasilnya ${a} + ${b} = ${result}.`,
-        highlight: 'both',
+        text: `Lengkapi satuan ${units} pada bilangan ${a}: ${describeDigitAction(units, 'kanan')}. Sekarang tangan kiri = ${tens * 10} dan kanan = ${units} (total ${a}).`,
+        highlight: 'right',
+        leftLabel: String(tens * 10),
+        rightLabel: String(units),
+      });
+    }
+  } else {
+    steps.push({
+      left: FIST,
+      right: digitToFingers(units),
+      text: `Bentuk bilangan pertama ${a}: ${describeDigitAction(units, 'kanan')}.`,
+      highlight: 'right',
+      leftLabel: '0',
+      rightLabel: String(units),
+    });
+  }
+
+  // Langkah tambah puluhan `bTens` satu per satu (+10 per langkah)
+  for (let stepTen = 1; stepTen <= bTens; stepTen++) {
+    const prevTens = tens;
+    tens += 1;
+    const totalSoFar = tens * 10 + units;
+    if (tens >= 10) {
+      steps.push({
+        left: FIST,
+        right: digitToFingers(units),
+        text: `Tambah 10 (langkah puluhan ${stepTen}/${bTens}): puluhan mencapai 100! Tutup kedua tangan untuk puluhan 100${units > 0 ? ` ditambah ${units}` : ''}, total sementara = ${totalSoFar}.`,
+        highlight: 'left',
+        leftLabel: '100',
+        rightLabel: String(units),
+      });
+    } else if (prevTens === 4 && tens === 5) {
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Tambah 10 (langkah puluhan ${stepTen}/${bTens}, 40 → 50): keempat jari kecil kiri sudah penuh! Tutup keempat jari kecil kiri lalu angkat ibu jari kiri saja yang bernilai 50. Total sementara = ${totalSoFar}.`,
+        highlight: 'left',
+        leftLabel: '50',
+        rightLabel: String(units),
+      });
+    } else if (prevTens === 5 && tens === 6) {
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Tambah 10 (langkah puluhan ${stepTen}/${bTens}, 50 → 60): ibu jari kiri (50) tetap terbuka, lalu angkat jari telunjuk kiri (+10) menjadi 60. Total sementara = ${totalSoFar}.`,
+        highlight: 'left',
+        leftLabel: '60',
+        rightLabel: String(units),
+      });
+    } else {
+      const addedFinger = FINGER_UNIT_NAMES[tens <= 4 ? tens : tens - 5];
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Tambah 10 (langkah puluhan ${stepTen}/${bTens}, ${prevTens * 10} → ${tens * 10}): angkat ${addedFinger} tangan kiri sehingga puluhan menjadi ${tens * 10}. Total sementara = ${totalSoFar}.`,
+        highlight: 'left',
+        leftLabel: String(tens * 10),
+        rightLabel: String(units),
       });
     }
   }
+
+  // Langkah tambah satuan `bUnits` satu per satu (+1 per langkah) dengan animasi 5 & simpan 10!
+  for (let stepUnit = 1; stepUnit <= bUnits; stepUnit++) {
+    const prevUnits = units;
+    const nextUnits = prevUnits + 1;
+    if (nextUnits >= 10) {
+      units = 0;
+      const prevTens = tens;
+      tens += 1;
+      const totalSoFar = tens * 10;
+      const carryMsg =
+        tens >= 10
+          ? `Tambah 1 satuan (langkah ${stepUnit}/${bUnits}): tangan kanan penuh di 9, maka tutup tangan kanan dan genapkan puluhan menjadi 100!`
+          : prevTens === 4 && tens === 5
+            ? `Tambah 1 satuan (langkah ${stepUnit}/${bUnits}): tangan kanan penuh di 9! Tutup semua jari kanan ke 0, lalu simpan 10 ke tangan kiri (tukar 4 jari kecil kiri menjadi ibu jari kiri = 50). Total sementara = ${totalSoFar}.`
+            : `Tambah 1 satuan (langkah ${stepUnit}/${bUnits}): tangan kanan penuh di 9! Tutup semua jari kanan ke 0, lalu simpan 10 ke tangan kiri (${prevTens * 10} → ${tens * 10}). Total sementara = ${totalSoFar}.`;
+      steps.push({
+        left: tens >= 10 ? FIST : digitToFingers(tens),
+        right: FIST,
+        text: carryMsg,
+        highlight: 'both',
+        leftLabel: tens >= 10 ? '100' : String(tens * 10),
+        rightLabel: '0',
+      });
+    } else if (prevUnits === 4 && nextUnits === 5) {
+      units = 5;
+      steps.push({
+        left: tens >= 10 ? FIST : digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Tambah 1 satuan (langkah ${stepUnit}/${bUnits}, 4 → 5): tutup keempat jari kecil kanan dan angkat ibu jari kanan saja (bernilai 5). Total sementara = ${tens * 10 + units}.`,
+        highlight: 'right',
+        leftLabel: tens >= 10 ? '100' : tens > 0 ? String(tens * 10) : '0',
+        rightLabel: '5',
+      });
+    } else {
+      units = nextUnits;
+      const addedFinger = FINGER_UNIT_NAMES[units <= 4 ? units : units - 5];
+      steps.push({
+        left: tens >= 10 ? FIST : digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Tambah 1 satuan (langkah ${stepUnit}/${bUnits}, ${prevUnits} → ${units}): angkat ${addedFinger} tangan kanan sehingga satuan menjadi ${units}. Total sementara = ${tens * 10 + units}.`,
+        highlight: 'right',
+        leftLabel: tens >= 10 ? '100' : tens > 0 ? String(tens * 10) : '0',
+        rightLabel: String(units),
+      });
+    }
+  }
+
+  // Langkah penutup pembacaan akhir
+  const resTens = Math.floor(result / 10);
+  const resUnits = result % 10;
+  steps.push({
+    left: result >= 100 ? FIST : digitToFingers(resTens),
+    right: digitToFingers(resUnits),
+    text:
+      result >= 100
+        ? `Baca hasil akhir: nilai mencapai ${result} (ratusan). Jadi ${a} + ${b} = ${result}!`
+        : `Baca hasil akhir kedua tangan: tangan kiri menunjukkan puluhan ${resTens * 10} dan tangan kanan menunjukkan satuan ${resUnits}. Jadi ${a} + ${b} = ${result}!`,
+    highlight: 'both',
+    leftLabel: result >= 100 ? '100' : resTens > 0 ? String(resTens * 10) : '0',
+    rightLabel: String(resUnits),
+  });
 
   return wrapNum(result, steps);
 }
@@ -511,17 +639,10 @@ export function solveSubtraction(a: number, b: number): Solution {
   steps.push({
     left: FIST,
     right: FIST,
-    text: `Posisi awal pengurangan ${a} − ${b}: kedua tangan terkepal pada angka 0. Tangan kiri untuk puluhan, tangan kanan untuk satuan.`,
+    text: `Posisi awal pengurangan ${a} − ${b}: kepalkan kedua tangan di angka 0. Tangan kiri bernilai puluhan (ibu jari = 50), tangan kanan bernilai satuan (ibu jari = 5).`,
     highlight: 'both',
     leftLabel: '0',
     rightLabel: '0',
-  });
-
-  steps.push({
-    left: digitToFingers(tens),
-    right: digitToFingers(units),
-    text: `Tunjukkan bilangan ${a}: ${tens ? `tangan kiri ${tens * 10} dan ` : ''}tangan kanan ${units}.`,
-    highlight: tens > 0 ? 'both' : 'right',
   });
 
   const bTens = Math.floor(b / 10);
@@ -530,10 +651,21 @@ export function solveSubtraction(a: number, b: number): Solution {
 
   // For small PAUD/fondasi subtraction (a <= 10, b <= 5), count down finger-by-finger!
   if (a <= 10 && b <= 5) {
+    steps.push({
+      left: digitToFingers(tens),
+      right: digitToFingers(units),
+      text:
+        a === 10
+          ? 'Langkah pertama, bentuk angka 10: angkat telunjuk tangan kiri (bernilai 10) dan kepalkan tangan kanan.'
+          : `Langkah pertama, bentuk angka ${a} di tangan kanan: ${describeDigitAction(units, 'kanan')}.`,
+      highlight: a === 10 ? 'left' : 'right',
+      leftLabel: tens > 0 ? String(tens * 10) : '0',
+      rightLabel: String(units),
+    });
     for (let k = a - 1; k >= result; k--) {
       const prev = k + 1;
       const h = numberToHands(k);
-      let msg = `Kurangi 1 jari kanan hingga tersisa ${k}.`;
+      let msg = `Kurangi 1 jari kanan (${FINGER_UNIT_NAMES[prev <= 4 ? prev : prev - 5]}) hingga tersisa ${k}.`;
       if (prev === 10 && k === 9) {
         msg = 'Kurangi 1 dari 10 menjadi 9: tutup telunjuk kiri dan buka kelima jari tangan kanan.';
       } else if (prev === 5 && k === 4) {
@@ -549,51 +681,132 @@ export function solveSubtraction(a: number, b: number): Solution {
         right: h.right,
         text: msg,
         highlight: prev === 10 ? 'both' : 'right',
+        leftLabel: '0',
+        rightLabel: String(k),
       });
     }
     return wrapNum(result, steps);
   }
 
-  if (bTens > 0) {
-    const prevTens = tens;
-    tens -= bTens;
-    const droppedBelowFifty = prevTens >= 5 && tens < 5;
+  // Bentuk bilangan pertama `a`: puluhan di kiri lalu satuan di kanan
+  if (tens > 0) {
     steps.push({
       left: digitToFingers(tens),
-      right: digitToFingers(units),
-      text: `Kurangi ${bTens * 10} di tangan kiri: ${prevTens * 10} − ${bTens * 10} = ${tens * 10}${
-        droppedBelowFifty ? ' (tutup ibu jari kiri = 50 lalu buka jari kecil puluhan)' : ''
-      }.${bUnits === 0 ? ` Hasilnya ${a} − ${b} = ${result}.` : ''}`,
+      right: FIST,
+      text: `Bentuk bilangan awal ${a}${units > 0 ? ` (${tens * 10} + ${units})` : ''}: ${describeDigitAction(tens, 'kiri')}.`,
       highlight: 'left',
+      leftLabel: String(tens * 10),
+      rightLabel: '0',
     });
-  }
-
-  if (bUnits > 0) {
-    const diff = units - bUnits;
-    if (diff < 0) {
-      const borrowed = units + 10 - bUnits;
-      tens -= 1;
-      steps.push({
-        left: digitToFingers(tens),
-        right: digitToFingers(borrowed),
-        text: `Kurangi ${bUnits} di tangan kanan: ${units} − ${bUnits} tidak cukup. Pinjam 10 dari tangan kiri (sisa ${tens * 10}), lalu ${units + 10} − ${bUnits} = ${borrowed} → hasilnya ${a} − ${b} = ${result}.`,
-        highlight: 'both',
-      });
-      units = borrowed;
-    } else {
-      const prevUnits = units;
-      const crossedFiveDown = prevUnits >= 5 && diff < 5;
-      units = diff;
+    if (units > 0) {
       steps.push({
         left: digitToFingers(tens),
         right: digitToFingers(units),
-        text: crossedFiveDown
-          ? `Kurangi ${bUnits} di tangan kanan: ${prevUnits} − ${bUnits} = ${units} (saat melewati 5 ke bawah, buka 4 jari kecil dan tutup ibu jari). Hasilnya ${a} − ${b} = ${result}.`
-          : `Kurangi ${bUnits} di tangan kanan: ${prevUnits} − ${bUnits} = ${units}. Hasilnya ${a} − ${b} = ${result}.`,
-        highlight: 'both',
+        text: `Lengkapi satuan ${units} pada bilangan ${a}: ${describeDigitAction(units, 'kanan')}. Sekarang tangan menunjukkan ${a}.`,
+        highlight: 'right',
+        leftLabel: String(tens * 10),
+        rightLabel: String(units),
+      });
+    }
+  } else {
+    steps.push({
+      left: FIST,
+      right: digitToFingers(units),
+      text: `Bentuk bilangan awal ${a}: ${describeDigitAction(units, 'kanan')}.`,
+      highlight: 'right',
+      leftLabel: '0',
+      rightLabel: String(units),
+    });
+  }
+
+  // Kurangi puluhan `bTens` satu per satu (-10 per langkah)
+  for (let stepTen = 1; stepTen <= bTens; stepTen++) {
+    const prevTens = tens;
+    tens -= 1;
+    const totalSoFar = tens * 10 + units;
+    if (prevTens === 5 && tens === 4) {
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Kurangi 10 (langkah puluhan ${stepTen}/${bTens}, 50 → 40): tutup ibu jari kiri (50) dan buka kembali keempat jari kecil kiri (= 40). Sisa sementara = ${totalSoFar}.`,
+        highlight: 'left',
+        leftLabel: '40',
+        rightLabel: String(units),
+      });
+    } else if (prevTens === 6 && tens === 5) {
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Kurangi 10 (langkah puluhan ${stepTen}/${bTens}, 60 → 50): tutup telunjuk kiri sehingga tinggal ibu jari kiri saja (= 50). Sisa sementara = ${totalSoFar}.`,
+        highlight: 'left',
+        leftLabel: '50',
+        rightLabel: String(units),
+      });
+    } else {
+      const closedFinger = FINGER_UNIT_NAMES[prevTens <= 4 ? prevTens : prevTens - 5];
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Kurangi 10 (langkah puluhan ${stepTen}/${bTens}, ${prevTens * 10} → ${tens * 10}): tutup ${closedFinger} tangan kiri sehingga puluhan menjadi ${tens * 10}. Sisa sementara = ${totalSoFar}.`,
+        highlight: 'left',
+        leftLabel: String(tens * 10),
+        rightLabel: String(units),
       });
     }
   }
+
+  // Kurangi satuan `bUnits` satu per satu (-1 per langkah), dengan animasi 5->4 & pinjam 10!
+  for (let stepUnit = 1; stepUnit <= bUnits; stepUnit++) {
+    const prevUnits = units;
+    if (prevUnits === 0) {
+      const prevTens = tens;
+      tens -= 1;
+      units = 9;
+      const totalSoFar = tens * 10 + units;
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Kurangi 1 satuan (langkah ${stepUnit}/${bUnits}): tangan kanan bernilai 0! Pinjam 10 dari tangan kiri (${prevTens * 10} → ${tens * 10}${
+          prevTens === 5 ? ', tutup ibu jari kiri dan buka 4 jari kecil' : ''
+        }) dan buka penuh kelima jari tangan kanan (= 9). Sisa sementara = ${totalSoFar}.`,
+        highlight: 'both',
+        leftLabel: String(tens * 10),
+        rightLabel: '9',
+      });
+    } else if (prevUnits === 5) {
+      units = 4;
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Kurangi 1 satuan (langkah ${stepUnit}/${bUnits}, 5 → 4): tutup ibu jari kanan (5) dan buka keempat jari kecil kanan (= 4). Sisa sementara = ${tens * 10 + units}.`,
+        highlight: 'right',
+        leftLabel: tens > 0 ? String(tens * 10) : '0',
+        rightLabel: '4',
+      });
+    } else {
+      units = prevUnits - 1;
+      const closedFinger = FINGER_UNIT_NAMES[prevUnits <= 4 ? prevUnits : prevUnits - 5];
+      steps.push({
+        left: digitToFingers(tens),
+        right: digitToFingers(units),
+        text: `Kurangi 1 satuan (langkah ${stepUnit}/${bUnits}, ${prevUnits} → ${units}): tutup ${closedFinger} tangan kanan sehingga satuan menjadi ${units}. Sisa sementara = ${tens * 10 + units}.`,
+        highlight: 'right',
+        leftLabel: tens > 0 ? String(tens * 10) : '0',
+        rightLabel: String(units),
+      });
+    }
+  }
+
+  const resTens = Math.floor(result / 10);
+  const resUnits = result % 10;
+  steps.push({
+    left: digitToFingers(resTens),
+    right: digitToFingers(resUnits),
+    text: `Baca hasil akhir kedua tangan: tangan kiri = ${resTens * 10} dan tangan kanan = ${resUnits}. Jadi ${a} − ${b} = ${result}!`,
+    highlight: 'both',
+    leftLabel: resTens > 0 ? String(resTens * 10) : '0',
+    rightLabel: String(resUnits),
+  });
 
   return wrapNum(result, steps);
 }
@@ -608,18 +821,13 @@ export function solveMultiplication(a: number, b: number): Solution {
   const tensDigit = foldedA + foldedB;
   const unitsDigit = upA * upB;
   const result = tensDigit * 10 + unitsDigit;
-  const resultHands = result < 100 ? numberToHands(result) : { left: leftPose, right: rightPose };
-
-  const sameAsFinal =
-    result >= 100 ||
-    (JSON.stringify(resultHands.left) === JSON.stringify(leftPose) &&
-      JSON.stringify(resultHands.right) === JSON.stringify(rightPose));
+  const resultHands = result < 100 ? numberToHands(result) : { left: FIST, right: FIST };
 
   const steps: PoseStep[] = [
     {
       left: OPEN_FIVE,
       right: OPEN_FIVE,
-      text: `Posisi awal perkalian 6–10: buka kelima jari kedua tangan (masing-masing tangan mulai dari nilai 5).`,
+      text: `Posisi awal perkalian 6–10 untuk ${a} × ${b}: buka kelima jari di kedua tangan. Masing-masing tangan mulai dari nilai patokan 5. Jari yang dilipat bernilai 10-an, jari yang berdiri dikalikan menjadi satuan.`,
       highlight: 'both',
       leftLabel: '5',
       rightLabel: '5',
@@ -627,7 +835,7 @@ export function solveMultiplication(a: number, b: number): Solution {
     {
       left: leftPose,
       right: OPEN_FIVE,
-      text: `Bentuk ${a} di tangan kiri: lipat ${foldedA} jari dari kelingking (${a} − 5 = ${foldedA}).`,
+      text: `Bentuk angka ${a} di tangan kiri: lipat ${foldedA} jari mulai dari kelingking (${describeFoldedNames(foldedA)}), karena ${a} − 5 = ${foldedA}. Tersisa ${upA} jari berdiri di kiri.`,
       highlight: 'left',
       leftLabel: a,
       rightLabel: '5',
@@ -635,25 +843,39 @@ export function solveMultiplication(a: number, b: number): Solution {
     {
       left: leftPose,
       right: rightPose,
-      text: sameAsFinal
-        ? `Bentuk ${b} di tangan kanan: lipat ${foldedB} jari (${b} − 5 = ${foldedB}). Terlipat: (${foldedA}+${foldedB})×10 = ${tensDigit * 10}; berdiri: ${upA}×${upB} = ${unitsDigit}. Jadi ${a} × ${b} = ${result}.`
-        : `Bentuk ${b} di tangan kanan: lipat ${foldedB} jari (${b} − 5 = ${foldedB}). Terlipat: (${foldedA}+${foldedB})×10 = ${tensDigit * 10}; berdiri: ${upA}×${upB} = ${unitsDigit}.`,
-      highlight: 'both',
+      text: `Bentuk angka ${b} di tangan kanan: lipat ${foldedB} jari dari kelingking (${describeFoldedNames(foldedB)}), karena ${b} − 5 = ${foldedB}. Tersisa ${upB} jari berdiri di kanan.`,
+      highlight: 'right',
       leftLabel: a,
       rightLabel: b,
     },
-  ];
-
-  if (!sameAsFinal) {
-    steps.push({
+    {
+      left: leftPose,
+      right: rightPose,
+      text: `Hitung puluhan (dari jari TERLIPAT): ada ${foldedA} jari terlipat di kiri + ${foldedB} di kanan = ${tensDigit} jari terlipat. Setiap jari terlipat bernilai 10, sehingga puluhan = ${tensDigit} × 10 = ${tensDigit * 10}.`,
+      highlight: 'both',
+      leftLabel: `${foldedA} lipat`,
+      rightLabel: `${foldedB} lipat (= ${tensDigit * 10})`,
+    },
+    {
+      left: leftPose,
+      right: rightPose,
+      text: `Hitung satuan (dari jari BERDIRI): kalikan jari yang masih berdiri di kiri dan kanan, yaitu ${upA} × ${upB} = ${unitsDigit}.`,
+      highlight: 'both',
+      leftLabel: `${upA} berdiri`,
+      rightLabel: `${upB} berdiri (= ${unitsDigit})`,
+    },
+    {
       left: resultHands.left,
       right: resultHands.right,
-      text: `Gabungkan hasilnya: ${tensDigit * 10} + ${unitsDigit} = ${result}. Jadi ${a} × ${b} = ${result}.`,
+      text:
+        result >= 100
+          ? `Gabungkan hasilnya: ${tensDigit * 10} + ${unitsDigit} = 100 (kedua tangan tertutup menandai ratusan 100). Jadi ${a} × ${b} = 100!`
+          : `Gabungkan puluhan dan satuan: ${tensDigit * 10} + ${unitsDigit} = ${result}. Pada formasi baca hasil, tangan kiri = ${Math.floor(result / 10) * 10} dan kanan = ${result % 10}. Jadi ${a} × ${b} = ${result}!`,
       highlight: 'both',
-      leftLabel: Math.floor(result / 10) * 10 || '',
-      rightLabel: result % 10,
-    });
-  }
+      leftLabel: result >= 100 ? '100' : Math.floor(result / 10) * 10 || '0',
+      rightLabel: result >= 100 ? '1 Ratusan' : result % 10,
+    },
+  ];
 
   return wrapNum(result, steps);
 }
@@ -671,7 +893,7 @@ export function solveMultiplication11_15(a: number, b: number): Solution {
     {
       left: OPEN_FIVE,
       right: OPEN_FIVE,
-      text: `Posisi awal perkalian belasan 11–15: buka 5 jari di kedua tangan dan simpan angka dasar 100 di ingatan.`,
+      text: `Posisi awal perkalian 11–15 untuk ${a} × ${b}: buka 5 jari kedua tangan (patokan dasar tiap tangan = 10), lalu simpan angka 100 di ingatan.`,
       highlight: 'both',
       leftLabel: '10',
       rightLabel: '10',
@@ -679,7 +901,7 @@ export function solveMultiplication11_15(a: number, b: number): Solution {
     {
       left: leftPose,
       right: OPEN_FIVE,
-      text: `Bentuk ${a} di tangan kiri: lipat ${foldedA} jari dari kelingking (${a} − 10 = ${foldedA}).`,
+      text: `Bentuk angka ${a} di tangan kiri: lipat ${foldedA} jari dari kelingking (${describeFoldedNames(foldedA)}), karena ${a} − 10 = ${foldedA}.`,
       highlight: 'left',
       leftLabel: a,
       rightLabel: '10',
@@ -687,10 +909,26 @@ export function solveMultiplication11_15(a: number, b: number): Solution {
     {
       left: leftPose,
       right: rightPose,
-      text: `Bentuk ${b} di tangan kanan: lipat ${foldedB} jari dari kelingking (${b} − 10 = ${foldedB}). Puluhan = (${foldedA}+${foldedB})×10 = ${tensVal}; satuan = ${foldedA}×${foldedB} = ${unitsVal}. Total = 100 + ${tensVal} + ${unitsVal} = ${result}.`,
-      highlight: 'both',
+      text: `Bentuk angka ${b} di tangan kanan: lipat ${foldedB} jari dari kelingking (${describeFoldedNames(foldedB)}), karena ${b} − 10 = ${foldedB}.`,
+      highlight: 'right',
       leftLabel: a,
       rightLabel: b,
+    },
+    {
+      left: leftPose,
+      right: rightPose,
+      text: `Hitung puluhan (dari jari TERLIPAT): (${foldedA} + ${foldedB}) × 10 = ${tensVal}. Simpan bersama dasar 100 menjadi ${100 + tensVal}.`,
+      highlight: 'both',
+      leftLabel: `${foldedA} lipat`,
+      rightLabel: `${foldedB} lipat (= +${tensVal})`,
+    },
+    {
+      left: leftPose,
+      right: rightPose,
+      text: `Hitung satuan (kalikan jari TERLIPAT kiri × kanan): ${foldedA} × ${foldedB} = ${unitsVal}. Total = 100 + ${tensVal} + ${unitsVal} = ${result}. Jadi ${a} × ${b} = ${result}!`,
+      highlight: 'both',
+      leftLabel: a,
+      rightLabel: `= ${result}`,
     },
   ]);
 }
@@ -710,7 +948,7 @@ export function solveMultiplication16_20(a: number, b: number): Solution {
     {
       left: OPEN_FIVE,
       right: OPEN_FIVE,
-      text: `Posisi awal perkalian 16–20: buka 5 jari di kedua tangan dan simpan angka dasar 200 di ingatan.`,
+      text: `Posisi awal perkalian 16–20 untuk ${a} × ${b}: buka 5 jari kedua tangan (patokan dasar tiap tangan = 15), lalu simpan angka 200 di ingatan.`,
       highlight: 'both',
       leftLabel: '15',
       rightLabel: '15',
@@ -718,7 +956,7 @@ export function solveMultiplication16_20(a: number, b: number): Solution {
     {
       left: leftPose,
       right: OPEN_FIVE,
-      text: `Bentuk ${a} di tangan kiri: lipat ${foldedA} jari dari kelingking (${a} − 15 = ${foldedA}, tiap jari terlipat = 20).`,
+      text: `Bentuk angka ${a} di tangan kiri: lipat ${foldedA} jari dari kelingking (${describeFoldedNames(foldedA)}), karena ${a} − 15 = ${foldedA}. Setiap jari terlipat bernilai 20.`,
       highlight: 'left',
       leftLabel: a,
       rightLabel: '15',
@@ -726,10 +964,26 @@ export function solveMultiplication16_20(a: number, b: number): Solution {
     {
       left: leftPose,
       right: rightPose,
-      text: `Bentuk ${b} di tangan kanan: lipat ${foldedB} jari dari kelingking (${b} − 15 = ${foldedB}). Terlipat: (${foldedA}+${foldedB})×20 = ${twentiesVal}; berdiri: ${upA}×${upB} = ${unitsVal}. Total = 200 + ${twentiesVal} + ${unitsVal} = ${result}.`,
-      highlight: 'both',
+      text: `Bentuk angka ${b} di tangan kanan: lipat ${foldedB} jari dari kelingking (${describeFoldedNames(foldedB)}), karena ${b} − 15 = ${foldedB}.`,
+      highlight: 'right',
       leftLabel: a,
       rightLabel: b,
+    },
+    {
+      left: leftPose,
+      right: rightPose,
+      text: `Hitung kelipatan 20 (dari jari TERLIPAT): (${foldedA} + ${foldedB}) × 20 = ${twentiesVal}. Ditambah dasar 200 menjadi ${200 + twentiesVal}.`,
+      highlight: 'both',
+      leftLabel: `${foldedA} lipat`,
+      rightLabel: `${foldedB} lipat (= +${twentiesVal})`,
+    },
+    {
+      left: leftPose,
+      right: rightPose,
+      text: `Hitung satuan (kalikan jari BERDIRI kiri × kanan): ${upA} × ${upB} = ${unitsVal}. Total = 200 + ${twentiesVal} + ${unitsVal} = ${result}. Jadi ${a} × ${b} = ${result}!`,
+      highlight: 'both',
+      leftLabel: a,
+      rightLabel: `= ${result}`,
     },
   ]);
 }
@@ -744,12 +998,13 @@ export function solveDivision(dividend: number, divisor: number): Solution {
   const upD = 10 - divisor;
   const tensPart = (foldedQ + foldedD) * 10;
   const unitsPart = upQ * upD;
+  const finalHands = numberToHands(quotient);
 
   return wrapNum(quotient, [
     {
       left: OPEN_FIVE,
       right: OPEN_FIVE,
-      text: `Posisi awal pembagian ${dividend} ÷ ${divisor}: buka semua 5 jari di kedua tangan (masing-masing mulai dari nilai 5).`,
+      text: `Posisi awal pembagian ${dividend} ÷ ${divisor}: buka 5 jari di kedua tangan. Pembagian adalah kebalikan dari trik perkalian 6–10.`,
       highlight: 'both',
       leftLabel: '5',
       rightLabel: '5',
@@ -757,7 +1012,7 @@ export function solveDivision(dividend: number, divisor: number): Solution {
     {
       left: OPEN_FIVE,
       right: rightPose,
-      text: `Tunjukkan pembagi ${divisor} di tangan kanan (lipat ${foldedD} jari dari kelingking, berdiri ${upD}).`,
+      text: `Tunjukkan pembagi ${divisor} di tangan kanan: lipat ${foldedD} jari dari kelingking (${describeFoldedNames(foldedD)}) sehingga tersisa ${upD} jari berdiri.`,
       highlight: 'right',
       leftLabel: '?',
       rightLabel: divisor,
@@ -765,10 +1020,18 @@ export function solveDivision(dividend: number, divisor: number): Solution {
     {
       left: leftPose,
       right: rightPose,
-      text: `Pasangkan tangan kiri dengan melipat ${foldedQ} jari (berdiri ${upQ}) → angka ${quotient}. Cek: (${foldedQ}+${foldedD})×10 + (${upQ}×${upD}) = ${tensPart} + ${unitsPart} = ${dividend}. Jadi ${dividend} ÷ ${divisor} = ${quotient}.`,
+      text: `Cari pasangan di tangan kiri dengan melipat ${foldedQ} jari (${describeFoldedNames(foldedQ)}, berdiri ${upQ}) → angka ${quotient}. Cek: (${foldedQ}+${foldedD})×10 + (${upQ}×${upD}) = ${tensPart} + ${unitsPart} = ${dividend}.`,
       highlight: 'both',
       leftLabel: quotient,
       rightLabel: divisor,
+    },
+    {
+      left: finalHands.left,
+      right: finalHands.right,
+      text: `Tunjukkan hasil akhir ${quotient}: ${quotient === 10 ? 'angkat telunjuk kiri bernilai 10' : describeDigitAction(quotient, 'kanan')}. Jadi ${dividend} ÷ ${divisor} = ${quotient}!`,
+      highlight: quotient === 10 ? 'left' : 'right',
+      leftLabel: quotient === 10 ? '10' : '0',
+      rightLabel: quotient === 10 ? '0' : String(quotient),
     },
   ]);
 }
@@ -937,8 +1200,16 @@ export function solveAngleClassify(deg: number): Solution {
     steps: [
       {
         left: FIST,
+        right: FIST,
+        text: `Posisi awal mengenal jenis sudut ${deg}°: kepalkan kedua tangan dulu di posisi 0.`,
+        highlight: 'both',
+        leftLabel: '0',
+        rightLabel: '0',
+      },
+      {
+        left: FIST,
         right: [true, true, false, false, false],
-        text: `Patokan utama mengenal sudut ${deg}°: buka ibu jari dan telunjuk kanan membentuk huruf L siku-siku tepat 90°.`,
+        text: `Buat patokan utama 90°: buka ibu jari dan telunjuk kanan membentuk huruf L siku-siku tepat 90°.`,
         highlight: 'right',
         leftLabel: 'Patokan',
         rightLabel: '90° (Siku-siku)',
@@ -948,11 +1219,11 @@ export function solveAngleClassify(deg: number): Solution {
         right: poseRight,
         text:
           deg < 90
-            ? `Buka jari membentuk bukaan lebih sempit dari huruf L (< 90°). Karena ${deg}° lebih kecil dari 90°, sudut ini disebut Sudut Lancip.`
+            ? `Bandingkan dengan huruf L: buka jari lebih sempit (< 90°). Karena ${deg}° lebih kecil dari 90°, sudut ini disebut Sudut Lancip.`
             : deg === 90
               ? `Bukaan huruf L tegak lurus antara ibu jari dan telunjuk tepat 90°, disebut Sudut Siku-siku.`
               : deg < 180
-                ? `Buka jari lebih lebar dari huruf L (> 90° dan < 180°). Karena ${deg}° di antara 90° dan 180°, disebut Sudut Tumpul.`
+                ? `Bandingkan dengan huruf L: buka jari lebih lebar (> 90° dan < 180°). Karena ${deg}° di antara 90° dan 180°, disebut Sudut Tumpul.`
                 : `Rentangkan semua jari membentuk garis lurus datar tepat 180°, disebut Sudut Lurus.`,
         highlight: 'both',
         leftLabel: deg >= 120 ? 'Terbuka' : '',
@@ -977,12 +1248,14 @@ export function solveIntegers(a: number, b: number, variant = 'add'): Solution {
 
   const step2Left = a < 0 ? digitToFingers(Math.min(9, Math.abs(a))) : FIST;
   const step2Right = a >= 0 ? digitToFingers(Math.min(9, a)) : FIST;
+  const step3Left = negPart > 0 ? digitToFingers(Math.min(9, negPart)) : FIST;
+  const step3Right = posPart > 0 ? digitToFingers(Math.min(9, posPart)) : FIST;
 
   return wrapNum(result, [
     {
       left: FIST,
       right: FIST,
-      text: `Posisi awal hitung ${a} ${opStr} ${bStr}: kedua tangan terkepal (0). Tangan kanan untuk positif (+), tangan kiri untuk negatif (−).`,
+      text: `Posisi awal hitung ${a} ${opStr} ${bStr}: kepalkan kedua tangan (0). Aturannya: tangan kanan mewakili nilai positif (+) dan tangan kiri mewakili nilai negatif (−).`,
       highlight: 'both',
       leftLabel: '0',
       rightLabel: '0',
@@ -992,19 +1265,29 @@ export function solveIntegers(a: number, b: number, variant = 'add'): Solution {
       right: step2Right,
       text:
         a < 0
-          ? `Tunjukkan bilangan awal ${a} dengan membuka ${Math.abs(a)} jari di tangan kiri (negatif). Total positif ${posPart} dan negatif ${negPart}.`
-          : `Tunjukkan bilangan awal +${a} dengan membuka ${a} jari di tangan kanan (positif).`,
+          ? `Tunjukkan bilangan pertama ${a}: karena negatif, ${describeDigitAction(Math.min(9, Math.abs(a)), 'kiri')}.`
+          : `Tunjukkan bilangan pertama +${a}: karena positif, ${describeDigitAction(Math.min(9, a), 'kanan')}.`,
       highlight: a < 0 ? 'left' : 'right',
       leftLabel: a < 0 ? a : '0',
       rightLabel: a >= 0 ? `+${a}` : '0',
     },
     {
+      left: step3Left,
+      right: step3Right,
+      text: isSub
+        ? `Ubah operasi kurangi ${bStr} menjadi penggabungan berlawanan: terkumpul total positif +${posPart} di tangan kanan dan negatif −${negPart} di tangan kiri.`
+        : `Gabungkan suku kedua ${bStr}: sekarang terkumpul positif +${posPart} di tangan kanan dan negatif −${negPart} di tangan kiri.`,
+      highlight: 'both',
+      leftLabel: negPart > 0 ? `−${negPart}` : '0',
+      rightLabel: posPart > 0 ? `+${posPart}` : '0',
+    },
+    {
       left: finalLeft,
       right: finalRight,
-      text: `Pasangkan sisi positif dan negatif (${posPart} − ${negPart} = ${result}). Jadi ${a} ${opStr} ${bStr} = ${result}.`,
+      text: `Setiap 1 jari positif dan 1 jari negatif saling menghilangkan: ${posPart} − ${negPart} = ${result}. Jadi ${a} ${opStr} ${bStr} = ${result}!`,
       highlight: result < 0 ? 'left' : result > 0 ? 'right' : 'both',
       leftLabel: result < 0 ? result : '0',
-      rightLabel: result >= 0 ? result : '0',
+      rightLabel: result >= 0 ? `+${result}` : '0',
     },
   ]);
 }
@@ -1228,6 +1511,7 @@ export function solveTrigFinger(deg: number, _b: number, variant = 'sin'): Solut
   }
 
   const countUsed = fn === 'cos' ? info.above : info.below;
+  const bentFingerName = FINGER_UNIT_NAMES[info.idx];
 
   return {
     result: deg,
@@ -1236,32 +1520,40 @@ export function solveTrigFinger(deg: number, _b: number, variant = 'sin'): Solut
     choices,
     steps: [
       {
+        left: FIST,
+        right: FIST,
+        text: `Posisi awal Trik 5 Jari Trigonometri (${fn} ${deg}°): kepalkan kedua tangan di posisi 0 sebelum membuka peta sudut tangan kiri.`,
+        highlight: 'both',
+        leftLabel: '0',
+        rightLabel: '0',
+      },
+      {
         left: OPEN_FIVE,
         right: FIST,
-        text: `Posisi awal Trik 5 Jari Trigonometri: buka semua 5 jari tangan kiri (kelingking = 0°, manis = 30°, tengah = 45°, telunjuk = 60°, ibu jari = 90°).`,
+        text: `Buka semua 5 jari tangan kiri sebagai peta sudut istimewa: kelingking = 0°, jari manis = 30°, jari tengah = 45°, telunjuk = 60°, ibu jari = 90°.`,
         highlight: 'left',
         leftLabel: '0°–90°',
-        rightLabel: '',
+        rightLabel: '0',
       },
       {
         left: leftPose,
         right: FIST,
-        text: `Tekuk jari sudut ${deg}° di tangan kiri untuk memisahkan jari bagian bawah (Sinus) dan atas (Kosinus).`,
+        text: `Tekuk ${bentFingerName} di tangan kiri (mewakili sudut ${deg}°) untuk memisahkan jari bagian bawah (Sinus) dan atas (Kosinus).`,
         highlight: 'left',
         leftLabel: `${deg}°`,
-        rightLabel: '',
+        rightLabel: '0',
       },
       {
         left: leftPose,
         right: digitToFingers(fn === 'tan' ? info.below : countUsed),
         text:
           fn === 'sin'
-            ? `Hitung jari berdiri di bawah (arah kelingking): ada ${info.below} jari → rumus ½√${info.below} = ${answer}. Jadi sin ${deg}° = ${answer}.`
+            ? `Hitung jari berdiri di bawah (arah kelingking): ada ${info.below} jari → masukkan rumus ½√${info.below} = ${answer}. Jadi sin ${deg}° = ${answer}!`
             : fn === 'cos'
-              ? `Hitung jari berdiri di atas (arah ibu jari): ada ${info.above} jari → rumus ½√${info.above} = ${answer}. Jadi cos ${deg}° = ${answer}.`
+              ? `Hitung jari berdiri di atas (arah ibu jari): ada ${info.above} jari → masukkan rumus ½√${info.above} = ${answer}. Jadi cos ${deg}° = ${answer}!`
               : deg === 90
                 ? `Bandingkan jari bawah (${info.below}) dan jari atas (${info.above}): √${info.below} ÷ √0 tidak dapat dilakukan → tan 90° = Tak terdefinisi.`
-                : `Bandingkan jari bawah dan atas: √${info.below} ÷ √${info.above} → tan ${deg}° = ${answer}.`,
+                : `Bandingkan jari bawah (${info.below}) dan jari atas (${info.above}): √${info.below} ÷ √${info.above} → tan ${deg}° = ${answer}!`,
         highlight: 'both',
         leftLabel: `${fn} ${deg}°`,
         rightLabel: answer,

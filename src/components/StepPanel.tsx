@@ -155,6 +155,7 @@ export function StepPanel({
         <div className="space-y-1.5">
           {steps.map((s, i) => {
             const active = i === current;
+            const hasLabels = s.leftLabel !== undefined || s.rightLabel !== undefined;
             return (
               <button
                 key={i}
@@ -168,10 +169,24 @@ export function StepPanel({
                     : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
                 }`}
               >
-                <span className={`mr-2 font-bold ${active ? 'text-amber-300' : 'text-slate-500'}`}>
-                  {i + 1}.
-                </span>
-                {s.text}
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className={`mr-2 font-bold ${active ? 'text-amber-300' : 'text-slate-500'}`}>
+                      {i + 1}.
+                    </span>
+                    {s.text}
+                  </div>
+                </div>
+                {hasLabels && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5 pl-5 text-[11px]">
+                    <span className="rounded bg-black/30 px-1.5 py-0.5 font-medium text-amber-200/90">
+                      Kiri: {s.leftLabel !== '' && s.leftLabel !== undefined ? s.leftLabel : '0'}
+                    </span>
+                    <span className="rounded bg-black/30 px-1.5 py-0.5 font-medium text-emerald-200/90">
+                      Kanan: {s.rightLabel !== '' && s.rightLabel !== undefined ? s.rightLabel : '0'}
+                    </span>
+                  </div>
+                )}
               </button>
             );
           })}

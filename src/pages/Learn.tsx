@@ -382,14 +382,17 @@ function getMethodTutorial(
       return {
         title:
           opId === 'addition'
-            ? 'Tutorial Jarimatika Penjumlahan dari Awal'
-            : 'Tutorial Jarimatika Pengurangan dari Awal',
+            ? 'Tutorial Jarimatika Penjumlahan Step-by-Step dari 0'
+            : 'Tutorial Jarimatika Pengurangan Step-by-Step dari 0',
         steps: [
-          '1. Mulai dari posisi tangan kepal (0). Tangan Kanan = Satuan (1–9, jempol = 5), Tangan Kiri = Puluhan (10–90, jempol = 50).',
-          '2. Bentuk bilangan pertama pada kedua tangan.',
+          '1. Mulai dari posisi kepal (0). Tangan Kanan = Satuan (jari kecil 1, ibu jari = 5), Tangan Kiri = Puluhan (jari kecil 10, ibu jari = 50).',
+          '2. Bentuk bilangan pertama dulu: buka puluhan di Tangan Kiri, lalu lengkapi satuannya di Tangan Kanan.',
           opId === 'addition'
-            ? '3. Hitung tambah satu per satu atau puluhan dulu lalu satuan (saat lewat 4→5 tukar jadi ibu jari; ≥ 10 simpan ke kiri).'
-            : '3. Hitung kurang satu per satu atau puluhan dulu lalu satuan (saat turun 5→4 buka 4 jari kecil; jika kurang pinjam 10 dari kiri).',
+            ? '3. Tambah puluhan bilangan kedua 10 demi 10 di Tangan Kiri (saat 40→50, tutup 4 jari kecil lalu angkat ibu jari kiri = 50).'
+            : '3. Kurangi puluhan bilangan kedua 10 demi 10 di Tangan Kiri (saat 50→40, tutup ibu jari kiri lalu buka kembali 4 jari kecil).',
+          opId === 'addition'
+            ? '4. Tambah satuan 1 demi 1 di Tangan Kanan (saat 4→5 pakai ibu jari; jika mencapai 10, tutup kanan & simpan +10 ke Tangan Kiri).'
+            : '4. Kurangi satuan 1 demi 1 di Tangan Kanan (saat 5→4 buka 4 jari kecil; jika 0, pinjam 10 dari Kiri lalu buka 5 jari kanan = 9).',
         ],
       };
     case 'counting':
@@ -426,6 +429,7 @@ export function Learn() {
   const setLevel = useAppStore((s) => s.setLevel);
   const setOp = useAppStore((s) => s.setOp);
   const setAutoGuide = useAppStore((s) => s.setAutoGuide);
+  const setVoicePace = useAppStore((s) => s.setVoicePace);
 
   const { user } = useSession();
   const [progressHistory, setProgressHistory] = useState<ProgressRow[]>([]);
@@ -548,9 +552,11 @@ export function Learn() {
           cloudConfig,
         });
         if (cancelled) return;
-        await new Promise<void>((r) => window.setTimeout(r, 420));
+        const afterVoiceMs = voicePace === 'slow' ? 700 : voicePace === 'normal' ? 350 : 520;
+        await new Promise<void>((r) => window.setTimeout(r, afterVoiceMs));
       } else {
-        const delayMs = safeIdx === 0 ? 1100 : validOp === 'counting' ? 1400 : 1750;
+        const paceBase = voicePace === 'slow' ? 2900 : voicePace === 'normal' ? 1400 : 2150;
+        const delayMs = safeIdx === 0 ? paceBase + 350 : validOp === 'counting' ? paceBase - 250 : paceBase;
         await new Promise<void>((r) => window.setTimeout(r, delayMs));
       }
 
@@ -1271,12 +1277,35 @@ export function Learn() {
                 ))}
               </div>
 
-              {/* Active step pill */}
+              {/* Active step pill with beginner left/right status */}
               <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-50">
-                <span className="mr-2 font-bold text-amber-300">
-                  Langkah {safeIdx + 1}/{solution.steps.length}:
-                </span>
-                {step.text}
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-amber-300">
+                    Langkah {safeIdx + 1} dari {solution.steps.length}
+                    {safeIdx === 0 ? ' · Posisi Awal' : isLast ? ' · Kesimpulan Akhir' : ''}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-semibold ${
+                        step.highlight === 'left' || step.highlight === 'both'
+                          ? 'bg-amber-400/25 text-amber-100 ring-1 ring-amber-400/50'
+                          : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      🤚 Kiri: {leftLabel !== '' ? leftLabel : '0'}
+                    </span>
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-semibold ${
+                        step.highlight === 'right' || step.highlight === 'both'
+                          ? 'bg-emerald-400/25 text-emerald-100 ring-1 ring-emerald-400/50'
+                          : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      ✋ Kanan: {rightLabel !== '' ? rightLabel : '0'}
+                    </span>
+                  </div>
+                </div>
+                <p className="leading-relaxed">{step.text}</p>
               </div>
             </>
           )}
@@ -1348,6 +1377,28 @@ export function Learn() {
               >
                 {autoGuide ? '🔊 Suara + Animasi' : '🔇 Hanya Animasi'}
               </button>
+              <div className="flex items-center rounded-lg border border-white/10 bg-white/5 p-0.5 text-xs">
+                {(
+                  [
+                    ['slow', '🐢 Pelan'],
+                    ['calm', '🌿 Kalem'],
+                    ['normal', '⚡ Normal'],
+                  ] as const
+                ).map(([paceVal, paceLabel]) => (
+                  <button
+                    key={paceVal}
+                    type="button"
+                    onClick={() => setVoicePace(paceVal)}
+                    className={`rounded-md px-2 py-1.5 font-semibold transition ${
+                      voicePace === paceVal
+                        ? 'bg-brand-500 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {paceLabel}
+                  </button>
+                ))}
+              </div>
               <button
                 onClick={replayFromStart}
                 className="rounded-lg border border-white/10 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5"

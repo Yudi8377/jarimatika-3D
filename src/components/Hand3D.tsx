@@ -212,7 +212,7 @@ export function Hand3D({
         clearcoatRoughness: 0.42,
         envMapIntensity: 0.85,
         emissive: new THREE.Color('#ffaa7a'),
-        emissiveIntensity: highlight ? 0.1 : 0.0,
+        emissiveIntensity: highlight ? 0.16 : 0.0,
       });
       mesh.material = mat;
       materialRef.current = mat;
@@ -282,7 +282,7 @@ export function Hand3D({
   // Update highlight without rebuilding skeleton clone
   useEffect(() => {
     if (materialRef.current) {
-      materialRef.current.emissiveIntensity = highlight ? 0.11 : 0.0;
+      materialRef.current.emissiveIntensity = highlight ? 0.16 : 0.0;
     }
   }, [highlight]);
 
