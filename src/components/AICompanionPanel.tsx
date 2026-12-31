@@ -8,7 +8,13 @@ import {
 } from '../lib/agents/companionAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import { buildProsodySegments } from '../lib/agents/prosodyAgent';
-import type { AgentContext, CompanionMessage, VoiceMode, VoicePace } from '../lib/agents/types';
+import type {
+  AgentContext,
+  CloudAIProvider,
+  CompanionMessage,
+  VoiceMode,
+  VoicePace,
+} from '../lib/agents/types';
 
 interface Props {
   context: AgentContext;
@@ -141,7 +147,10 @@ export function AICompanionPanel({
 
     try {
       const { message, narration } = await askMultiAgentCompanion(q, context, {
-        useCloudIfAvailable: voiceMode === 'cloud-neural' || Boolean(cloudConfig.apiKey),
+        useCloudIfAvailable:
+          voiceMode === 'cloud-neural' ||
+          cloudConfig.provider !== 'supabase-edge' ||
+          Boolean(cloudConfig.apiKey),
         cloudConfig,
         pace: voicePace,
       });
@@ -232,7 +241,35 @@ export function AICompanionPanel({
             >
               <option value="auto">Otomatis (Studio + Prosodi Alami)</option>
               <option value="studio-only">Studio Saja (Anti-Robot / Teks Berjeda)</option>
-              <option value="cloud-neural">Cloud Neural TTS (Supabase / API)</option>
+              <option value="cloud-neural">Cloud Multi-Agen Supabase (Tanpa OpenAI)</option>
+            </select>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-slate-200">Provider Cloud AI</span>
+            <select
+              value={cloudConfig.provider}
+              onChange={(e) => {
+                const nextProvider = e.target.value as CloudAIProvider;
+                const defaultModel =
+                  nextProvider === 'gemini'
+                    ? 'gemini-2.0-flash'
+                    : nextProvider === 'groq'
+                      ? 'llama-3.3-70b-versatile'
+                      : nextProvider === 'openrouter'
+                        ? 'meta-llama/llama-3.3-70b-instruct:free'
+                        : nextProvider === 'supabase-edge'
+                          ? 'jarimatika-supabase-cloud'
+                          : '';
+                setCloudConfig({ provider: nextProvider, model: defaultModel });
+              }}
+              className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-slate-100 outline-none"
+            >
+              <option value="supabase-edge">Supabase Cloud (Gratis · Tanpa API Key)</option>
+              <option value="gemini">Google Gemini (AI Studio · Tanpa OpenAI)</option>
+              <option value="groq">Groq Llama (Gratis Tier · Tanpa OpenAI)</option>
+              <option value="openrouter">OpenRouter (Multi-Model)</option>
+              <option value="openai-compatible">Endpoint Kustom / Kompatibel</option>
             </select>
           </div>
 
@@ -273,18 +310,48 @@ export function AICompanionPanel({
             />
           </label>
 
-          <div>
-            <label className="mb-1 block text-slate-400">
-              Opsional: OpenAI API Key (hanya sesi ini, untuk suara neural penuh di soal dinamis)
-            </label>
-            <input
-              type="password"
-              value={cloudConfig.apiKey ?? ''}
-              onChange={(e) => setCloudConfig({ apiKey: e.target.value })}
-              placeholder="sk-... (kosongkan jika memakai audio studio bawaan)"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-400"
-            />
-          </div>
+          {cloudConfig.provider === 'supabase-edge' ? (
+            <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-2 text-[11px] text-emerald-200">
+              ✅ <strong>Mode Otonom Aktif:</strong> Tutor Kak Nara &amp; Kak Raka berjalan
+              langsung di Supabase Cloud + 15 Audio Studio Neural tanpa memerlukan akun/key OpenAI.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div>
+                <label className="mb-1 block text-slate-400">
+                  API Key Opsional ({cloudConfig.provider === 'gemini'
+                    ? 'Google AI Studio — tanpa OpenAI'
+                    : cloudConfig.provider === 'groq'
+                      ? 'Groq Console — tanpa OpenAI'
+                      : cloudConfig.provider === 'openrouter'
+                        ? 'OpenRouter'
+                        : 'Endpoint Kompatibel'})
+                </label>
+                <input
+                  type="password"
+                  value={cloudConfig.apiKey ?? ''}
+                  onChange={(e) => setCloudConfig({ apiKey: e.target.value })}
+                  placeholder={
+                    cloudConfig.provider === 'gemini'
+                      ? 'AIza... (hanya tersimpan di sesi browser)'
+                      : cloudConfig.provider === 'groq'
+                        ? 'gsk_... (hanya tersimpan di sesi browser)'
+                        : 'Masukkan API key (opsional)'
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-400"
+                />
+              </div>
+              {cloudConfig.provider === 'openai-compatible' && (
+                <input
+                  type="url"
+                  value={cloudConfig.endpointUrl ?? ''}
+                  onChange={(e) => setCloudConfig({ endpointUrl: e.target.value })}
+                  placeholder="https://.../v1/chat/completions (opsional)"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-400"
+                />
+              )}
+            </div>
+          )}
 
           <p className="text-[11px] text-slate-400">
             Deteksi browser:{' '}

@@ -267,6 +267,10 @@ class VoiceDirector {
     const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
     if (!supabaseUrl || !supabaseKey || myToken !== this.token) return false;
 
+    // Gemini / Groq / OpenRouter keys are chat-only; avoid sending non-TTS keys to TTS mode
+    const ttsApiKey =
+      cloudConfig?.provider === 'openai-compatible' ? cloudConfig.apiKey : undefined;
+
     const spokenText = normalizeIndonesianMathSpeech(text)
       .replace(/[()[\]{}"'“”‘’]/g, ' ')
       .replace(/\s+/g, ' ')
@@ -284,7 +288,8 @@ class VoiceDirector {
           text: spokenText,
           speaker,
           pace,
-          apiKey: cloudConfig?.apiKey || undefined,
+          provider: cloudConfig?.provider ?? 'supabase-edge',
+          apiKey: ttsApiKey || undefined,
           ttsVoice: cloudConfig?.ttsVoice || undefined,
         }),
       });
@@ -475,8 +480,11 @@ class VoiceDirector {
       if (ok || myToken !== this.token) return;
     }
 
-    // 2. Cloud Neural TTS when requested or configured
-    if (mode === 'cloud-neural' || options?.cloudConfig?.apiKey) {
+    // 2. Cloud Neural TTS when requested or configured with a TTS-capable provider
+    if (
+      mode === 'cloud-neural' ||
+      (options?.cloudConfig?.provider === 'openai-compatible' && options?.cloudConfig?.apiKey)
+    ) {
       const ok = await this.tryCloudNeuralTTS(
         narration.displayText,
         narration.speaker,

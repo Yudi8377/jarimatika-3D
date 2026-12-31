@@ -70,9 +70,16 @@ export interface AgentContext {
   isWrongAttempt?: boolean;
 }
 
+export type CloudAIProvider =
+  | 'supabase-edge'
+  | 'gemini'
+  | 'groq'
+  | 'openrouter'
+  | 'openai-compatible';
+
 export interface CloudAIConfig {
   endpointUrl?: string;
-  provider: 'supabase-edge' | 'openai-compatible';
+  provider: CloudAIProvider;
   apiKey?: string;
   model?: string;
   ttsVoice?: string;

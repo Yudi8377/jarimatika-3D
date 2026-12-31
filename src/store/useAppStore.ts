@@ -53,7 +53,7 @@ export const useAppStore = create<AppState>((set) => ({
   autoGuide: true,
   cloudConfig: {
     provider: 'supabase-edge',
-    model: 'gpt-4o-mini',
+    model: 'jarimatika-supabase-cloud',
     ttsVoice: 'auto',
     apiKey: '',
   },

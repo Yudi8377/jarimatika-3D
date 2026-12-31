@@ -124,7 +124,7 @@ async function tryEdgeCompanionChat(
   question: string,
   ctx: AgentContext,
   cloudConfig?: CloudAIConfig,
-): Promise<{ text: string; speaker: 'nara' | 'raka' } | null> {
+): Promise<{ text: string; speaker: 'nara' | 'raka'; engine?: string; studioClip?: string } | null> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
   if (!supabaseUrl || !supabaseKey) return null;
@@ -140,16 +140,21 @@ async function tryEdgeCompanionChat(
       body: JSON.stringify({
         mode: 'chat',
         question,
+        provider: cloudConfig?.provider ?? 'supabase-edge',
+        endpointUrl: cloudConfig?.endpointUrl || undefined,
         apiKey: cloudConfig?.apiKey || undefined,
         model: cloudConfig?.model || undefined,
         context: {
+          levelId: ctx.levelId,
           levelName: ctx.levelName,
           operation: ctx.opId,
+          templateKind: ctx.problem.templateKind,
           problem: ctx.problem,
           stepIndex: ctx.stepIndex + 1,
           totalSteps: ctx.solution.steps.length,
           stepText: ctx.step.text,
           result: ctx.solution.result,
+          answerDisplay: ctx.solution.answerDisplay,
         },
       }),
     });
@@ -159,6 +164,8 @@ async function tryEdgeCompanionChat(
     return {
       text: String(data.text),
       speaker: data.speaker === 'raka' ? 'raka' : 'nara',
+      engine: typeof data.engine === 'string' ? data.engine : 'jarimatika-supabase-cloud',
+      studioClip: typeof data.studioClip === 'string' ? data.studioClip : undefined,
     };
   } catch {
     return null;
@@ -237,17 +244,25 @@ export async function askMultiAgentCompanion(
     };
   }
 
-  // Optional Cloud AI via Supabase Edge Function
+  // Optional Cloud AI via Supabase Edge Function (works with 0 keys via built-in engine, or Gemini/Groq/etc.)
   if (options?.useCloudIfAvailable) {
     const cloudReply = await tryEdgeCompanionChat(question, ctx, options.cloudConfig);
     if (cloudReply) {
       const segments = buildProsodySegments(cloudReply.text, pace, diag.pace);
+      const engineLabel =
+        cloudReply.engine === 'gemini-cloud'
+          ? 'Gemini Cloud'
+          : cloudReply.engine === 'groq-cloud'
+            ? 'Groq Cloud'
+            : cloudReply.engine === 'openrouter-cloud'
+              ? 'OpenRouter Cloud'
+              : 'Supabase Cloud (Tanpa API Key)';
       const traces: AgentTrace[] = [
         { role: 'curriculum', label: 'Agen Kurikulum', summary: `Konteks ${ctx.levelName}` },
         {
           role: cloudReply.speaker === 'raka' ? 'tutor' : 'companion',
-          label: cloudReply.speaker === 'raka' ? 'Kak Raka (Cloud AI)' : 'Kak Nara (Cloud AI)',
-          summary: 'Respons LLM natural',
+          label: `${cloudReply.speaker === 'raka' ? 'Kak Raka' : 'Kak Nara'} (${engineLabel})`,
+          summary: 'Respons multi-agen cloud',
         },
         { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen berjeda` },
       ];
@@ -255,12 +270,22 @@ export async function askMultiAgentCompanion(
         message: {
           id: makeId(),
           speaker: cloudReply.speaker,
-          agentLabel: cloudReply.speaker === 'raka' ? 'Kak Raka · Tutor AI' : 'Kak Nara · Companion AI',
+          agentLabel:
+            cloudReply.speaker === 'raka'
+              ? 'Kak Raka · Tutor Cloud'
+              : 'Kak Nara · Companion Cloud',
           text: cloudReply.text,
+          studioClip: cloudReply.studioClip,
           timestamp: Date.now(),
           traces,
         },
-        narration: { speaker: cloudReply.speaker, displayText: cloudReply.text, segments, traces },
+        narration: {
+          speaker: cloudReply.speaker,
+          displayText: cloudReply.text,
+          studioClip: cloudReply.studioClip,
+          segments,
+          traces,
+        },
       };
     }
   }

@@ -327,7 +327,7 @@ function createDefaultSandbox(): EnterpriseSnapshot {
         ref_no: 'BILL-2026-1204',
         tx_type: 'Expense',
         category: 'Cloud & AI Infrastructure',
-        description: 'Supabase Pro, Edge Compute & OpenAI Neural TTS Quota',
+        description: 'Supabase Cloud, Edge Compute & Multi-Provider AI Quota',
         amount_idr: 4850000,
         tax_ppn_idr: 0,
         invoice_status: 'Paid',
