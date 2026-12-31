@@ -80,10 +80,84 @@ function pickStudioClip(operation = '', speaker: 'nara' | 'raka' = 'raka', level
   }
 }
 
+function trySolveCloudMathQuestion(
+  question: string,
+): { speaker: 'nara' | 'raka'; text: string } | null {
+  const lower = question.toLowerCase().trim();
+  const hasCue =
+    /\b(berapa|berapakah|hasil|hasilnya|hitung|hitunglah|jawab|jawaban)\b/.test(lower) ||
+    lower.includes('=');
+  if (
+    /\b(kenapa|mengapa)\b/.test(lower) &&
+    !hasCue &&
+    /\b(perkalian|berhitung|rentang|langkah|aturan|jari)\b/.test(lower)
+  ) {
+    return null;
+  }
+
+  const normalized = lower
+    .replace(/[−–—]/g, '-')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/\b(\d+)\s*:\s*(\d+)\b/g, '$1 / $2')
+    .replace(/\b(\d+)\s*x\s*(\d+)\b/gi, '$1 * $2')
+    .replace(/\b(?:minus|negatif|min)\s+(\d+)/g, '-$1')
+    .replace(/\b(?:ditambah|tambah|plus)\b/g, ' + ')
+    .replace(/\b(?:dikurangi|dikurang|kurang)\b/g, ' - ')
+    .replace(/\b(?:dikali|kali)\b/g, ' * ')
+    .replace(/\b(?:dibagi|bagi)\b/g, ' / ')
+    .replace(/\(\s*(-?\d+)\s*\)/g, ' $1 ');
+
+  const m = normalized.match(/(-?\d+)\s*([+\-*/])\s*(-?\d+)/);
+  if (!m) return null;
+  const a = parseInt(m[1], 10);
+  const sym = m[2];
+  const b = parseInt(m[3], 10);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  if (sym === '-' && !hasCue && /\b(?:6-10|11-15|16-20|1-100|1-9)\b/.test(lower)) {
+    return null;
+  }
+
+  const spoken = (n: number) => (n < 0 ? `negatif ${Math.abs(n)}` : String(n));
+  if (sym === '+' || sym === '-') {
+    const res = sym === '-' ? a - b : a + b;
+    const bEff = sym === '-' ? -b : b;
+    if (a < 0 || b < 0 || res < 0) {
+      return {
+        speaker: 'nara',
+        text: `Hasil dari ${spoken(a)} ditambah ${spoken(bEff)} adalah ${spoken(res)}. Mengapa hasilnya ${spoken(res)}? Bayangkan nilai negatif sebagai utang atau langkah mundur dan positif sebagai bayar atau langkah maju, sehingga selisihnya ${Math.abs(res)} mengikuti tanda angka yang lebih besar. Lihat animasi jari 3D di layar untuk mengikuti langkahnya satu per satu ya.`,
+      };
+    }
+    return {
+      speaker: 'raka',
+      text: `Hasil dari ${a} ${sym === '-' ? 'dikurangi' : 'ditambah'} ${b} adalah ${res}. Gunakan tangan kiri untuk puluhan dan tangan kanan untuk satuan, lalu ikuti gerakan jari 3D langkah demi langkah di layar.`,
+    };
+  }
+  if (sym === '*') {
+    const res = a * b;
+    return {
+      speaker: 'raka',
+      text: `Hasil dari ${a} dikali ${b} adalah ${res}. Kamu bisa langsung memutar animasi 3D langkah jarinya di layar untuk melihat pembagian puluhan dan satuannya.`,
+    };
+  }
+  if (sym === '/' && b !== 0) {
+    const exact = a / b;
+    const res = Math.abs(exact - Math.round(exact)) < 1e-9 ? Math.round(exact) : Number(exact.toFixed(2));
+    return {
+      speaker: 'raka',
+      text: `Hasil dari ${a} dibagi ${b} adalah ${res}, karena ${a} benda dibagi rata menjadi ${b} kelompok menghasilkan ${res} di setiap kelompok.`,
+    };
+  }
+  return null;
+}
+
 function buildBuiltInCloudTutorReply(
   question: string,
   ctx: NonNullable<ChatRequest['context']>,
 ): { speaker: 'nara' | 'raka'; text: string; studioClip?: string } {
+  const directMath = trySolveCloudMathQuestion(question);
+  if (directMath) return directMath;
+
   const q = question.toLowerCase();
   const op = ctx.operation || 'multiplication';
   const a = ctx.problem?.a ?? 7;

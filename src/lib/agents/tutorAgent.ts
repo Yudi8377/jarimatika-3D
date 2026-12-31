@@ -1,6 +1,7 @@
 import { buildProsodySegments } from './prosodyAgent';
 import { getMethodStudioClip } from './curriculumAgent';
 import { buildMistakeAnalysis } from './mistakeCoach';
+import { parseMathQuestion } from './mathQuestionParser';
 import type { AgentContext, DiagnosticReport, NaturalNarration } from './types';
 
 function fingerNames(up: [boolean, boolean, boolean, boolean, boolean]): string {
@@ -66,6 +67,11 @@ export function answerTechnicalQuestion(
   ctx: AgentContext,
   diag: DiagnosticReport,
 ): { text: string; studioClip?: string } {
+  const directMath = parseMathQuestion(question);
+  if (directMath) {
+    return { text: directMath.explanationText };
+  }
+
   const q = question.toLowerCase();
   const { a, b } = ctx.problem;
   const { left, right } = ctx.step;

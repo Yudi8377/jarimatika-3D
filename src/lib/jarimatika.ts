@@ -133,7 +133,7 @@ export function fingersToDigit(up: FingerArray): number {
 }
 
 /** Show integer 0..99 on left (tens) + right (units) hands. */
-function numberToHands(n: number): { left: FingerArray; right: FingerArray } {
+export function numberToHands(n: number): { left: FingerArray; right: FingerArray } {
   const clamped = Math.max(0, Math.min(99, Math.abs(Math.round(n))));
   return {
     left: digitToFingers(Math.floor(clamped / 10)),
@@ -1238,29 +1238,193 @@ export function solveAngleClassify(deg: number): Solution {
   };
 }
 
+function physicalCountOneHand(k: number): FingerArray {
+  const clamped = Math.max(0, Math.min(5, k));
+  return [
+    clamped >= 1,
+    clamped >= 2,
+    clamped >= 3,
+    clamped >= 4,
+    clamped >= 5,
+  ];
+}
+
+function physicalTenPose(k: number, isNegative: boolean): { left: FingerArray; right: FingerArray } {
+  const clamped = Math.max(0, Math.min(10, k));
+  if (isNegative) {
+    if (clamped <= 5) {
+      return { left: physicalCountOneHand(clamped), right: FIST };
+    }
+    return { left: OPEN_FIVE, right: physicalCountOneHand(clamped - 5) };
+  }
+  if (clamped <= 5) {
+    return { left: FIST, right: physicalCountOneHand(clamped) };
+  }
+  return { left: physicalCountOneHand(clamped - 5), right: OPEN_FIVE };
+}
+
 export function solveIntegers(a: number, b: number, variant = 'add'): Solution {
   // Tangan kanan = nilai positif (+), tangan kiri = nilai negatif (-)
   const isSub = variant === 'sub';
   const result = isSub ? a - b : a + b;
   const posPart = Math.max(0, a) + (!isSub && b > 0 ? b : 0) + (isSub && b < 0 ? -b : 0);
   const negPart = Math.max(0, -a) + (!isSub && b < 0 ? -b : 0) + (isSub && b > 0 ? b : 0);
-
   const absRes = Math.abs(result);
-  const finalLeft = result < 0 ? digitToFingers(Math.min(9, absRes)) : digitToFingers(0);
-  const finalRight = result > 0 ? digitToFingers(Math.min(9, absRes)) : digitToFingers(0);
   const opStr = isSub ? '−' : '+';
   const bStr = b < 0 ? `(${b})` : `${b}`;
 
-  const step2Left = a < 0 ? digitToFingers(Math.min(9, Math.abs(a))) : FIST;
-  const step2Right = a >= 0 ? digitToFingers(Math.min(9, a)) : FIST;
-  const step3Left = negPart > 0 ? digitToFingers(Math.min(9, negPart)) : FIST;
-  const step3Right = posPart > 0 ? digitToFingers(Math.min(9, posPart)) : FIST;
+  // Kasus istimewa bilangan 10 dengan langkah 1-per-1 (mis. -10 + 4 = -6 atau 10 - 14 = -4):
+  // Tunjukkan 10 jari fisik terlebih dahulu agar pemula langsung paham 1 jari = 1 langkah utang/tabungan!
+  const effectiveDelta = isSub ? -b : b;
+  if (
+    (Math.abs(a) === 10 || negPart === 10 || posPart === 10) &&
+    Math.abs(a) <= 10 &&
+    Math.abs(effectiveDelta) <= 10 &&
+    absRes <= 10 &&
+    a !== 0 &&
+    b !== 0 &&
+    ((a < 0 && effectiveDelta > 0) || (a > 0 && effectiveDelta < 0))
+  ) {
+    const steps: PoseStep[] = [
+      {
+        left: FIST,
+        right: FIST,
+        text: `Posisi awal hitung ${a} ${opStr} ${bStr}: kepalkan kedua tangan (0). Mengapa kita membedakan negatif dan positif? Negatif (−) adalah utang atau langkah mundur, sedangkan positif (+) adalah tabungan atau langkah maju — keduanya saling meniadakan satu per satu.`,
+        highlight: 'both',
+        leftLabel: '0',
+        rightLabel: '0',
+      },
+    ];
+
+    const startNeg = a < 0;
+    const startAbs = Math.abs(a);
+    const startPose = physicalTenPose(startAbs, startNeg);
+    steps.push({
+      left: startPose.left,
+      right: startPose.right,
+      text:
+        startAbs === 10
+          ? `Bentuk nilai awal ${a}: buka penuh semua 10 jari di kedua tangan (${startNeg ? '10 langkah negatif / utang' : '10 langkah positif'}). Mengapa dibuka 10 jari penuh? Karena jumlah jari kedua tangan kita pas 10 sehingga setiap 1 jari mewakili 1 langkah!`
+          : `Bentuk nilai awal ${a > 0 ? `+${a}` : a}: buka ${startAbs} jari (${startNeg ? 'utang/negatif' : 'tabungan/positif'}).`,
+      highlight: startAbs > 5 ? 'both' : startNeg ? 'left' : 'right',
+      leftLabel: startNeg ? `${a}` : startAbs > 5 ? `+${startAbs - 5}` : '0',
+      rightLabel: startNeg ? (startAbs > 5 ? 'Total 10 jari' : '0') : `+${a}`,
+    });
+
+    const stepSign = effectiveDelta > 0 ? 1 : -1;
+    const stepCount = Math.abs(effectiveDelta);
+    let curr = a;
+    for (let s = 1; s <= stepCount; s++) {
+      curr += stepSign;
+      const currAbs = Math.abs(curr);
+      const currNeg = curr < 0;
+      const pose = physicalTenPose(currAbs, currNeg);
+      const actionVerb =
+        stepSign > 0
+          ? curr <= 0
+            ? 'bayar/maju +1 (tutup 1 jari utang)'
+            : 'maju +1 ke kanan (buka 1 jari positif)'
+          : curr >= 0
+            ? 'kurangi/mundur −1 (tutup 1 jari positif)'
+            : 'mundur −1 ke kiri (buka 1 jari negatif)';
+      steps.push({
+        left: pose.left,
+        right: pose.right,
+        text: `Langkah ${s}/${stepCount} (${effectiveDelta > 0 ? `+1` : '−1'} → ${curr}): ${actionVerb}. Sisa sementara = ${curr}.`,
+        highlight: curr === 0 ? 'both' : currAbs > 5 ? 'both' : currNeg ? 'left' : 'right',
+        leftLabel: curr < 0 ? `${curr}` : curr > 5 ? `+${curr - 5}` : '0',
+        rightLabel: curr === 0 ? '0' : curr < 0 ? (currAbs > 5 ? `${currAbs} jari` : '0') : `+${curr}`,
+      });
+    }
+
+    const finalLeft =
+      result < 0 ? digitToFingers(Math.min(9, absRes)) : FIST;
+    const finalRight =
+      result > 0 ? digitToFingers(Math.min(9, absRes)) : FIST;
+    const canonLeft = result === -10 ? [false, true, false, false, false] as FingerArray : finalLeft;
+    const canonRight = result === 10 ? [false, true, false, false, false] as FingerArray : finalRight;
+    steps.push({
+      left: canonLeft,
+      right: canonRight,
+      text:
+        result === 0
+          ? `Utang dan tabungan impas! Jadi ${a} ${opStr} ${bStr} = 0.`
+          : `Formasi akhir Jarimatika untuk ${result}: karena ${
+              result < 0 ? 'nilai negatif lebih besar' : 'nilai positif lebih besar'
+            }, hasilnya bertanda ${result < 0 ? 'negatif (−)' : 'positif (+)'} di ${
+              result < 0 ? 'tangan kiri' : 'tangan kanan'
+            }. Jadi ${a} ${opStr} ${bStr} = ${result}!`,
+      highlight: result < 0 ? 'left' : result > 0 ? 'right' : 'both',
+      leftLabel: result < 0 ? `${result}` : '0',
+      rightLabel: result > 0 ? `+${result}` : '0',
+    });
+
+    return wrapNum(result, steps);
+  }
+
+  // Kasus bilangan bulat besar (> 9) menggunakan puluhan-satuan Jarimatika + aturan tanda
+  if (Math.abs(a) > 9 || Math.abs(b) > 9 || negPart > 9 || posPart > 9) {
+    const aHands = numberToHands(Math.min(99, Math.abs(a)));
+    const bHands = numberToHands(Math.min(99, Math.abs(b)));
+    const resHands = numberToHands(Math.min(99, absRes));
+    const aSign = a < 0 ? '−' : '+';
+    const bEff = isSub ? -b : b;
+    const bSign = bEff < 0 ? '−' : '+';
+    const rSign = result < 0 ? '−' : result > 0 ? '+' : '';
+
+    return wrapNum(result, [
+      {
+        left: FIST,
+        right: FIST,
+        text: `Posisi awal hitung ${a} ${opStr} ${bStr}: kepalkan kedua tangan (0). Mengapa pakai dua tahap? Karena angkanya lebih dari 9, kita gunakan formasi puluhan kiri + satuan kanan sambil membandingkan nilai positif dan negatif.`,
+        highlight: 'both',
+        leftLabel: '0',
+        rightLabel: '0',
+      },
+      {
+        left: aHands.left,
+        right: aHands.right,
+        text: `Bentuk nilai awal ${a}: ${Math.abs(a)} ditampilkan pada jari (${a < 0 ? 'bertanda negatif/utang' : 'bertanda positif/tabungan'}).`,
+        highlight: 'both',
+        leftLabel: `${aSign}${Math.floor(Math.abs(a) / 10) * 10}`,
+        rightLabel: `${Math.abs(a) % 10}`,
+      },
+      {
+        left: bHands.left,
+        right: bHands.right,
+        text: `Gabungkan suku kedua ${bEff >= 0 ? `+${bEff}` : bEff}: ${
+          (a < 0) === (bEff < 0)
+            ? `karena tandanya sama, besar angkanya dijumlahkan (${Math.abs(a)} + ${Math.abs(bEff)} = ${absRes}) dan tanda tetap ${aSign}.`
+            : `karena tandanya berlawanan, hitung selisihnya (${Math.max(Math.abs(a), Math.abs(bEff))} − ${Math.min(Math.abs(a), Math.abs(bEff))} = ${absRes}) dan ikuti tanda angka yang lebih besar (${result < 0 ? 'negatif' : 'positif'}).`
+        }`,
+        highlight: 'both',
+        leftLabel: `${bSign}${Math.floor(Math.abs(bEff) / 10) * 10}`,
+        rightLabel: `${Math.abs(bEff) % 10}`,
+      },
+      {
+        left: absRes <= 9 && result < 0 ? digitToFingers(absRes) : resHands.left,
+        right: absRes <= 9 && result < 0 ? FIST : resHands.right,
+        text: `Hasil akhir ${a} ${opStr} ${bStr} = ${result}.`,
+        highlight: absRes <= 9 && result < 0 ? 'left' : absRes <= 9 && result > 0 ? 'right' : 'both',
+        leftLabel: absRes <= 9 && result < 0 ? `${result}` : `${rSign}${Math.floor(absRes / 10) * 10}`,
+        rightLabel: absRes <= 9 && result < 0 ? '0' : `${absRes % 10}`,
+      },
+    ]);
+  }
+
+  // Kasus standar SMP (semua suku & total <= 9): Tangan Kiri = Negatif (-), Tangan Kanan = Positif (+)
+  const finalLeft = result < 0 ? digitToFingers(absRes) : FIST;
+  const finalRight = result > 0 ? digitToFingers(absRes) : FIST;
+  const step2Left = a < 0 ? digitToFingers(Math.abs(a)) : FIST;
+  const step2Right = a >= 0 ? digitToFingers(a) : FIST;
+  const step3Left = negPart > 0 ? digitToFingers(negPart) : FIST;
+  const step3Right = posPart > 0 ? digitToFingers(posPart) : FIST;
 
   return wrapNum(result, [
     {
       left: FIST,
       right: FIST,
-      text: `Posisi awal hitung ${a} ${opStr} ${bStr}: kepalkan kedua tangan (0). Aturannya: tangan kanan mewakili nilai positif (+) dan tangan kiri mewakili nilai negatif (−).`,
+      text: `Posisi awal hitung ${a} ${opStr} ${bStr}: kepalkan kedua tangan (0). Mengapa tangan kanan positif (+) dan tangan kiri negatif (−)? Supaya kedua arah berlawanan terlihat jelas dan saling meniadakan satu pasang demi satu pasang.`,
       highlight: 'both',
       leftLabel: '0',
       rightLabel: '0',
@@ -1270,8 +1434,8 @@ export function solveIntegers(a: number, b: number, variant = 'add'): Solution {
       right: step2Right,
       text:
         a < 0
-          ? `Tunjukkan bilangan pertama ${a}: karena negatif, ${describeDigitAction(Math.min(9, Math.abs(a)), 'kiri')}.`
-          : `Tunjukkan bilangan pertama +${a}: karena positif, ${describeDigitAction(Math.min(9, a), 'kanan')}.`,
+          ? `Tunjukkan bilangan pertama ${a}: karena negatif, ${describeDigitAction(Math.abs(a), 'kiri')}.`
+          : `Tunjukkan bilangan pertama +${a}: karena positif, ${describeDigitAction(a, 'kanan')}.`,
       highlight: a < 0 ? 'left' : 'right',
       leftLabel: a < 0 ? a : '0',
       rightLabel: a >= 0 ? `+${a}` : '0',

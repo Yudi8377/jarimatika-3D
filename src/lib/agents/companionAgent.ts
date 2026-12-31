@@ -2,6 +2,7 @@ import { runCurriculumAgent, getLevelStudioClip } from './curriculumAgent';
 import { answerTechnicalQuestion, buildTutorStepNarration } from './tutorAgent';
 import { buildProsodySegments } from './prosodyAgent';
 import { buildMistakeAnalysis } from './mistakeCoach';
+import { parseMathQuestion } from './mathQuestionParser';
 import type {
   AgentContext,
   AgentTrace,
@@ -181,7 +182,36 @@ export async function askMultiAgentCompanion(
   const pace = options?.pace ?? 'calm';
   const q = question.toLowerCase().trim();
 
-  // Check emotional / breathing / progress intent first for Kak Nara
+  // 0. Explicit math question asked by user (e.g. "berapa hasil dari -10 +4", "38 + 31", "7 x 8", "sin 30"):
+  // Solve deterministically, explain why + step-by-step, AND return playable 3D hand animation!
+  const resolved = parseMathQuestion(question);
+  if (resolved) {
+    const segments = buildProsodySegments(resolved.explanationText, pace, diag.pace);
+    const traces: AgentTrace[] = [
+      { role: 'tutor', label: `Kak Raka · Hitung (${resolved.label} = ${resolved.answerDisplay})`, summary: 'Menjawab soal spesifik + menyiapkan animasi 3D' },
+      { role: 'companion', label: 'Kak Nara · Penjelasan Mengapa', summary: 'Menjelaskan alasan logis langkah demi langkah' },
+      { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen berjeda` },
+    ];
+    return {
+      message: {
+        id: makeId(),
+        speaker: 'nara',
+        agentLabel: `Kak Nara & Kak Raka · Jawab ${resolved.label}`,
+        text: resolved.explanationText,
+        timestamp: Date.now(),
+        traces,
+        resolvedQuestion: resolved,
+      },
+      narration: {
+        speaker: 'nara',
+        displayText: resolved.explanationText,
+        segments,
+        traces,
+      },
+    };
+  }
+
+  // Check emotional / breathing / progress intent next for Kak Nara
   if (
     q.includes('napas') ||
     q.includes('jeda') ||

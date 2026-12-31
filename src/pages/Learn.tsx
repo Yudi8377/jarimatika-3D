@@ -18,6 +18,7 @@ import { useSession, fetchProgress, fetchProfile, type ProgressRow } from '../li
 import { orchestrateStepTutorial } from '../lib/agents/companionAgent';
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
+import type { ResolvedMathQuestion } from '../lib/agents/mathQuestionParser';
 import type { AgentContext } from '../lib/agents/types';
 
 const ACCENT: Record<string, string> = {
@@ -560,6 +561,7 @@ export function Learn() {
   const [problem, setProblem] = useState(() =>
     initialLearnProblem(level.id, validOp, extraOps),
   );
+  const [customAsked, setCustomAsked] = useState<ResolvedMathQuestion | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [playbackNonce, setPlaybackNonce] = useState(0);
@@ -609,8 +611,11 @@ export function Learn() {
   }, [validOp, opId, level.id, extraOps, setOp]);
 
   const solution = useMemo(
-    () => solve(validOp, problem.a, problem.b, problem.variant, opDef?.templateKind),
-    [validOp, problem, opDef?.templateKind],
+    () =>
+      customAsked
+        ? customAsked.solution
+        : solve(validOp, problem.a, problem.b, problem.variant, opDef?.templateKind),
+    [customAsked, validOp, problem, opDef?.templateKind],
   );
 
   useEffect(() => () => voiceDirector.stop(), []);
@@ -682,6 +687,7 @@ export function Learn() {
   function startFreshProblem(nextProblem: { a: number; b: number; variant?: string }, targetOp = validOp) {
     voiceDirector.stop();
     const pose = defaultSandboxPose(targetOp);
+    setCustomAsked(null);
     setSandboxMode(false);
     setSandboxLeft(pose.left);
     setSandboxRight(pose.right);
@@ -689,6 +695,27 @@ export function Learn() {
     setIsPlaying(true);
     setPlaybackNonce((n) => n + 1);
     setProblem(nextProblem);
+  }
+
+  function handleApplyAskedQuestion(resolved: ResolvedMathQuestion, mode: 'load' | 'play') {
+    if (mode === 'load') {
+      suppressCleanupStopRef.current = true;
+    } else {
+      voiceDirector.stop();
+    }
+    const pose = defaultSandboxPose(resolved.opId);
+    setSandboxMode(false);
+    setSandboxLeft(pose.left);
+    setSandboxRight(pose.right);
+    setCustomAsked(resolved.isCustomSolution ? resolved : null);
+    setLevel(resolved.levelId);
+    setOp(resolved.opId);
+    setProblem(resolved.problem);
+    setStepIndex(0);
+    setIsPlaying(mode === 'play');
+    if (mode === 'play') {
+      setPlaybackNonce((n) => n + 1);
+    }
   }
 
   function newProblem() {
@@ -836,8 +863,9 @@ export function Learn() {
 
   const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
   const whyReasons = useMemo(() => getWhyFingerRule(validOp, opDef), [validOp, opDef]);
-  const problemText =
-    validOp === 'counting'
+  const problemText = customAsked
+    ? `${customAsked.label} = ?`
+    : validOp === 'counting'
       ? problem.variant === 'tens'
         ? 'Puluhan 10–100'
         : problem.variant === 'full100'
@@ -1577,6 +1605,7 @@ export function Learn() {
                 context={agentContext}
                 externalAutoVoice={!sandboxMode}
                 suppressAutoGuide={sandboxMode}
+                onApplyAskedQuestion={handleApplyAskedQuestion}
               />
             ) : (
               <StepPanel

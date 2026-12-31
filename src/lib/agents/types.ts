@@ -1,5 +1,6 @@
 import type { DynamicTemplateKind, Operation, PoseStep, Solution } from '../jarimatika';
 import type { ProgressRow } from '../auth';
+import type { ResolvedMathQuestion } from './mathQuestionParser';
 
 export type AgentRole = 'curriculum' | 'tutor' | 'companion' | 'prosody';
 
@@ -51,6 +52,7 @@ export interface CompanionMessage {
   studioClip?: string;
   timestamp: number;
   traces?: AgentTrace[];
+  resolvedQuestion?: ResolvedMathQuestion;
 }
 
 export interface AgentContext {
