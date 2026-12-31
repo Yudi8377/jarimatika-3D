@@ -16,6 +16,9 @@ interface SceneProps {
   rightTitle?: string;
   leftHighlight?: boolean;
   rightHighlight?: boolean;
+  interactive?: boolean;
+  onToggleLeftFinger?: (index: number) => void;
+  onToggleRightFinger?: (index: number) => void;
 }
 
 function detectWebGL(): boolean {
@@ -157,12 +160,12 @@ export function Scene3D({
   rightTitle = 'Tangan Kanan',
   leftHighlight,
   rightHighlight,
+  interactive = false,
+  onToggleLeftFinger,
+  onToggleRightFinger,
 }: SceneProps) {
   const [webglOk, setWebglOk] = useState(() => detectWebGL());
-  const [forceCanvas2D, setForceCanvas2D] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
-
-  const useWebGL = webglOk && !forceCanvas2D;
 
   const fallbackView = (
     <HandFallback2D
@@ -170,6 +173,9 @@ export function Scene3D({
       right={right}
       leftHighlight={leftHighlight}
       rightHighlight={rightHighlight}
+      interactive={interactive}
+      onToggleLeftFinger={onToggleLeftFinger}
+      onToggleRightFinger={onToggleRightFinger}
     />
   );
 
@@ -178,7 +184,7 @@ export function Scene3D({
       style={{ width: '100%', height: '100%', minHeight: 280 }}
       className="relative h-full w-full select-none overflow-hidden rounded-2xl bg-[#0b1220]"
     >
-      {useWebGL ? (
+      {webglOk ? (
         <CanvasErrorBoundary fallback={fallbackView}>
           <Canvas
             dpr={[1, 2]}
@@ -208,10 +214,21 @@ export function Scene3D({
             <directionalLight position={[0, 4.0, -7.0]} intensity={0.85} color="#ffd0a6" />
 
             <group position={[-1.72, 0.08, 0]}>
-              <Hand3D fingers={left} highlight={leftHighlight} />
+              <Hand3D
+                fingers={left}
+                highlight={leftHighlight}
+                interactive={interactive}
+                onToggleFinger={onToggleLeftFinger}
+              />
             </group>
             <group position={[1.72, 0.08, 0]}>
-              <Hand3D fingers={right} mirror highlight={rightHighlight} />
+              <Hand3D
+                fingers={right}
+                mirror
+                highlight={rightHighlight}
+                interactive={interactive}
+                onToggleFinger={onToggleRightFinger}
+              />
             </group>
 
             <SoftFloorShadow position={[-1.72, -1.52, 0]} highlight={leftHighlight} />
@@ -237,6 +254,14 @@ export function Scene3D({
           )}
         </div>
       </div>
+
+      {interactive && (
+        <div className="pointer-events-none absolute inset-x-0 top-2.5 flex justify-center">
+          <span className="rounded-full border border-cyan-400/40 bg-slate-900/80 px-3 py-0.5 text-[10px] font-semibold text-cyan-200 backdrop-blur sm:text-[11px]">
+            👆 Klik langsung jari 3D untuk menekuk / membuka
+          </span>
+        </div>
+      )}
 
       {/* Bottom Hand Role Captions */}
       <div className="pointer-events-none absolute inset-x-0 bottom-3 grid grid-cols-2 px-4">
@@ -269,8 +294,8 @@ export function Scene3D({
       </div>
 
       {/* Corner controls */}
-      <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
-        {useWebGL && (
+      {webglOk && (
+        <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setResetSignal((s) => s + 1)}
@@ -279,18 +304,8 @@ export function Scene3D({
           >
             ↺ Reset Kamera
           </button>
-        )}
-        {webglOk && (
-          <button
-            type="button"
-            onClick={() => setForceCanvas2D((v) => !v)}
-            className="rounded-lg bg-slate-900/75 px-2 py-1 text-[10px] font-medium text-slate-300 ring-1 ring-white/15 transition hover:bg-slate-800 hover:text-white"
-            title="Ganti mode render bila layar WebGL kosong di browser tertentu"
-          >
-            {forceCanvas2D ? '🧊 Mode WebGL 3D' : '🎨 Mode Alternatif'}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

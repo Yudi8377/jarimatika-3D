@@ -6,23 +6,65 @@ interface FallbackProps {
   right: FingerArray;
   leftHighlight?: boolean;
   rightHighlight?: boolean;
+  interactive?: boolean;
+  onToggleLeftFinger?: (index: number) => void;
+  onToggleRightFinger?: (index: number) => void;
+}
+
+interface FingerHitSegment {
+  hand: 'left' | 'right';
+  fingerIndex: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+function pointToSegmentDist(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
 // Anatomical Canvas 2D fallback renderer with soft skin shading, palmar creases,
-// finger webbing, articulated phalanx creases, and interactive 3D-like tilt.
+// finger webbing, articulated phalanx creases, interactive 3D-like tilt, and clickable fingers.
 export function HandFallback2D({
   left,
   right,
   leftHighlight,
   rightHighlight,
+  interactive = false,
+  onToggleLeftFinger,
+  onToggleRightFinger,
 }: FallbackProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const leftCurRef = useRef<number[]>(left.map((u) => (u ? 0 : 1)));
   const rightCurRef = useRef<number[]>(right.map((u) => (u ? 0 : 1)));
   const targetRef = useRef({ left, right, leftHighlight, rightHighlight });
-  const rotRef = useRef({ yaw: 0, pitch: 0, dragging: false, lastX: 0, lastY: 0 });
+  const rotRef = useRef({
+    yaw: 0,
+    pitch: 0,
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+  });
+  const hitSegsRef = useRef<FingerHitSegment[]>([]);
+  const interactiveRef = useRef({ interactive, onToggleLeftFinger, onToggleRightFinger });
 
   targetRef.current = { left, right, leftHighlight, rightHighlight };
+  interactiveRef.current = { interactive, onToggleLeftFinger, onToggleRightFinger };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -41,6 +83,9 @@ export function HandFallback2D({
       len: number,
       wBase: number,
       curl: number,
+      handSide: 'left' | 'right',
+      fingerIndex: number,
+      dprVal: number,
     ) {
       c.save();
       c.translate(bx, by);
@@ -51,6 +96,22 @@ export function HandFallback2D({
       const wMid = wBase * 0.88;
       const wTip = wBase * 0.72;
       const tipY = -projLen;
+
+      // Record CSS-pixel hit segment in canvas space for interactive clicking
+      if (typeof c.getTransform === 'function') {
+        const m = c.getTransform();
+        const x1 = m.e / dprVal;
+        const y1 = m.f / dprVal;
+        const p2 = m.transformPoint(new DOMPoint(0, tipY));
+        hitSegsRef.current.push({
+          hand: handSide,
+          fingerIndex,
+          x1,
+          y1,
+          x2: p2.x / dprVal,
+          y2: p2.y / dprVal,
+        });
+      }
 
       // Cast shadow on palm beneath curled finger
       if (curl > 0.2) {
@@ -133,6 +194,7 @@ export function HandFallback2D({
       highlight: boolean,
       yaw: number,
       pitch: number,
+      dprVal: number,
     ) {
       if (!ctx) return;
       ctx.save();
@@ -237,6 +299,7 @@ export function HandFallback2D({
       ctx.stroke();
 
       // Fingers: index, middle, ring, pinky
+      const handSide: 'left' | 'right' = mirror ? 'right' : 'left';
       const fingers = [
         { x: -32, y: -33, angle: -0.09, len: 68, w: 14 },
         { x: -11, y: -38, angle: -0.02, len: 76, w: 14.5 },
@@ -244,14 +307,25 @@ export function HandFallback2D({
         { x: 32, y: -25, angle: 0.13, len: 55, w: 12 },
       ];
       fingers.forEach((f, idx) => {
-        drawFingerSegment(ctx, f.x, f.y, f.angle, f.len, f.w, curls[idx + 1]);
+        drawFingerSegment(
+          ctx,
+          f.x,
+          f.y,
+          f.angle,
+          f.len,
+          f.w,
+          curls[idx + 1],
+          handSide,
+          idx + 1,
+          dprVal,
+        );
       });
 
       // Articulated Thumb (opposes across palm when curled)
       {
         const tCurl = curls[0];
         const angle = -0.72 + tCurl * 1.18;
-        drawFingerSegment(ctx, -43, 18, angle, 56, 16.5, tCurl * 0.38);
+        drawFingerSegment(ctx, -43, 18, angle, 56, 16.5, tCurl * 0.38, handSide, 0, dprVal);
       }
 
       ctx.restore();
@@ -272,6 +346,7 @@ export function HandFallback2D({
       }
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hitSegsRef.current = [];
 
       const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
       bg.addColorStop(0, '#16233d');
@@ -289,8 +364,8 @@ export function HandFallback2D({
       const floatY = Math.sin(now * 0.0018) * 3;
       const { yaw, pitch } = rotRef.current;
 
-      drawHand(w * 0.31, h * 0.54 + floatY, handScale, false, leftCurRef.current, Boolean(lh), yaw, pitch);
-      drawHand(w * 0.69, h * 0.54 - floatY, handScale, true, rightCurRef.current, Boolean(rh), yaw, pitch);
+      drawHand(w * 0.31, h * 0.54 + floatY, handScale, false, leftCurRef.current, Boolean(lh), yaw, pitch, dpr);
+      drawHand(w * 0.69, h * 0.54 - floatY, handScale, true, rightCurRef.current, Boolean(rh), yaw, pitch, dpr);
 
       rafId = requestAnimationFrame(render);
     }
@@ -299,27 +374,62 @@ export function HandFallback2D({
     return () => cancelAnimationFrame(rafId);
   }, []);
 
+  function findHitFinger(clientX: number, clientY: number): { hand: 'left' | 'right'; idx: number } | null {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    let best: { hand: 'left' | 'right'; idx: number; dist: number } | null = null;
+    for (const seg of hitSegsRef.current) {
+      const dist = pointToSegmentDist(px, py, seg.x1, seg.y1, seg.x2, seg.y2);
+      if (dist <= 22 && (!best || dist < best.dist)) {
+        best = { hand: seg.hand, idx: seg.fingerIndex, dist };
+      }
+    }
+    return best ? { hand: best.hand, idx: best.idx } : null;
+  }
+
   return (
     <canvas
       ref={canvasRef}
       style={{ width: '100%', height: '100%', display: 'block' }}
-      className="h-full w-full cursor-grab active:cursor-grabbing"
+      className={`h-full w-full ${interactive ? 'cursor-pointer' : 'cursor-grab'} active:cursor-grabbing`}
       onPointerDown={(e) => {
         rotRef.current.dragging = true;
+        rotRef.current.startX = e.clientX;
+        rotRef.current.startY = e.clientY;
         rotRef.current.lastX = e.clientX;
         rotRef.current.lastY = e.clientY;
       }}
       onPointerMove={(e) => {
-        if (!rotRef.current.dragging) return;
-        const dx = (e.clientX - rotRef.current.lastX) * 0.008;
-        const dy = (e.clientY - rotRef.current.lastY) * 0.008;
-        rotRef.current.yaw = Math.max(-0.9, Math.min(0.9, rotRef.current.yaw + dx));
-        rotRef.current.pitch = Math.max(-0.6, Math.min(0.6, rotRef.current.pitch + dy));
-        rotRef.current.lastX = e.clientX;
-        rotRef.current.lastY = e.clientY;
+        if (rotRef.current.dragging) {
+          const dx = (e.clientX - rotRef.current.lastX) * 0.008;
+          const dy = (e.clientY - rotRef.current.lastY) * 0.008;
+          rotRef.current.yaw = Math.max(-0.9, Math.min(0.9, rotRef.current.yaw + dx));
+          rotRef.current.pitch = Math.max(-0.6, Math.min(0.6, rotRef.current.pitch + dy));
+          rotRef.current.lastX = e.clientX;
+          rotRef.current.lastY = e.clientY;
+          return;
+        }
+        if (interactiveRef.current.interactive && canvasRef.current) {
+          const hit = findHitFinger(e.clientX, e.clientY);
+          canvasRef.current.style.cursor = hit ? 'pointer' : 'grab';
+        }
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
+        const moved = Math.hypot(
+          e.clientX - rotRef.current.startX,
+          e.clientY - rotRef.current.startY,
+        );
         rotRef.current.dragging = false;
+        if (interactiveRef.current.interactive && moved < 8) {
+          const hit = findHitFinger(e.clientX, e.clientY);
+          if (hit) {
+            if (hit.hand === 'left') interactiveRef.current.onToggleLeftFinger?.(hit.idx);
+            else interactiveRef.current.onToggleRightFinger?.(hit.idx);
+          }
+        }
       }}
       onPointerLeave={() => {
         rotRef.current.dragging = false;

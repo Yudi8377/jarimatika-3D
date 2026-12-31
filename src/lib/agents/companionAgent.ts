@@ -1,6 +1,7 @@
 import { runCurriculumAgent, getLevelStudioClip } from './curriculumAgent';
 import { answerTechnicalQuestion, buildTutorStepNarration } from './tutorAgent';
 import { buildProsodySegments } from './prosodyAgent';
+import { buildMistakeAnalysis } from './mistakeCoach';
 import type {
   AgentContext,
   AgentTrace,
@@ -55,6 +56,8 @@ export function createCompanionWelcome(ctx: AgentContext): CompanionMessage {
 export function createPracticeReaction(
   ctx: AgentContext,
   isCorrect: boolean,
+  chosenText?: string,
+  analysisOverride?: ReturnType<typeof buildMistakeAnalysis>,
 ): CompanionMessage {
   const diag = runCurriculumAgent(ctx);
 
@@ -78,21 +81,33 @@ export function createPracticeReaction(
     };
   }
 
-  const text =
+  const analysis =
+    analysisOverride ??
+    buildMistakeAnalysis(
+      ctx.opId,
+      ctx.levelId,
+      ctx.problem,
+      ctx.solution,
+      chosenText ?? ctx.chosenAnswer ?? '',
+      false,
+    );
+
+  const opener =
     ctx.streakWrong >= 2
-      ? `Tidak apa-apa kalau masih keliru. Tarik napas sebentar ya... Kita pelankan temponya dan lihat langkah Kak Raka di sebelah kanan pelan-pelan.`
-      : `Belum tepat, tidak apa-apa kok. Belajar memang butuh proses. Ayo kita perhatikan formasi jarinya bersama Kak Raka.`;
+      ? 'Tidak apa-apa kalau masih keliru, tarik napas pelan dulu ya.'
+      : 'Belum tepat, tidak apa-apa kok.';
+
+  const text = `${opener} ${analysis.diagnosis} ${analysis.memoryTrick}`;
 
   return {
     id: makeId(),
     speaker: 'nara',
-    agentLabel: 'Kak Nara · Dukungan',
+    agentLabel: 'Kak Nara · Analisis & Trik',
     text,
-    studioClip: '/audio/nara-encourage.mp3',
     timestamp: Date.now(),
     traces: [
-      { role: 'companion', label: 'Kak Nara', summary: 'Menenangkan & menyemangati' },
-      { role: 'tutor', label: 'Kak Raka', summary: 'Menyiapkan bedah langkah 3D' },
+      { role: 'companion', label: 'Kak Nara', summary: 'Menenangkan & menganalisis kesalahan' },
+      { role: 'tutor', label: 'Kak Raka', summary: 'Menyiapkan pembahasan 3D + trik serupa' },
     ],
   };
 }

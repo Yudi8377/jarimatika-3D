@@ -74,11 +74,11 @@ export interface LicenseRecord {
   license_key: string;
   holder_name: string;
   holder_email: string;
-  plan: 'Gratis' | 'Siswa Pro' | 'Sekolah' | 'Enterprise';
+  plan: 'Trial' | 'Gratis' | 'Siswa Pro' | 'Sekolah' | 'Enterprise';
   education_levels: string[];
   max_seats: number;
   used_seats: number;
-  status: 'Active' | 'Suspended' | 'Expired';
+  status: 'Active' | 'Trial' | 'Suspended' | 'Expired';
   expires_at: string;
   entitlements: string[];
   created_at: string;
@@ -390,6 +390,20 @@ function createDefaultSandbox(): EnterpriseSnapshot {
         expires_at: '2027-12-22',
         entitlements: ['3d_hands', 'ai_companion', 'parent_report'],
         created_at: '2026-12-22T14:20:00Z',
+      },
+      {
+        id: 'lic-4',
+        license_key: 'JRM-TRL-2026-SDDEMO',
+        holder_name: 'Sekolah Uji Coba SD/PAUD (Trial 30 Hari)',
+        holder_email: 'trial-sd@jarimatika3d.id',
+        plan: 'Trial',
+        education_levels: ['paud', 'sd'],
+        max_seats: 30,
+        used_seats: 2,
+        status: 'Trial',
+        expires_at: '2027-01-29',
+        entitlements: ['3d_hands', 'ai_companion', 'curriculum_pro', 'parent_report'],
+        created_at: '2026-12-30T03:00:00Z',
       },
     ],
     employees: [
@@ -721,9 +735,11 @@ export function generateLicenseKey(plan: LicenseRecord['plan']): string {
       ? 'JRM-ENT'
       : plan === 'Sekolah'
         ? 'JRM-SCH'
-        : plan === 'Siswa Pro'
-          ? 'JRM-PRO'
-          : 'JRM-FRE';
+        : plan === 'Trial'
+          ? 'JRM-TRL'
+          : plan === 'Siswa Pro'
+            ? 'JRM-PRO'
+            : 'JRM-FRE';
   const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
   return `${prefix}-2026-${rand}`;
 }

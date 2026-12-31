@@ -60,7 +60,25 @@ jobs:
 
       - name: Wait if legacy branch pages build is running concurrently
         if: github.ref_name != 'main'
-        run: sleep 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Checking whether legacy branch Pages build is active for ${{ github.sha }}..."
+          for i in $(seq 1 30); do
+            STATUS=$(gh api "/repos/${{ github.repository }}/pages/builds/latest" --jq '.status' 2>/dev/null || echo "unknown")
+            COMMIT=$(gh api "/repos/${{ github.repository }}/pages/builds/latest" --jq '.commit' 2>/dev/null || echo "")
+            echo "Poll $i: status=$STATUS commit=$COMMIT"
+            if [ "$STATUS" = "built" ] && [ "$COMMIT" = "${{ github.sha }}" ]; then
+              echo "Legacy build finished for ${{ github.sha }}; waiting 15s for legacy deployment queue to settle..."
+              sleep 15
+              exit 0
+            fi
+            if [ "$STATUS" = "unknown" ] && [ "$i" -ge 15 ]; then
+              echo "Pages build API unavailable; waited 75s safeguard."
+              exit 0
+            fi
+            sleep 5
+          done
 
       - id: deployment
         uses: actions/deploy-pages@v4

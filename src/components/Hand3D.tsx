@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -154,9 +154,17 @@ interface HandProps {
   mirror?: boolean;
   color?: string;
   highlight?: boolean;
+  interactive?: boolean;
+  onToggleFinger?: (index: number) => void;
 }
 
-export function Hand3D({ fingers, mirror = false, highlight }: HandProps) {
+export function Hand3D({
+  fingers,
+  mirror = false,
+  highlight,
+  interactive = false,
+  onToggleFinger,
+}: HandProps) {
   const side: 'left' | 'right' = mirror ? 'right' : 'left';
   const [template, setTemplate] = useState<LoadedHandTemplate | null>(
     () => TEMPLATE_RESOLVED.get(side) ?? null,
@@ -164,6 +172,8 @@ export function Hand3D({ fingers, mirror = false, highlight }: HandProps) {
   const floatRef = useRef<THREE.Group>(null!);
   const curlsRef = useRef<number[]>(fingers.map((up) => (up ? 0 : 1)));
   const materialRef = useRef<THREE.MeshPhysicalMaterial | null>(null);
+  const [hoveredFinger, setHoveredFinger] = useState<number | null>(null);
+  const { gl } = useThree();
 
   useEffect(() => {
     let active = true;
@@ -213,7 +223,60 @@ export function Hand3D({ fingers, mirror = false, highlight }: HandProps) {
       if (child.name) boneMap.set(child.name, child);
     });
 
-    return { obj, boneMap, restQuats: template.restQuats };
+    // Attach bone-synced finger hitboxes & hover fingertip indicator orbs for direct 3D clicking
+    const hitMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      colorWrite: false,
+    });
+    const fingerGeo = new THREE.SphereGeometry(0.011, 8, 8);
+    const thumbGeo = new THREE.SphereGeometry(0.014, 8, 8);
+    const hoverGeo = new THREE.SphereGeometry(0.013, 12, 12);
+    const hitboxes: THREE.Mesh[] = [];
+    const hoverOrbs: THREE.Mesh[] = [];
+
+    FINGER_CHAINS.forEach((chain, fingerIndex) => {
+      const geo = fingerIndex === 0 ? thumbGeo : fingerGeo;
+      // Start at index 1 to skip 'wrist' (thumb starts at thumb-metacarpal)
+      for (let k = fingerIndex === 0 ? 1 : 2; k < chain.length; k++) {
+        const bone = boneMap.get(chain[k]);
+        if (!bone) continue;
+        const hitMesh = new THREE.Mesh(geo, hitMat);
+        hitMesh.userData = { fingerIndex };
+        hitMesh.renderOrder = -1;
+        bone.add(hitMesh);
+        hitboxes.push(hitMesh);
+
+        // Add midway sphere toward child bone so finger shafts have zero click gaps
+        if (k + 1 < chain.length) {
+          const nextBone = boneMap.get(chain[k + 1]);
+          if (nextBone) {
+            const midMesh = new THREE.Mesh(geo, hitMat);
+            midMesh.position.copy(nextBone.position).multiplyScalar(0.5);
+            midMesh.userData = { fingerIndex };
+            midMesh.renderOrder = -1;
+            bone.add(midMesh);
+            hitboxes.push(midMesh);
+          }
+        }
+      }
+
+      const tipBone = boneMap.get(chain[chain.length - 1]);
+      const orbMat = new THREE.MeshBasicMaterial({
+        color: '#38bdf8',
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+      });
+      const orb = new THREE.Mesh(hoverGeo, orbMat);
+      orb.visible = false;
+      orb.raycast = () => {};
+      if (tipBone) tipBone.add(orb);
+      hoverOrbs.push(orb);
+    });
+
+    return { obj, boneMap, restQuats: template.restQuats, hitboxes, hoverOrbs };
   }, [template]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Update highlight without rebuilding skeleton clone
@@ -222,6 +285,27 @@ export function Hand3D({ fingers, mirror = false, highlight }: HandProps) {
       materialRef.current.emissiveIntensity = highlight ? 0.11 : 0.0;
     }
   }, [highlight]);
+
+  // Sync hitbox & hover orb visibility with interactive mode
+  useEffect(() => {
+    if (!cloned) return;
+    cloned.hitboxes.forEach((m) => {
+      m.visible = interactive;
+    });
+    cloned.hoverOrbs.forEach((orb, idx) => {
+      orb.visible = interactive && hoveredFinger === idx;
+    });
+  }, [cloned, interactive, hoveredFinger]);
+
+  useEffect(() => {
+    if (!interactive) {
+      setHoveredFinger(null);
+      gl.domElement.style.cursor = 'auto';
+    }
+    return () => {
+      gl.domElement.style.cursor = 'auto';
+    };
+  }, [interactive, gl]);
 
   const baseQuat = useMemo(() => getBaseQuaternion(mirror), [mirror]);
 
@@ -312,11 +396,52 @@ export function Hand3D({ fingers, mirror = false, highlight }: HandProps) {
     });
   });
 
+  const findFingerHit = (e: ThreeEvent<PointerEvent | MouseEvent>): number | null => {
+    for (const hit of e.intersections) {
+      const fi = hit.object?.userData?.fingerIndex;
+      if (typeof fi === 'number') return fi;
+    }
+    return null;
+  };
+
   if (!cloned) return null;
 
   return (
     <group ref={floatRef} position={[0, -0.48, 0.22]}>
-      <primitive object={cloned.obj} quaternion={baseQuat} scale={15.5} />
+      <primitive
+        object={cloned.obj}
+        quaternion={baseQuat}
+        scale={15.5}
+        onPointerMove={
+          interactive
+            ? (e: ThreeEvent<PointerEvent>) => {
+                const fi = findFingerHit(e);
+                if (fi !== hoveredFinger) setHoveredFinger(fi);
+                gl.domElement.style.cursor = fi !== null ? 'pointer' : 'grab';
+              }
+            : undefined
+        }
+        onPointerOut={
+          interactive
+            ? () => {
+                setHoveredFinger(null);
+                gl.domElement.style.cursor = 'auto';
+              }
+            : undefined
+        }
+        onClick={
+          interactive && onToggleFinger
+            ? (e: ThreeEvent<MouseEvent>) => {
+                if (e.delta > 8) return;
+                const fi = findFingerHit(e);
+                if (fi !== null) {
+                  e.stopPropagation();
+                  onToggleFinger(fi);
+                }
+              }
+            : undefined
+        }
+      />
     </group>
   );
 }

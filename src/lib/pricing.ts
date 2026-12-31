@@ -79,7 +79,7 @@ export const DEFAULT_PRICING_PLANS: PricingPlan[] = [
     max_seats: 1,
     cogs_ai_monthly_idr: 0,
     ppn_included: true,
-    features: ['Tangan 3D interaktif', 'Berhitung 1–10 & 1 operasi dasar', 'Audio Studio Kak Nara & Raka'],
+    features: ['Tangan 3D interaktif', 'Berhitung 1–100 & 1 operasi dasar', 'Audio Studio Kak Nara & Raka'],
     is_active: true,
     sort_order: 1,
   },
