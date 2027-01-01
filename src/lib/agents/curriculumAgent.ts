@@ -42,7 +42,13 @@ export function getMethodStudioClip(opId: Operation): string {
     case 'fraction_percent':
     case 'angle_classify':
     case 'ai_percent_discount':
+    case 'mixed_expression':
       return '/audio/raka-method-sd-lanjutan.mp3';
+    case 'jarimatika_advanced':
+      return '/audio/raka-method-mult11-20.mp3';
+    case 'binary_finger':
+    case 'divisibility_mental':
+      return '/audio/raka-method-smp.mp3';
     default:
       return '/audio/raka-method-satuan.mp3';
   }

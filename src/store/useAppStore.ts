@@ -13,9 +13,11 @@ import {
   fetchKnowledgeEntries,
   loadLocalCustomKnowledge,
   mergeKnowledgeEntries,
+  setKnowledgeReleaseStatus,
   toggleKnowledgeEntryActive,
   upsertKnowledgeEntry,
   type KnowledgeEntry,
+  type KnowledgeReleaseStatus,
 } from '../lib/agents/knowledgeBase';
 import {
   DEFAULT_CMS_FEATURES,
@@ -60,6 +62,12 @@ interface AppState {
   toggleKnowledgeActive: (
     slug: string,
     isActive: boolean,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  releaseKnowledgeEntry: (
+    slug: string,
+    releaseStatus: KnowledgeReleaseStatus,
+    isActive: boolean,
+    promotedModuleSlug?: string,
   ) => Promise<{ ok: boolean; error?: string }>;
   removeKnowledgeEntry: (slug: string) => Promise<{ ok: boolean; error?: string }>;
   syncCmsConfig: () => Promise<void>;
@@ -116,6 +124,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   toggleKnowledgeActive: async (slug, isActive) => {
     const res = await toggleKnowledgeEntryActive(slug, isActive);
+    const kb = await fetchKnowledgeEntries(true, get().dynamicModules);
+    set({ knowledgeBase: kb });
+    return res;
+  },
+  releaseKnowledgeEntry: async (slug, releaseStatus, isActive, promotedModuleSlug) => {
+    const res = await setKnowledgeReleaseStatus(slug, releaseStatus, isActive, promotedModuleSlug);
     const kb = await fetchKnowledgeEntries(true, get().dynamicModules);
     set({ knowledgeBase: kb });
     return res;

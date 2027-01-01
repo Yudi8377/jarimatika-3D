@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LEVELS } from '../../lib/levels';
 import {
+  ADMIN_PROMOTABLE_TEMPLATES,
   RECOMMENDED_CURRICULUM_UPDATES,
   type DynamicCurriculumModule,
 } from '../../lib/agents/curriculumUpdaterAgent';
@@ -13,13 +14,7 @@ interface Props {
   onAddModule: (mod: DynamicCurriculumModule) => Promise<void>;
 }
 
-const TEMPLATE_META: Array<{ id: DynamicTemplateKind; label: string }> = [
-  { id: 'radian_deg', label: 'Konversi Derajat ↔ Radian (Fase E–F)' },
-  { id: 'limit_poly', label: 'Limit Fungsi Aljabar (Fase F)' },
-  { id: 'factorial_perm', label: 'Faktorial & Kombinatorika (Fase F)' },
-  { id: 'arith_seq', label: 'Barisan Aritmetika Suku ke-n (Fase D–E)' },
-  { id: 'percent_discount', label: 'Diskon & Aritmatika Sosial (Fase C–D)' },
-];
+const TEMPLATE_META = ADMIN_PROMOTABLE_TEMPLATES.map((t) => ({ id: t.id, label: t.label }));
 
 export function AdminCurriculumOps({ dynamicModules, onAddModule }: Props) {
   const [label, setLabel] = useState('');
@@ -27,7 +22,7 @@ export function AdminCurriculumOps({ dynamicModules, onAddModule }: Props) {
   const [fase, setFase] = useState('Fase E');
   const [element, setElement] = useState('Aljabar & Bilangan');
   const [hint, setHint] = useState('');
-  const [templateKind, setTemplateKind] = useState<DynamicTemplateKind>('arith_seq');
+  const [templateKind, setTemplateKind] = useState<DynamicTemplateKind>('mixed_expression');
   const [levelIds, setLevelIds] = useState<string[]>(['sma', 'umum']);
   const [previewSample, setPreviewSample] = useState<{
     opId: string;
@@ -95,13 +90,13 @@ export function AdminCurriculumOps({ dynamicModules, onAddModule }: Props) {
                 required
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="Nama operasi (mis. Deret Aritmatika / Diskon)"
+                placeholder="Nama operasi (mis. Operasi Bertingkat / Jari Biner)"
                 className="rounded-lg border border-slate-600 bg-slate-900/70 px-3 py-2 text-xs text-white"
               />
               <input
                 value={symbol}
                 onChange={(e) => setSymbol(e.target.value)}
-                placeholder="Simbol (∑, π, lim, n!)"
+                placeholder="Simbol (∑, π, lim, ±×÷, 01₂)"
                 className="rounded-lg border border-slate-600 bg-slate-900/70 px-3 py-2 text-xs text-white"
               />
               <select
@@ -231,8 +226,8 @@ export function AdminCurriculumOps({ dynamicModules, onAddModule }: Props) {
             <Scene3D
               left={lastStep.left}
               right={lastStep.right}
-              leftLabel="Kiri"
-              rightLabel="Kanan"
+              leftLabel={lastStep.leftLabel ?? 'Kiri'}
+              rightLabel={lastStep.rightLabel ?? 'Kanan'}
               leftTitle={previewSample.title}
               rightTitle={sol.answerDisplay}
               leftHighlight
@@ -257,6 +252,36 @@ export function AdminCurriculumOps({ dynamicModules, onAddModule }: Props) {
                 {op.symbol} {op.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() =>
+                setPreviewSample({
+                  opId: 'mixed_expression',
+                  templateKind: 'mixed_expression',
+                  a: 74,
+                  b: 23,
+                  title: 'KABATAKU −74 + 23 × 4/5',
+                })
+              }
+              className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-200 hover:bg-amber-500/20"
+            >
+              ±×÷ −74 + 23 × 4/5
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setPreviewSample({
+                  opId: 'binary_finger',
+                  templateKind: 'binary_finger',
+                  a: 42,
+                  b: 0,
+                  title: 'Jari Biner (42)',
+                })
+              }
+              className="rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/20"
+            >
+              01₂ Biner 42
+            </button>
           </div>
         </div>
       </div>

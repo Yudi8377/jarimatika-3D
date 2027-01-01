@@ -1,6 +1,7 @@
 import { formatIDR } from '../../lib/rbac';
 import type { EnterpriseSnapshot } from '../../lib/enterpriseStore';
 import type { DynamicCurriculumModule } from '../../lib/agents/curriculumUpdaterAgent';
+import type { KnowledgeEntry } from '../../lib/agents/knowledgeBase';
 import { LEVELS } from '../../lib/levels';
 
 export type AdminTabId =
@@ -19,10 +20,11 @@ export type AdminTabId =
 interface Props {
   snapshot: EnterpriseSnapshot;
   dynamicModules: DynamicCurriculumModule[];
+  knowledgeBase?: KnowledgeEntry[];
   onNavigate: (tab: AdminTabId) => void;
 }
 
-export function AdminOverview({ snapshot, dynamicModules, onNavigate }: Props) {
+export function AdminOverview({ snapshot, dynamicModules, knowledgeBase = [], onNavigate }: Props) {
   const totalRevenue = snapshot.accounting
     .filter((t) => t.tx_type === 'Revenue')
     .reduce((acc, t) => acc + t.amount_idr, 0);
@@ -40,6 +42,9 @@ export function AdminOverview({ snapshot, dynamicModules, onNavigate }: Props) {
   const activeEmployees = snapshot.employees.filter((e) => e.status === 'Active').length;
   const latestRelease = snapshot.releases.find((r) => r.status === 'Published') ?? snapshot.releases[0];
   const builtInOpsCount = LEVELS.reduce((s, l) => s + l.operations.length, 0);
+  const kbPublished = knowledgeBase.filter((k) => k.is_active && (k.release_status ?? 'published') === 'published').length;
+  const kbVault = knowledgeBase.filter((k) => k.release_status === 'vault_treasure').length;
+  const kbRequests = knowledgeBase.filter((k) => Boolean(k.module_requested)).length;
 
   return (
     <div className="space-y-6">
@@ -139,6 +144,13 @@ export function AdminOverview({ snapshot, dynamicModules, onNavigate }: Props) {
               stat={`${activeLicenses.length} Kunci Aktif`}
               desc="Terbitkan kode lisensi sekolah, kuota kursi, & hak fitur."
               onClick={() => onNavigate('licenses')}
+            />
+            <ModuleTile
+              icon="🧠"
+              title="Brankas & Pengetahuan AI"
+              stat={`${kbPublished} Publik · ${kbVault} Brankas${kbRequests ? ` · ${kbRequests} Request` : ''}`}
+              desc="Kelola 28 skenario lanjutan, tangkapan otonom AI, & promosi ke Modul 3D."
+              onClick={() => onNavigate('knowledge')}
             />
           </div>
         </div>

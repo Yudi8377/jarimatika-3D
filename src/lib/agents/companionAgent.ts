@@ -7,8 +7,10 @@ import {
   BASE_JARIMATIKA_KNOWLEDGE,
   buildKnowledgeDigestForCloud,
   buildKnowledgeOverviewAnswer,
+  captureAutonomousKnowledge,
   isKnowledgeInventoryQuestion,
   searchKnowledgeBase,
+  searchTreasureVault,
 } from './knowledgeBase';
 import type {
   AgentContext,
@@ -16,6 +18,7 @@ import type {
   CloudAIConfig,
   CompanionMessage,
   NaturalNarration,
+  VaultCaptureMeta,
   VoicePace,
 } from './types';
 
@@ -132,7 +135,13 @@ async function tryEdgeCompanionChat(
   question: string,
   ctx: AgentContext,
   cloudConfig?: CloudAIConfig,
-): Promise<{ text: string; speaker: 'nara' | 'raka'; engine?: string; studioClip?: string } | null> {
+): Promise<{
+  text: string;
+  speaker: 'nara' | 'raka';
+  engine?: string;
+  studioClip?: string;
+  vaultCapture?: VaultCaptureMeta;
+} | null> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
   if (!supabaseUrl || !supabaseKey) return null;
@@ -180,6 +189,10 @@ async function tryEdgeCompanionChat(
       speaker: data.speaker === 'raka' ? 'raka' : 'nara',
       engine: typeof data.engine === 'string' ? data.engine : 'jarimatika-supabase-cloud',
       studioClip: typeof data.studioClip === 'string' ? data.studioClip : undefined,
+      vaultCapture:
+        data.vaultCapture && typeof data.vaultCapture === 'object'
+          ? (data.vaultCapture as VaultCaptureMeta)
+          : undefined,
     };
   } catch {
     return null;
@@ -195,14 +208,62 @@ export async function askMultiAgentCompanion(
   const pace = options?.pace ?? 'calm';
   const q = question.toLowerCase().trim();
 
-  // 0. Explicit math question asked by user (e.g. "berapa hasil dari -10 +4", "38 + 31", "7 x 8", "sin 30"):
-  // Solve deterministically, explain why + step-by-step, AND return playable 3D hand animation!
+  // 0. Explicit math question asked by user (e.g. "-74 + 23 x 4/5", "berapa hasil dari -10 +4", "biner 42", "sin 30"):
+  // Solve deterministically, explain why + step-by-step, capture Vault if out-of-module, AND return playable 3D animation!
   const resolved = parseMathQuestion(question);
   if (resolved) {
+    let vaultCapture: VaultCaptureMeta | undefined;
+    if (resolved.isOutOfModule && resolved.captureCandidate) {
+      const cand = resolved.captureCandidate;
+      const capRes = await captureAutonomousKnowledge({
+        slug: cand.slug,
+        existingVaultSlug: cand.existingVaultSlug,
+        title: cand.title,
+        answerSummary: cand.summary,
+        whyExplanation: cand.whyExplanation,
+        stepByStepGuide: cand.stepGuide,
+        question,
+        formulaNotation: cand.formulaNotation,
+        suggestedTemplate: cand.suggestedTemplate,
+        keywords: cand.keywords,
+        levelIds: [resolved.levelId],
+        operationId: resolved.opId,
+      });
+      vaultCapture = {
+        slug: capRes.slug || cand.slug,
+        title: cand.title,
+        isNew: capRes.created,
+        isOutOfModule: true,
+        releaseStatus: 'vault_treasure',
+        moduleRequested: false,
+        requestCount: capRes.requestCount,
+        suggestedTemplate: cand.suggestedTemplate,
+        formulaNotation: cand.formulaNotation,
+        sampleQuestion: question,
+      };
+    }
+
     const segments = buildProsodySegments(resolved.explanationText, pace, diag.pace);
     const traces: AgentTrace[] = [
-      { role: 'tutor', label: `Kak Raka · Hitung (${resolved.label} = ${resolved.answerDisplay})`, summary: 'Menjawab soal spesifik + menyiapkan animasi 3D' },
-      { role: 'companion', label: 'Kak Nara · Penjelasan Mengapa', summary: 'Menjelaskan alasan logis langkah demi langkah' },
+      {
+        role: 'tutor',
+        label: `Kak Raka · Hitung (${resolved.label} = ${resolved.answerDisplay})`,
+        summary: 'Menjawab soal spesifik + menyiapkan animasi 3D',
+      },
+      {
+        role: 'companion',
+        label: 'Kak Nara · Penjelasan Mengapa',
+        summary: 'Menjelaskan alasan logis langkah demi langkah',
+      },
+      ...(vaultCapture
+        ? [
+            {
+              role: 'knowledge' as const,
+              label: 'Brankas Pakar · Di Luar Modul',
+              summary: 'Tercatat otomatis di Database untuk evaluasi Admin',
+            },
+          ]
+        : []),
       { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen berjeda` },
     ];
     return {
@@ -214,6 +275,7 @@ export async function askMultiAgentCompanion(
         timestamp: Date.now(),
         traces,
         resolvedQuestion: resolved,
+        vaultCapture,
       },
       narration: {
         speaker: 'nara',
@@ -371,6 +433,15 @@ export async function askMultiAgentCompanion(
           label: `${cloudReply.speaker === 'raka' ? 'Kak Raka' : 'Kak Nara'} (${engineLabel})`,
           summary: 'Respons multi-agen cloud',
         },
+        ...(cloudReply.vaultCapture?.isOutOfModule
+          ? [
+              {
+                role: 'knowledge' as const,
+                label: 'Brankas Pakar · Tercatat Otonom',
+                summary: cloudReply.vaultCapture.title,
+              },
+            ]
+          : []),
         { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen berjeda` },
       ];
       return {
@@ -385,6 +456,7 @@ export async function askMultiAgentCompanion(
           studioClip: cloudReply.studioClip,
           timestamp: Date.now(),
           traces,
+          vaultCapture: cloudReply.vaultCapture,
         },
         narration: {
           speaker: cloudReply.speaker,
@@ -397,8 +469,71 @@ export async function askMultiAgentCompanion(
     }
   }
 
-  // Collaborative local multi-agent reasoning: Tutor explains math, Companion adds gentle framing
+  // Collaborative local multi-agent reasoning: Tutor explains math (including private Treasure Vault), Companion adds gentle framing
   const tutorAns = answerTechnicalQuestion(question, ctx, diag);
+  let localVaultCapture: VaultCaptureMeta | undefined;
+  if (tutorAns.matchedVaultEntry) {
+    const v = tutorAns.matchedVaultEntry;
+    const capRes = await captureAutonomousKnowledge({
+      slug: v.slug,
+      existingVaultSlug: v.slug,
+      title: v.title,
+      answerSummary: v.answer_summary,
+      whyExplanation: v.why_explanation,
+      stepByStepGuide: v.step_by_step_guide,
+      question,
+      formulaNotation: v.formula_notation,
+      suggestedTemplate: v.suggested_template ?? 'jarimatika_advanced',
+      keywords: v.keywords,
+      levelIds: v.level_ids,
+      operationId: v.operation_id ?? ctx.opId,
+    });
+    localVaultCapture = {
+      slug: capRes.slug || v.slug,
+      title: v.title,
+      isNew: capRes.created,
+      isOutOfModule: true,
+      releaseStatus: 'vault_treasure',
+      moduleRequested: Boolean(v.module_requested),
+      requestCount: capRes.requestCount,
+      suggestedTemplate: v.suggested_template ?? 'jarimatika_advanced',
+      formulaNotation: v.formula_notation,
+      sampleQuestion: question,
+    };
+  } else {
+    // Also double-check Vault in case answerTechnicalQuestion hit a generic fallback for an advanced term
+    const fallbackVault = searchTreasureVault(question, ctx.opId, ctx.levelId);
+    if (fallbackVault) {
+      const v = fallbackVault.entry;
+      const capRes = await captureAutonomousKnowledge({
+        slug: v.slug,
+        existingVaultSlug: v.slug,
+        title: v.title,
+        answerSummary: v.answer_summary,
+        whyExplanation: v.why_explanation,
+        stepByStepGuide: v.step_by_step_guide,
+        question,
+        formulaNotation: v.formula_notation,
+        suggestedTemplate: v.suggested_template ?? 'jarimatika_advanced',
+        keywords: v.keywords,
+        levelIds: v.level_ids,
+        operationId: v.operation_id ?? ctx.opId,
+      });
+      localVaultCapture = {
+        slug: v.slug,
+        title: v.title,
+        isNew: capRes.created,
+        isOutOfModule: true,
+        releaseStatus: 'vault_treasure',
+        moduleRequested: Boolean(v.module_requested),
+        requestCount: capRes.requestCount,
+        suggestedTemplate: v.suggested_template ?? 'jarimatika_advanced',
+        formulaNotation: v.formula_notation,
+        sampleQuestion: question,
+      };
+    }
+  }
+
   const companionWrap =
     diag.pace === 'gentle'
       ? `${tutorAns.text} Pelan-pelan saja ya, tidak usah terburu-buru.`
@@ -418,6 +553,15 @@ export async function askMultiAgentCompanion(
           },
         ]
       : []),
+    ...(localVaultCapture
+      ? [
+          {
+            role: 'knowledge' as const,
+            label: 'Brankas Pakar · Di Luar Modul',
+            summary: `${localVaultCapture.title} (tercatat otomatis ke Database)`,
+          },
+        ]
+      : []),
     { role: 'curriculum', label: 'Agen Kurikulum', summary: `Jenjang ${ctx.levelName} (${diag.pace})` },
     { role: 'tutor', label: 'Kak Raka · Tutor 3D', summary: 'Menjelaskan logika formasi jari' },
     { role: 'companion', label: 'Kak Nara', summary: 'Menyesuaikan nada lembut & membimbing' },
@@ -427,15 +571,16 @@ export async function askMultiAgentCompanion(
   return {
     message: {
       id: makeId(),
-      speaker: 'raka',
-      agentLabel: 'Kak Raka & Kak Nara',
+      speaker: localVaultCapture ? 'nara' : 'raka',
+      agentLabel: localVaultCapture ? 'Kak Nara & Kak Raka · Brankas Pakar' : 'Kak Raka & Kak Nara',
       text: companionWrap,
       studioClip: tutorAns.studioClip,
       timestamp: Date.now(),
       traces,
+      vaultCapture: localVaultCapture,
     },
     narration: {
-      speaker: 'raka',
+      speaker: localVaultCapture ? 'nara' : 'raka',
       displayText: companionWrap,
       studioClip: tutorAns.studioClip,
       segments,

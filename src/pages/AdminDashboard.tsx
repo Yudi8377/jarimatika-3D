@@ -34,6 +34,8 @@ import { AdminCMS } from '../components/admin/AdminCMS';
 import { AdminCurriculumOps } from '../components/admin/AdminCurriculumOps';
 import { AdminKnowledgeBase } from '../components/admin/AdminKnowledgeBase';
 import type { DynamicCurriculumModule } from '../lib/agents/curriculumUpdaterAgent';
+import type { KnowledgeEntry } from '../lib/agents/knowledgeBase';
+import type { DynamicTemplateKind } from '../lib/jarimatika';
 
 const NAV_ITEMS: Array<{ id: AdminTabId; icon: string; label: string }> = [
   { id: 'overview', icon: '📊', label: 'Overview & Audit' },
@@ -62,6 +64,7 @@ export function AdminDashboard() {
   const syncKnowledgeBase = useAppStore((s) => s.syncKnowledgeBase);
   const saveKnowledgeEntry = useAppStore((s) => s.saveKnowledgeEntry);
   const toggleKnowledgeActive = useAppStore((s) => s.toggleKnowledgeActive);
+  const releaseKnowledgeEntry = useAppStore((s) => s.releaseKnowledgeEntry);
   const removeKnowledgeEntry = useAppStore((s) => s.removeKnowledgeEntry);
   const addDynamicModule = useAppStore((s) => s.addDynamicModule);
   const setCmsMenus = useAppStore((s) => s.setCmsMenus);
@@ -622,6 +625,7 @@ export function AdminDashboard() {
             <AdminOverview
               snapshot={snapshot}
               dynamicModules={dynamicModules}
+              knowledgeBase={knowledgeBase}
               onNavigate={setTab}
             />
           )}
@@ -709,6 +713,41 @@ export function AdminDashboard() {
                 await recordAudit('AI Knowledge Base', isActive ? 'ACTIVATE' : 'DEACTIVATE', slug);
                 notify(`Status materi "${slug}" diperbarui.`);
                 return res;
+              }}
+              onReleaseEntry={async (slug, releaseStatus, isActive, promotedSlug) => {
+                const res = await releaseKnowledgeEntry(slug, releaseStatus, isActive, promotedSlug);
+                await recordAudit('AI Vault Release', releaseStatus.toUpperCase(), slug);
+                notify(`Status rilis "${slug}" -> ${releaseStatus}.`);
+                return res;
+              }}
+              onPromoteToModule={async (entry: KnowledgeEntry) => {
+                const tpl: DynamicTemplateKind = entry.suggested_template ?? 'mixed_expression';
+                const symbolMap: Record<DynamicTemplateKind, string> = {
+                  mixed_expression: '±×÷',
+                  jarimatika_advanced: '×²',
+                  binary_finger: '01₂',
+                  divisibility_mental: '∛|÷',
+                  radian_deg: 'π rad',
+                  limit_poly: 'lim',
+                  factorial_perm: 'n!',
+                  arith_seq: 'Un',
+                  percent_discount: '% OFF',
+                };
+                const modSlug = `ai_vault_${entry.slug.replace(/[^a-z0-9_]/gi, '_').slice(0, 26)}`;
+                const mod: DynamicCurriculumModule = {
+                  slug: modSlug,
+                  levelIds: entry.level_ids.length > 0 ? entry.level_ids : ['sd', 'smp', 'umum'],
+                  fase: entry.difficulty_tier === 'dasar' ? 'Fase C' : 'Fase D–F',
+                  element: entry.formula_notation ? `Brankas Pakar (${entry.formula_notation.slice(0, 24)})` : 'Brankas Pakar AI',
+                  label: entry.title.slice(0, 36),
+                  symbol: symbolMap[tpl] || '✨',
+                  hint: entry.answer_summary.slice(0, 120),
+                  templateKind: tpl,
+                };
+                await addDynamicModule(mod, user?.id ?? null);
+                await releaseKnowledgeEntry(entry.slug, 'published', true, modSlug);
+                await recordAudit('Kurikulum & Vault', 'PROMOTE_VAULT_TO_MODULE', `${entry.slug} -> ${modSlug}`);
+                notify(`Modul 3D "${mod.label}" dirilis ke Belajar & Latihan + AI Publik!`);
               }}
               onDelete={async (slug) => {
                 const res = await removeKnowledgeEntry(slug);

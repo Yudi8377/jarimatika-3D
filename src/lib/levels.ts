@@ -441,6 +441,22 @@ export function generateProblem(
         return { a: pick([2, 3, 4, 6]), b: 0 };
       case 'percent_discount':
         return { a: randInt(1, 5), b: pick([20, 30, 40, 50, 60, 80, 90]) };
+      case 'mixed_expression':
+        return { a: pick([24, 38, 45, 62, 74]), b: pick([15, 20, 23, 25]), variant: String(pick([2, 3, 4])) };
+      case 'jarimatika_advanced': {
+        const useNikhilam = Math.random() < 0.45;
+        return useNikhilam
+          ? { a: randInt(91, 99), b: randInt(91, 99) }
+          : { a: randInt(21, 25), b: randInt(21, 25) };
+      }
+      case 'binary_finger':
+        return { a: pick([13, 25, 42, 57, 85, 117, 179, 255, 341]), b: 0 };
+      case 'divisibility_mental': {
+        const use125 = Math.random() < 0.4;
+        return use125
+          ? { a: pick([8, 16, 24, 32, 48, 64, 88]), b: 125 }
+          : { a: pick([12, 16, 24, 28, 36, 48, 64]), b: 25 };
+      }
     }
   }
 

@@ -1,26 +1,23 @@
 import { supabase } from '../supabaseClient';
 import type { DynamicCurriculumModule } from './curriculumUpdaterAgent';
+import type { DynamicTemplateKind } from '../jarimatika';
+import {
+  TREASURE_VAULT_KNOWLEDGE,
+  type DifficultyTier,
+  type KnowledgeCategory,
+  type KnowledgeEntry,
+  type KnowledgeReleaseStatus,
+  type KnowledgeSource,
+} from './treasureVaultCatalog';
 
-export type KnowledgeCategory = 'dasar' | 'operasi' | 'metode' | 'custom_user';
-export type KnowledgeSource = 'base' | 'admin_update';
-
-export interface KnowledgeEntry {
-  id?: string;
-  slug: string;
-  category: KnowledgeCategory;
-  level_ids: string[];
-  operation_id?: string | null;
-  title: string;
-  keywords: string[];
-  answer_summary: string;
-  why_explanation: string;
-  step_by_step_guide: string;
-  requested_by?: string | null;
-  source: KnowledgeSource;
-  priority: number;
-  is_active: boolean;
-  updated_at?: string;
-}
+export {
+  TREASURE_VAULT_KNOWLEDGE,
+  type DifficultyTier,
+  type KnowledgeCategory,
+  type KnowledgeEntry,
+  type KnowledgeReleaseStatus,
+  type KnowledgeSource,
+};
 
 const LOCAL_KB_KEY = 'jarimatika_ai_knowledge_custom_v1';
 
@@ -48,6 +45,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '0 = kepal penuh; 1–4 = buka telunjuk s.d. kelingking; 5 = tutup 4 jari kecil lalu buka ibu jari; 6–9 = ibu jari tetap terbuka ditambah 1–4 jari kecil; 10–99 = pola sama dikali 10 pada tangan kiri.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 120,
     is_active: true,
   },
@@ -68,6 +67,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Kepal 0; 2) Buka telunjuk sampai kelingking kanan untuk 1–4; 3) Tukar ke jempol kanan untuk 5, lanjut 6–9; 4) Angka 10 pindah telunjuk kiri dan tutup kanan; 5) Lanjutkan hingga 99 lalu tutup kedua tangan untuk 100.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -88,6 +89,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       'Mulai dari kepal 0 → bentuk bilangan pertama → tambah puluhan di kiri (+10 per langkah) → tambah satuan di kanan (+1 per langkah) → baca puluhan kiri + satuan kanan.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -108,6 +111,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       'Mulai dari kepal 0 → bentuk bilangan awal → kurangi puluhan kiri satu per satu → kurangi satuan kanan satu per satu (5→4 pecah jempol ke 4 jari kecil; 0→9 pinjam 10 dari kiri).',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -128,6 +133,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Buka 5 jari kiri & kanan; 2) Lipat (a−5) di kiri & (b−5) di kanan dari kelingking; 3) Puluhan = total jari lipat × 10; 4) Satuan = jari berdiri kiri × kanan; 5) Jumlahkan.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 105,
     is_active: true,
   },
@@ -148,6 +155,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Simpan 100; 2) Lipat (a−10) kiri & (b−10) kanan dari kelingking; 3) Tambah (lipat_kiri + lipat_kanan)×10; 4) Tambah (lipat_kiri × lipat_kanan).',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -168,6 +177,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Simpan 200; 2) Lipat (a−15) kiri & (b−15) kanan dari kelingking; 3) Tambah total lipat × 20; 4) Tambah berdiri kiri × berdiri kanan.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -185,6 +196,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Buka 5 jari kedua tangan; 2) Lipat pembagi − 5 di kanan; 3) Temukan lipatan kiri sehingga (lipat×10)+(berdiri_kiri×berdiri_kanan)=bilangan dibagi; 4) Hasil = 5 + lipat kiri.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -202,6 +215,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Tampilkan bilangan A dan B; 2) Daftar kelipatan (KPK) atau faktor (FPB); 3) Tampilkan hasil akhir dalam formasi puluhan kiri + satuan kanan.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -219,6 +234,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Buka jari kiri sebanyak persen÷10; 2) Buka jari kanan sebanyak bilangan÷10; 3) Kalikan jari kiri × jari kanan.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -236,6 +253,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Bentuk huruf L 90° sebagai pembanding; 2) Bandingkan bukaan sudut soal terhadap 90° dan 180°.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -253,6 +272,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Kenali pasangan totalnya (90° atau 180°); 2) Kurangi total tersebut dengan sudut yang diketahui; 3) Tampilkan besar sudut pasangannya.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -273,6 +294,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Kepal 0; 2) Bentuk nilai awal sesuai tandanya (untuk −10 buka 10 jari penuh); 3) Gabung/tutup langkah demi langkah; 4) Tampilkan hasil akhir bertanda pada tangan yang sesuai.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 105,
     is_active: true,
   },
@@ -290,6 +313,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Kepal 0 atau buka 5 jari; 2) Pasang pose yang sama pada kiri dan kanan; 3) Hitung dengan trik perkalian jari; 4) Tampilkan hasil puluhan-satuan.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -307,6 +332,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Tampilkan a di kiri dan b di kanan; 2) Hitung selisih c − b; 3) Bagi selisih dengan a untuk mendapat x di tangan kanan.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -327,6 +354,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Buka 5 jari kiri sebagai peta 0°–90°; 2) Tekuk jari sudut soal; 3) Hitung jumlah jari bawah/atas dan masukkan ke rumus ½√n.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 105,
     is_active: true,
   },
@@ -344,6 +373,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Kepal 0; 2) Buka jari ke-1..ke-n sambil menggandakan ×2; 3) Tampilkan nilai akhir di formasi puluhan-satuan.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -361,6 +392,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Kepal 0; 2) Buka pangkat n di kiri dan koefisien a di kanan; 3) Kalikan kanan menjadi a×n dan turunkan kiri menjadi n−1.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -378,6 +411,8 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       '1) Kepal 0; 2) Buka pangkat n di kiri & koefisien k di kanan; 3) Naikkan pangkat kiri jadi n+1; 4) Bagi koefisien k÷(n+1) di kanan + C.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 100,
     is_active: true,
   },
@@ -398,14 +433,17 @@ export const BASE_JARIMATIKA_KNOWLEDGE: KnowledgeEntry[] = [
     step_by_step_guide:
       'Pilih modul di menu Operasi atau gunakan Update Kurikulum AI untuk memasang modul tambahan ke jenjang mana saja.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'dasar',
     priority: 95,
     is_active: true,
   },
 ];
 
 export function loadLocalCustomKnowledge(): KnowledgeEntry[] {
+  if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(LOCAL_KB_KEY);
+    const raw = window.localStorage.getItem(LOCAL_KB_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -415,9 +453,20 @@ export function loadLocalCustomKnowledge(): KnowledgeEntry[] {
 }
 
 export function saveLocalCustomKnowledge(entries: KnowledgeEntry[]): void {
+  if (typeof window === 'undefined') return;
   try {
-    const customOrOverridden = entries.filter((e) => e.source === 'admin_update');
-    localStorage.setItem(LOCAL_KB_KEY, JSON.stringify(customOrOverridden));
+    const toPersist = entries.filter(
+      (e) =>
+        e.source === 'admin_update' ||
+        e.source === 'autonomous_ai' ||
+        (e.source === 'vault_treasure' &&
+          ((e.request_count ?? 0) > 0 ||
+            e.module_requested ||
+            e.release_status !== 'vault_treasure' ||
+            e.is_active ||
+            Boolean(e.promoted_module_slug))),
+    );
+    window.localStorage.setItem(LOCAL_KB_KEY, JSON.stringify(toPersist));
   } catch {
     // ignore storage quota errors
   }
@@ -444,6 +493,8 @@ export function dynamicModulesToKnowledgeEntries(
     step_by_step_guide:
       'Buka jenjang terkait di menu Belajar 3D → pilih operasi ini → tekan Putar Langkah demi Langkah.',
     source: 'base',
+    release_status: 'published',
+    difficulty_tier: 'menengah',
     priority: 96,
     is_active: true,
   }));
@@ -452,11 +503,17 @@ export function dynamicModulesToKnowledgeEntries(
 export function mergeKnowledgeEntries(
   remoteOrCustom: KnowledgeEntry[],
   dynamicModules: DynamicCurriculumModule[] = [],
+  includeVault = false,
 ): KnowledgeEntry[] {
   const bySlug = new Map<string, KnowledgeEntry>();
 
   for (const base of BASE_JARIMATIKA_KNOWLEDGE) {
     bySlug.set(base.slug, base);
+  }
+  if (includeVault) {
+    for (const vault of TREASURE_VAULT_KNOWLEDGE) {
+      bySlug.set(vault.slug, vault);
+    }
   }
   for (const dyn of dynamicModulesToKnowledgeEntries(dynamicModules)) {
     if (!bySlug.has(dyn.slug)) {
@@ -464,22 +521,35 @@ export function mergeKnowledgeEntries(
     }
   }
   for (const item of remoteOrCustom) {
+    const isVaultItem =
+      item.source === 'vault_treasure' ||
+      item.source === 'autonomous_ai' ||
+      item.release_status === 'vault_treasure';
+    if (!includeVault && isVaultItem && (!item.is_active || item.release_status === 'vault_treasure')) {
+      continue;
+    }
     bySlug.set(item.slug, {
       ...item,
       keywords: Array.isArray(item.keywords) ? item.keywords : [],
-      level_ids: Array.isArray(item.level_ids) && item.level_ids.length > 0
-        ? item.level_ids
-        : ['paud', 'sd', 'smp', 'sma', 'umum'],
+      level_ids:
+        Array.isArray(item.level_ids) && item.level_ids.length > 0
+          ? item.level_ids
+          : ['paud', 'sd', 'smp', 'sma', 'umum'],
     });
   }
 
-  return Array.from(bySlug.values()).sort((a, b) => {
-    // Admin custom updates with higher priority stay first
-    const srcDiff = (b.source === 'admin_update' ? 1 : 0) - (a.source === 'admin_update' ? 1 : 0);
-    if (b.priority !== a.priority) return b.priority - a.priority;
-    return srcDiff;
-  });
+  return Array.from(bySlug.values())
+    .filter((entry) => includeVault || (entry.is_active && entry.release_status !== 'vault_treasure' && entry.release_status !== 'archived'))
+    .sort((a, b) => {
+      const reqDiff = (b.request_count ?? 0) - (a.request_count ?? 0);
+      if (includeVault && reqDiff !== 0) return reqDiff;
+      if (b.priority !== a.priority) return b.priority - a.priority;
+      return (b.source === 'admin_update' ? 1 : 0) - (a.source === 'admin_update' ? 1 : 0);
+    });
 }
+
+const SELECT_COLUMNS =
+  'id, slug, category, level_ids, operation_id, title, keywords, answer_summary, why_explanation, step_by_step_guide, requested_by, source, priority, is_active, release_status, difficulty_tier, source_reference, formula_notation, sample_question, request_count, module_requested, auto_from_question, suggested_template, promoted_module_slug, updated_at';
 
 export async function fetchKnowledgeEntries(
   includeInactive = false,
@@ -489,9 +559,7 @@ export async function fetchKnowledgeEntries(
   try {
     let query = supabase
       .from('ai_knowledge_entries')
-      .select(
-        'id, slug, category, level_ids, operation_id, title, keywords, answer_summary, why_explanation, step_by_step_guide, requested_by, source, priority, is_active, updated_at',
-      )
+      .select(SELECT_COLUMNS)
       .order('priority', { ascending: false })
       .order('updated_at', { ascending: false });
 
@@ -501,15 +569,19 @@ export async function fetchKnowledgeEntries(
 
     const { data, error } = await query;
     if (error || !data) {
-      return mergeKnowledgeEntries(localCustom, dynamicModules);
+      return mergeKnowledgeEntries(localCustom, dynamicModules, includeInactive);
     }
 
     const remote = (data as KnowledgeEntry[]).filter((r) => includeInactive || r.is_active);
-    const merged = mergeKnowledgeEntries([...localCustom, ...remote], dynamicModules);
+    const merged = mergeKnowledgeEntries(
+      [...localCustom, ...remote],
+      dynamicModules,
+      includeInactive,
+    );
     saveLocalCustomKnowledge(merged);
     return merged;
   } catch {
-    return mergeKnowledgeEntries(localCustom, dynamicModules);
+    return mergeKnowledgeEntries(localCustom, dynamicModules, includeInactive);
   }
 }
 
@@ -517,19 +589,24 @@ export async function upsertKnowledgeEntry(
   entry: Omit<KnowledgeEntry, 'id' | 'updated_at'>,
   userId?: string,
 ): Promise<{ ok: boolean; error?: string; entry: KnowledgeEntry }> {
+  const releaseStatus: KnowledgeReleaseStatus =
+    entry.release_status ??
+    (entry.is_active ? 'published' : 'vault_treasure');
+
   const normalized: KnowledgeEntry = {
     ...entry,
-    slug: entry.slug
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-_]+/g, '-')
-      .replace(/^-|-$/g, '') || `kb-${Date.now()}`,
+    slug:
+      entry.slug
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, '-')
+        .replace(/^-|-$/g, '') || `kb-${Date.now()}`,
     keywords: entry.keywords.map((k) => k.trim().toLowerCase()).filter(Boolean),
     level_ids: entry.level_ids.length > 0 ? entry.level_ids : ['paud', 'sd', 'smp', 'sma', 'umum'],
+    release_status: releaseStatus,
     updated_at: new Date().toISOString(),
   };
 
-  // Persist locally first so offline/local state works right away
   const currentLocal = loadLocalCustomKnowledge().filter((e) => e.slug !== normalized.slug);
   saveLocalCustomKnowledge([normalized, ...currentLocal]);
 
@@ -551,11 +628,18 @@ export async function upsertKnowledgeEntry(
           source: normalized.source,
           priority: normalized.priority,
           is_active: normalized.is_active,
+          release_status: releaseStatus,
+          difficulty_tier: normalized.difficulty_tier ?? 'dasar',
+          source_reference: normalized.source_reference ?? '',
+          formula_notation: normalized.formula_notation ?? '',
+          sample_question: normalized.sample_question ?? '',
+          suggested_template: normalized.suggested_template ?? 'mixed_expression',
+          promoted_module_slug: normalized.promoted_module_slug ?? null,
           ...(userId ? { created_by: userId } : {}),
         },
         { onConflict: 'slug' },
       )
-      .select()
+      .select(SELECT_COLUMNS)
       .single();
 
     if (error) {
@@ -571,24 +655,48 @@ export async function upsertKnowledgeEntry(
   }
 }
 
-export async function toggleKnowledgeEntryActive(
+export async function setKnowledgeReleaseStatus(
   slug: string,
+  releaseStatus: KnowledgeReleaseStatus,
   isActive: boolean,
+  promotedModuleSlug?: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const current = loadLocalCustomKnowledge();
-  saveLocalCustomKnowledge(
-    current.map((item) => (item.slug === slug ? { ...item, is_active: isActive } : item)),
-  );
+  const localEntries = mergeKnowledgeEntries(loadLocalCustomKnowledge(), [], true);
+  const existing = localEntries.find((e) => e.slug === slug);
+  if (existing) {
+    const updated: KnowledgeEntry = {
+      ...existing,
+      release_status: releaseStatus,
+      is_active: isActive,
+      ...(promotedModuleSlug ? { promoted_module_slug: promotedModuleSlug } : {}),
+      updated_at: new Date().toISOString(),
+    };
+    const rest = loadLocalCustomKnowledge().filter((e) => e.slug !== slug);
+    saveLocalCustomKnowledge([updated, ...rest]);
+  }
+
   try {
     const { error } = await supabase
       .from('ai_knowledge_entries')
-      .update({ is_active: isActive })
+      .update({
+        release_status: releaseStatus,
+        is_active: isActive,
+        ...(promotedModuleSlug ? { promoted_module_slug: promotedModuleSlug } : {}),
+      })
       .eq('slug', slug);
     if (error) return { ok: false, error: error.message };
     return { ok: true };
   } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Gagal update status.' };
+    return { ok: false, error: err instanceof Error ? err.message : 'Gagal mengubah status rilis.' };
   }
+}
+
+export async function toggleKnowledgeEntryActive(
+  slug: string,
+  isActive: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const nextRelease: KnowledgeReleaseStatus = isActive ? 'published' : 'vault_treasure';
+  return setKnowledgeReleaseStatus(slug, nextRelease, isActive);
 }
 
 export async function deleteKnowledgeEntry(
@@ -605,6 +713,165 @@ export async function deleteKnowledgeEntry(
   }
 }
 
+export interface CaptureAutonomousPayload {
+  slug: string;
+  existingVaultSlug?: string;
+  title: string;
+  category?: KnowledgeCategory;
+  levelIds?: string[];
+  operationId?: string;
+  keywords?: string[];
+  answerSummary: string;
+  whyExplanation?: string;
+  stepByStepGuide?: string;
+  question: string;
+  suggestedTemplate?: DynamicTemplateKind;
+  formulaNotation?: string;
+  moduleRequested?: boolean;
+  difficultyTier?: DifficultyTier;
+  sourceReference?: string;
+}
+
+/**
+ * Mencatat secara otonom pertanyaan di luar modul ke Brankas Harta Karun Admin
+ * (`vault_treasure` / `autonomous_ai`) melalui RPC aman tanpa membukanya ke publik.
+ */
+export async function captureAutonomousKnowledge(
+  payload: CaptureAutonomousPayload,
+): Promise<{ ok: boolean; slug: string; requestCount: number; created: boolean }> {
+  const targetSlug = (payload.existingVaultSlug || payload.slug)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, '-')
+    .replace(/^-|-$/g, '') || `auto-${Date.now()}`;
+
+  // Update local Vault cache immediately so Preview Admin shows it
+  const currentLocal = loadLocalCustomKnowledge();
+  const vaultMatch = TREASURE_VAULT_KNOWLEDGE.find((v) => v.slug === targetSlug);
+  const localMatch = currentLocal.find((e) => e.slug === targetSlug);
+
+  let nextCount = 1;
+  if (localMatch) {
+    nextCount = (localMatch.request_count ?? 0) + 1;
+    const updated: KnowledgeEntry = {
+      ...localMatch,
+      request_count: nextCount,
+      module_requested: Boolean(localMatch.module_requested || payload.moduleRequested),
+      auto_from_question: localMatch.auto_from_question || payload.question,
+      updated_at: new Date().toISOString(),
+    };
+    saveLocalCustomKnowledge([updated, ...currentLocal.filter((e) => e.slug !== targetSlug)]);
+  } else if (vaultMatch) {
+    nextCount = (vaultMatch.request_count ?? 0) + 1;
+    const tracked: KnowledgeEntry = {
+      ...vaultMatch,
+      request_count: nextCount,
+      module_requested: Boolean(payload.moduleRequested),
+      auto_from_question: payload.question,
+      updated_at: new Date().toISOString(),
+    };
+    saveLocalCustomKnowledge([tracked, ...currentLocal]);
+  } else {
+    const newEntry: KnowledgeEntry = {
+      slug: targetSlug,
+      category: payload.category ?? 'vault_advanced',
+      level_ids: payload.levelIds ?? ['smp', 'sma', 'umum'],
+      operation_id: payload.operationId ?? 'mixed_expression',
+      title: payload.title,
+      keywords: payload.keywords ?? [],
+      answer_summary: payload.answerSummary,
+      why_explanation: payload.whyExplanation ?? '',
+      step_by_step_guide: payload.stepByStepGuide ?? '',
+      requested_by: 'Penangkapan Otonom AI',
+      source: 'autonomous_ai',
+      release_status: 'vault_treasure',
+      difficulty_tier: payload.difficultyTier ?? 'mahir',
+      source_reference: payload.sourceReference ?? 'Otonom AI dari Pertanyaan Pengguna',
+      formula_notation: payload.formulaNotation ?? '',
+      sample_question: payload.question,
+      request_count: 1,
+      module_requested: Boolean(payload.moduleRequested),
+      auto_from_question: payload.question,
+      suggested_template: payload.suggestedTemplate ?? 'mixed_expression',
+      priority: 140,
+      is_active: false,
+      updated_at: new Date().toISOString(),
+    };
+    saveLocalCustomKnowledge([newEntry, ...currentLocal]);
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('capture_autonomous_knowledge', {
+      p_slug: targetSlug,
+      p_existing_vault_slug: payload.existingVaultSlug ?? null,
+      p_title: payload.title,
+      p_category: payload.category ?? 'vault_advanced',
+      p_level_ids: payload.levelIds ?? ['smp', 'sma', 'umum'],
+      p_operation_id: payload.operationId ?? 'mixed_expression',
+      p_keywords: payload.keywords ?? [],
+      p_answer_summary: payload.answerSummary,
+      p_why_explanation: payload.whyExplanation ?? '',
+      p_step_by_step_guide: payload.stepByStepGuide ?? '',
+      p_question: payload.question,
+      p_suggested_template: payload.suggestedTemplate ?? 'mixed_expression',
+      p_formula_notation: payload.formulaNotation ?? '',
+      p_module_requested: Boolean(payload.moduleRequested),
+      p_difficulty_tier: payload.difficultyTier ?? 'mahir',
+      p_source_reference: payload.sourceReference ?? 'Otonom AI dari Pertanyaan Pengguna',
+    });
+
+    if (!error && data && typeof data === 'object') {
+      const d = data as Record<string, unknown>;
+      return {
+        ok: true,
+        slug: String(d.slug ?? targetSlug),
+        requestCount: Number(d.request_count ?? nextCount),
+        created: Boolean(d.created ?? !localMatch),
+      };
+    }
+  } catch {
+    // Offline fallback already persisted in localStorage
+  }
+
+  return { ok: true, slug: targetSlug, requestCount: nextCount, created: !localMatch && !vaultMatch };
+}
+
+export async function requestModuleEnrichment(
+  slug: string,
+  question: string,
+): Promise<{ ok: boolean; requestCount: number }> {
+  const currentLocal = loadLocalCustomKnowledge();
+  const existing =
+    currentLocal.find((e) => e.slug === slug) ??
+    TREASURE_VAULT_KNOWLEDGE.find((e) => e.slug === slug);
+  let count = (existing?.request_count ?? 1) + 1;
+  if (existing) {
+    saveLocalCustomKnowledge([
+      {
+        ...existing,
+        module_requested: true,
+        request_count: count,
+        auto_from_question: existing.auto_from_question || question,
+        updated_at: new Date().toISOString(),
+      },
+      ...currentLocal.filter((e) => e.slug !== slug),
+    ]);
+  }
+  try {
+    const { data, error } = await supabase.rpc('request_module_enrichment', {
+      p_slug: slug,
+      p_question: question,
+    });
+    if (!error && data && typeof data === 'object') {
+      const d = data as Record<string, unknown>;
+      count = Number(d.request_count ?? count);
+    }
+  } catch {
+    // keep local demand increment
+  }
+  return { ok: true, requestCount: count };
+}
+
 /**
  * Apakah user meminta daftar seluruh pengetahuan dasar / update admin?
  */
@@ -618,26 +885,28 @@ export function isKnowledgeInventoryQuestion(question: string): boolean {
 }
 
 export function buildKnowledgeOverviewAnswer(entries: KnowledgeEntry[]): string {
-  const active = entries.filter((e) => e.is_active);
-  const custom = active.filter((e) => e.source === 'admin_update');
+  const active = entries.filter(
+    (e) => e.is_active && e.release_status !== 'vault_treasure' && e.release_status !== 'archived',
+  );
+  const custom = active.filter((e) => e.source === 'admin_update' || e.source === 'vault_treasure' || e.source === 'autonomous_ai');
   const base = active.filter((e) => e.source === 'base');
 
   const customLines =
     custom.length > 0
-      ? `\n\n📌 Update Khusus dari Admin (Sesuai Pesanan User — ${custom.length} materi):\n${custom
+      ? `\n\n📌 Update Khusus dari Admin (Materi Rilis Terbaru — ${custom.length} materi):\n${custom
           .map(
             (c) =>
               `• ${c.title}${c.requested_by ? ` (${c.requested_by})` : ''}`,
           )
           .join('\n')}`
-      : '\n\n📌 Update Admin: Belum ada entri pesanan kustom aktif — Admin dapat menambahkannya langsung di Portal Enterprise tab "Pengetahuan AI".';
+      : '\n\n📌 Update Khusus Admin: Admin dapat merilis fitur baru dari Brankas Harta Karun AI kapan saja untuk memperkaya modul aplikasi.';
 
   const baseTopics = base.slice(0, 12).map((b) => b.title.split('(')[0].trim());
   return (
     `Kak Nara menguasai seluruh pengetahuan Jarimatika dari PAUD/TK hingga SMA & Umum (${base.length} pengetahuan dasar aktif), meliputi: ` +
     `${baseTopics.join(', ')}, serta filosofi lengkap alasan mengapa setiap gerakan jari bekerja.` +
     customLines +
-    `\n\nTanyakan topik mana saja di atas (atau ketik soal seperti "-10 +4" atau "7 x 8") untuk penjelasan lengkap + animasi jari 3D!`
+    `\n\nSaya juga bisa menghitung operasi bilangan bertingkat seperti "-74 + 23 x 4/5" atau pertanyaan matematika di luar modul saat ini dan menyimpannya untuk pengayaan modul Admin!`
   );
 }
 
@@ -653,14 +922,9 @@ const GENERIC_QUERY_STOPWORDS = new Set([
   'angka', 'bilangan', 'untuk', 'dengan', 'yang', 'dari', 'atau', 'dan',
 ]);
 
-/**
- * Mencari entri paling relevan dari Basis Pengetahuan Dasar + Update Admin.
- * Semua entri dievaluasi bersama; Update Admin aktif (`admin_update`) otomatis
- * unggul untuk topik yang sama atau topik baru pesanan user.
- */
-export function searchKnowledgeBase(
+function scoreKnowledgeEntries(
   question: string,
-  entries: KnowledgeEntry[],
+  candidates: KnowledgeEntry[],
   activeOpId?: string,
   activeLevelId?: string,
 ): KnowledgeMatchResult | null {
@@ -668,17 +932,15 @@ export function searchKnowledgeBase(
   if (!q) return null;
 
   const words = q
-    .replace(/[^a-z0-9\s+\-°√²ⁿ]/gi, ' ')
+    .replace(/[^a-z0-9\s+\-°√∛²ⁿ]/gi, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 2 && !GENERIC_QUERY_STOPWORDS.has(w));
 
   let best: KnowledgeMatchResult | null = null;
 
-  for (const entry of entries) {
-    if (!entry.is_active) continue;
+  for (const entry of candidates) {
     let textScore = 0;
 
-    // 1. Exact keyword & phrase match (strongest signal)
     for (const kw of entry.keywords) {
       const k = kw.toLowerCase().trim();
       if (!k) continue;
@@ -696,7 +958,6 @@ export function searchKnowledgeBase(
       }
     }
 
-    // 2. Specific title & requested_by match (skip generic stopwords)
     const titleLower = entry.title.toLowerCase();
     for (const w of words) {
       if (w.length >= 4 && titleLower.includes(w)) {
@@ -715,7 +976,6 @@ export function searchKnowledgeBase(
       }
     }
 
-    // 3. Body match for domain-specific words
     const bodyLower = `${entry.answer_summary} ${entry.why_explanation}`.toLowerCase();
     for (const w of words) {
       if (w.length >= 5 && bodyLower.includes(w)) {
@@ -723,19 +983,13 @@ export function searchKnowledgeBase(
       }
     }
 
-    // Strict textual gate prevents unrelated entries from matching on generic words like "trik"/"jari"
     if (textScore >= 24) {
       let totalScore = textScore;
-      if (activeOpId && entry.operation_id === activeOpId) {
-        totalScore += 8;
-      }
-      if (activeLevelId && entry.level_ids.includes(activeLevelId)) {
-        totalScore += 4;
-      }
+      if (activeOpId && entry.operation_id === activeOpId) totalScore += 8;
+      if (activeLevelId && entry.level_ids.includes(activeLevelId)) totalScore += 4;
       if (entry.source === 'admin_update') {
         totalScore += 24 + Math.min(36, Math.max(0, Math.round((entry.priority - 100) / 2)));
       }
-
       if (!best || totalScore > best.score) {
         best = { entry, score: totalScore };
       }
@@ -746,13 +1000,47 @@ export function searchKnowledgeBase(
 }
 
 /**
- * Ringkasan kompak Basis Pengetahuan untuk disuntikkan ke System Prompt LLM Cloud
- * agar Gemini / Groq / OpenRouter / Supabase Edge Function mengetahui semua materi
- * dasar aplikasi DAN update terbaru dari Admin sesuai pesanan user.
+ * Mencari entri paling relevan dari Basis Pengetahuan yang SUDAH DIRILIS (aktif).
+ */
+export function searchKnowledgeBase(
+  question: string,
+  entries: KnowledgeEntry[],
+  activeOpId?: string,
+  activeLevelId?: string,
+): KnowledgeMatchResult | null {
+  const activeOnly = entries.filter(
+    (e) => e.is_active && e.release_status !== 'vault_treasure' && e.release_status !== 'archived',
+  );
+  return scoreKnowledgeEntries(question, activeOnly, activeOpId, activeLevelId);
+}
+
+/**
+ * Penalaran Luar-Modul Internal: mencari kecocokan di Brankas Harta Karun
+ * (28 skenario lanjutan + temuan otonom sebelumnya) agar AI tetap bisa menjawab
+ * pertanyaan kompleks pengguna sekaligus mencatat permintaan untuk Admin.
+ */
+export function searchTreasureVault(
+  question: string,
+  activeOpId?: string,
+  activeLevelId?: string,
+): KnowledgeMatchResult | null {
+  const localVault = loadLocalCustomKnowledge().filter(
+    (e) => !e.is_active || e.release_status === 'vault_treasure',
+  );
+  const bySlug = new Map<string, KnowledgeEntry>();
+  for (const v of TREASURE_VAULT_KNOWLEDGE) bySlug.set(v.slug, v);
+  for (const l of localVault) bySlug.set(l.slug, l);
+  return scoreKnowledgeEntries(question, Array.from(bySlug.values()), activeOpId, activeLevelId);
+}
+
+/**
+ * Ringkasan kompak Basis Pengetahuan AKTIF untuk disuntikkan ke System Prompt LLM Cloud.
  */
 export function buildKnowledgeDigestForCloud(entries: KnowledgeEntry[]): string {
-  const active = entries.filter((e) => e.is_active);
-  const custom = active.filter((e) => e.source === 'admin_update');
+  const active = entries.filter(
+    (e) => e.is_active && e.release_status !== 'vault_treasure' && e.release_status !== 'archived',
+  );
+  const custom = active.filter((e) => e.source !== 'base');
   const base = active.filter((e) => e.source === 'base');
 
   const lines: string[] = [];

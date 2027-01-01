@@ -72,6 +72,14 @@ function getLegend(opId: Operation, opDef?: OperationDef): string {
         return 'Patokan π rad = 180°; bagi 180° dengan penyebut lalu tampilkan sudut derajat di kedua tangan.';
       case 'percent_discount':
         return '1 jari = 10% diskon; kurangi harga awal dengan potongan lalu tampilkan harga akhir di kedua tangan.';
+      case 'mixed_expression':
+        return 'Aturan KABATAKU: selesaikan Kurung & Pangkat, lalu Kali & Bagi (termasuk pecahan), baru Tambah & Kurang.';
+      case 'jarimatika_advanced':
+        return 'Gunakan patokan basis (400 untuk 21–25, 100 untuk Nikhilam 85–99) lalu gabungkan ratusan dan satuannya.';
+      case 'binary_finger':
+        return 'Bobot bit pangkat 2: kanan = 1, 2, 4, 8, 16; kiri = 32, 64, 128, 256, 512 (total 0–1.023).';
+      case 'divisibility_mental':
+        return 'Substitusi faktor 10: ×25 = (÷4)×100 dan ×125 = (÷8)×1.000 dengan cepat di jari.';
     }
   }
   if (opDef?.addedByAgent) {
@@ -140,6 +148,16 @@ function getHandTitles(
         return stepIndex === 1
           ? { leftTitle: 'Tangan Kiri (Harga Awal)', rightTitle: 'Tangan Kanan (Diskon %)' }
           : { leftTitle: 'Tangan Kiri (Puluhan)', rightTitle: 'Tangan Kanan (Satuan)' };
+      case 'mixed_expression':
+        return stepIndex === 1
+          ? { leftTitle: 'Tangan Kiri (Prioritas ×/÷)', rightTitle: 'Tangan Kanan (Hasil Antara)' }
+          : { leftTitle: 'Tangan Kiri (Bertanda)', rightTitle: 'Tangan Kanan (Desimal/Pecahan)' };
+      case 'jarimatika_advanced':
+        return { leftTitle: 'Tangan Kiri (Basis/Faktor 1)', rightTitle: 'Tangan Kanan (Satuan/Faktor 2)' };
+      case 'binary_finger':
+        return { leftTitle: 'Tangan Kiri (Bit 512..32)', rightTitle: 'Tangan Kanan (Bit 16..1)' };
+      case 'divisibility_mental':
+        return { leftTitle: 'Tangan Kiri (Faktor / Bagi)', rightTitle: 'Tangan Kanan (Hasil Mental)' };
     }
   }
   if (opDef?.addedByAgent) {
@@ -235,6 +253,42 @@ function getMethodTutorial(
             '1. Buka jari kiri mewakili harga puluhan ribu dan jari kanan mewakili persentase diskon (1 jari = 10%).',
             '2. Hitung besar potongan = (persen × harga) ÷ 100.',
             '3. Kurangi harga awal dengan potongan lalu tampilkan harga akhir di kedua tangan.',
+          ],
+        };
+      case 'mixed_expression':
+        return {
+          title: 'Tutorial Operasi Bilangan Bertingkat KABATAKU & Pecahan',
+          steps: [
+            '1. Periksa tanda kurung & pangkat terlebih dahulu sebelum operasi lain.',
+            '2. Kerjakan semua perkalian dan pembagian/pecahan dari kiri ke kanan.',
+            '3. Terakhir gabungkan penjumlahan & pengurangan bertanda positif/negatif.',
+          ],
+        };
+      case 'jarimatika_advanced':
+        return {
+          title: 'Tutorial Jarimatika Lanjut (21–100 & Nikhilam Basis 100)',
+          steps: [
+            '1. Tentukan patokan basis (400 untuk 21–25, atau 100 untuk Nikhilam 85–99).',
+            '2. Tampilkan selisih masing-masing angka di tangan kiri & kanan.',
+            '3. Gabungkan bagian depan (ratusan) dan perkalian selisih jari (satuan).',
+          ],
+        };
+      case 'binary_finger':
+        return {
+          title: 'Tutorial Jari Biner (0–1.023 dengan 10 Bit Pangkat Dua)',
+          steps: [
+            '1. Kepalkan kedua tangan untuk nol (00000 00000).',
+            '2. Kenali bobot kanan = 1, 2, 4, 8, 16 dan kiri = 32, 64, 128, 256, 512.',
+            '3. Angkat hanya jari yang pangkat duanya dijumlahkan membentuk angka target.',
+          ],
+        };
+      case 'divisibility_mental':
+        return {
+          title: 'Tutorial Trik Faktor 10 (×25/×125) & Keterbagian Mental',
+          steps: [
+            '1. Ubah pengali 25 menjadi (÷4)×100 atau 125 menjadi (÷8)×1.000.',
+            '2. Bagi bilangan utama terlebih dahulu menggunakan jari.',
+            '3. Tambahkan angka nol ratusan/ribuan untuk hasil akhir seketika.',
           ],
         };
     }
@@ -442,6 +496,22 @@ function getWhyFingerRule(opId: Operation, opDef?: OperationDef): string[] {
       case 'percent_discount':
         return [
           '• Mengapa 1 jari bernilai 10% diskon? Karena manusia punya total 10 jari dan harga penuh selalu 100%, sehingga 100% dibagi 10 jari membuat setiap jari tepat 10%.',
+        ];
+      case 'mixed_expression':
+        return [
+          '• Mengapa KABATAKU mendahulukan × dan ÷ daripada + dan −? Karena perkalian menyatakan pengelompokan berulang yang harus dihitung nilainya lebih dulu sebelum digabungkan dengan bilangan lain.',
+        ];
+      case 'jarimatika_advanced':
+        return [
+          '• Mengapa rumus basis (20+x)(20+y) atau Nikhilam (100−d₁)(100−d₂) sangat cepat? Karena kita cukup mengalikan selisih kecil pada jari, bukan angka puluhan besarnya.',
+        ];
+      case 'binary_finger':
+        return [
+          '• Mengapa 10 jari biner bisa mencapai 1.023 sedangkan desimal hanya 99? Karena bobot tiap jari naik dua kali lipat (2⁰ sampai 2⁹) sehingga kombinasinya mencapai 2¹⁰ − 1 = 1.023.',
+        ];
+      case 'divisibility_mental':
+        return [
+          '• Mengapa ×25 diubah menjadi (÷4)×100 dan ×125 menjadi (÷8)×1000? Karena 25 = 100/4 dan 125 = 1000/8 sehingga pembagian kecil di jari jauh lebih cepat daripada perkalian bersusun.',
         ];
     }
   }

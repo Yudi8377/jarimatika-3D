@@ -45,6 +45,19 @@ export interface NaturalNarration {
   traces: AgentTrace[];
 }
 
+export interface VaultCaptureMeta {
+  slug: string;
+  title: string;
+  isNew: boolean;
+  isOutOfModule?: boolean;
+  releaseStatus?: string;
+  moduleRequested: boolean;
+  requestCount?: number;
+  suggestedTemplate?: DynamicTemplateKind;
+  formulaNotation?: string;
+  sampleQuestion?: string;
+}
+
 export interface CompanionMessage {
   id: string;
   speaker: SpeakerId;
@@ -54,6 +67,7 @@ export interface CompanionMessage {
   timestamp: number;
   traces?: AgentTrace[];
   resolvedQuestion?: ResolvedMathQuestion;
+  vaultCapture?: VaultCaptureMeta;
 }
 
 export interface AgentContext {

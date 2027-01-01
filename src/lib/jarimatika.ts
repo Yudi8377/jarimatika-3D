@@ -82,7 +82,11 @@ export type DynamicTemplateKind =
   | 'factorial_perm'
   | 'arith_seq'
   | 'radian_deg'
-  | 'percent_discount';
+  | 'percent_discount'
+  | 'mixed_expression'
+  | 'jarimatika_advanced'
+  | 'binary_finger'
+  | 'divisibility_mental';
 
 export type Operation = BuiltinOperation | string;
 
@@ -1044,7 +1048,7 @@ export function solveDivision(dividend: number, divisor: number): Solution {
 // Kurikulum Merdeka Extensions (SD Fase B-C, SMP Fase D, SMA Fase E-F)
 // ---------------------------------------------------------------------------
 
-function gcd(x: number, y: number): number {
+export function gcd(x: number, y: number): number {
   let a = Math.abs(Math.floor(x));
   let b = Math.abs(Math.floor(y));
   if (!Number.isFinite(a) || !Number.isFinite(b)) return 1;
@@ -1930,12 +1934,222 @@ export function solveCalculusIntegral(m: number, n: number): Solution {
 // Dynamic AI-Updated Curriculum Templates (managed by CurriculumUpdaterAgent)
 // ---------------------------------------------------------------------------
 
+export function binaryToHands(value: number): {
+  left: FingerArray;
+  right: FingerArray;
+  bits: number[];
+} {
+  const clamped = Math.max(0, Math.min(1023, Math.floor(Math.abs(value))));
+  const right: FingerArray = [false, false, false, false, false];
+  const left: FingerArray = [false, false, false, false, false];
+  const bits: number[] = [];
+  for (let i = 0; i < 10; i++) {
+    const bitOn = Boolean((clamped >> i) & 1);
+    if (bitOn) bits.push(1 << i);
+    if (i < 5) right[i] = bitOn;
+    else left[i - 5] = bitOn;
+  }
+  return { left, right, bits };
+}
+
 export function solveDynamicTemplate(
   templateKind: DynamicTemplateKind,
   a: number,
   b: number,
+  variant?: string,
 ): Solution {
   switch (templateKind) {
+    case 'mixed_expression': {
+      // Operasi bertingkat KABATAKU: (-a) + b × (num/5), cth -74 + 23 × 4/5 = -55.6
+      const negA = -Math.abs(a || 74);
+      const mulB = Math.abs(b || 23);
+      const fracNum = Math.max(1, Math.min(4, parseInt(variant || '4', 10) || 4));
+      const stepMul = Number(((mulB * fracNum) / 5).toFixed(2));
+      const finalVal = Number((negA + stepMul).toFixed(2));
+      const finalDisp = Number.isInteger(finalVal)
+        ? String(finalVal)
+        : String(finalVal).replace('.', ',');
+      const mulHands = numberToHands(Math.min(99, Math.round(stepMul)));
+      const absFinalRounded = Math.min(99, Math.abs(Math.round(finalVal)));
+      const resHands =
+        finalVal < 0
+          ? { left: digitToFingers(Math.min(9, Math.floor(absFinalRounded / 10))), right: digitToFingers(absFinalRounded % 10) }
+          : numberToHands(absFinalRounded);
+      return {
+        result: finalVal,
+        answerDisplay: finalDisp,
+        answerType: 'number',
+        steps: [
+          {
+            left: FIST,
+            right: FIST,
+            text: `Posisi awal hitung bertingkat ${negA} + ${mulB} × ${fracNum}/5: kepal kedua tangan (0). Ingat aturan KABATAKU: kerjakan × dan ÷ sebelum + dan −!`,
+            highlight: 'both',
+            leftLabel: '0',
+            rightLabel: '0',
+          },
+          {
+            left: mulHands.left,
+            right: mulHands.right,
+            text: `Langkah 1 (Prioritas Kali & Pecahan): hitung ${mulB} × ${fracNum}/5 = ${mulB * fracNum}/5 = ${String(stepMul).replace('.', ',')}.`,
+            highlight: 'right',
+            leftLabel: `${mulB}×${fracNum}/5`,
+            rightLabel: String(stepMul).replace('.', ','),
+          },
+          {
+            left: resHands.left,
+            right: resHands.right,
+            text: `Langkah 2 (Penjumlahan Bertanda): gabungkan ${negA} + ${String(stepMul).replace('.', ',')} = ${finalDisp} (utang ${Math.abs(negA)} dibayar ${String(stepMul).replace('.', ',')}, tersisa ${finalDisp}).`,
+            highlight: 'both',
+            leftLabel: finalVal < 0 ? `−${Math.abs(Math.trunc(finalVal))}` : String(Math.trunc(finalVal)),
+            rightLabel: finalVal % 1 === 0 ? '0' : `${finalDisp}`,
+          },
+        ],
+      };
+    }
+    case 'jarimatika_advanced': {
+      // Perkalian Jarimatika Lanjut: 21–25 (basis 400) atau 26–30 (basis 600) atau 91–95 (basis 8100)
+      const x = Math.max(21, Math.min(99, a || 23));
+      const y = Math.max(21, Math.min(99, b || 24));
+      const product = x * y;
+      const units = product % 10;
+      const tens = Math.floor((product % 100) / 10);
+      const finalHands = numberToHands(Math.min(99, product % 100));
+
+      if (x >= 21 && x <= 25 && y >= 21 && y <= 25) {
+        const t1 = x - 20;
+        const t2 = y - 20;
+        return wrapNum(product, [
+          {
+            left: FIST,
+            right: FIST,
+            text: `Perkalian Jarimatika Kelas 21–25 untuk ${x} × ${y}: simpan basis 400 di ingatan.`,
+            highlight: 'both',
+            leftLabel: 'Basis 400',
+            rightLabel: '0',
+          },
+          {
+            left: digitToFingers(t1),
+            right: digitToFingers(t2),
+            text: `Buka selisih dari 20: ${t1} jari kiri (${x}−20) dan ${t2} jari kanan (${y}−20). Puluhan tambahan = 20 × (${t1}+${t2}) = ${20 * (t1 + t2)}.`,
+            highlight: 'both',
+            leftLabel: `T₁=${t1}`,
+            rightLabel: `T₂=${t2}`,
+          },
+          {
+            left: finalHands.left,
+            right: finalHands.right,
+            text: `Gabungkan: 400 + ${20 * (t1 + t2)} + (${t1}×${t2}) = ${product}!`,
+            highlight: 'both',
+            leftLabel: `${Math.floor(product / 100)}00+`,
+            rightLabel: `${tens}${units}`,
+          },
+        ]);
+      }
+
+      // General / Nikhilam near 100 (e.g. 98×97) or 26–30
+      const d1 = Math.abs(100 - x);
+      const d2 = Math.abs(100 - y);
+      const useNikhilam = x >= 85 && y >= 85;
+      return wrapNum(product, [
+        {
+          left: FIST,
+          right: FIST,
+          text: useNikhilam
+            ? `Nikhilam Basis 100 untuk ${x} × ${y}: simpan selisih tiap bilangan dari 100.`
+            : `Perkalian Jarimatika Lanjut ${x} × ${y}: siapkan kedua tangan untuk membentuk selisih basis.`,
+          highlight: 'both',
+          leftLabel: useNikhilam ? 'Basis 100' : String(x),
+          rightLabel: useNikhilam ? 'Selisih' : String(y),
+        },
+        {
+          left: digitToFingers(Math.min(9, useNikhilam ? d1 : x % 10)),
+          right: digitToFingers(Math.min(9, useNikhilam ? d2 : y % 10)),
+          text: useNikhilam
+            ? `Tampilkan selisih ${d1} di kiri (100−${x}) dan ${d2} di kanan (100−${y}). Bagian depan = ${x} − ${d2} = ${x - d2} (ratusan); belakang = ${d1} × ${d2} = ${d1 * d2}.`
+            : `Hitung puluhan basis dan kalikan selisih satuannya (${x % 10} dan ${y % 10}).`,
+          highlight: 'both',
+          leftLabel: useNikhilam ? `d₁=${d1}` : String(x),
+          rightLabel: useNikhilam ? `d₂=${d2}` : String(y),
+        },
+        {
+          left: finalHands.left,
+          right: finalHands.right,
+          text: `Hasil akhir ${x} × ${y} = ${product}.`,
+          highlight: 'both',
+          leftLabel: String(Math.floor(product / 100) * 100),
+          rightLabel: String(product % 100).padStart(2, '0'),
+        },
+      ]);
+    }
+    case 'binary_finger': {
+      // Konversi angka desimal (0..1023) ke Jari Biner 10-bit
+      const target = Math.max(0, Math.min(1023, Math.floor(Math.abs(a || 42))));
+      const binStr = target.toString(2).padStart(10, '0');
+      const { left, right, bits } = binaryToHands(target);
+      const rightOnly = binaryToHands(target & 31);
+      return wrapNum(target, [
+        {
+          left: FIST,
+          right: FIST,
+          text: `Jari Biner (0–1.023) untuk angka ${target}: mulai dengan kepal penuh (00000 00000). Bobot kanan = 1, 2, 4, 8, 16; bobot kiri = 32, 64, 128, 256, 512.`,
+          highlight: 'both',
+          leftLabel: '0 (512..32)',
+          rightLabel: '0 (16..1)',
+        },
+        {
+          left: FIST,
+          right: rightOnly.right,
+          text: `Aktifkan bit 0–4 pada tangan kanan untuk nilai ${target & 31} (${rightOnly.bits.length ? rightOnly.bits.join(' + ') : '0'}).`,
+          highlight: 'right',
+          leftLabel: 'Menunggu kiri',
+          rightLabel: binStr.slice(5),
+        },
+        {
+          left,
+          right,
+          text: `Aktifkan seluruh bit pada kedua tangan: ${bits.length ? bits.join(' + ') : '0'} = ${target} (biner: ${binStr.slice(0, 5)} ${binStr.slice(5)}).`,
+          highlight: 'both',
+          leftLabel: `${binStr.slice(0, 5)} (${target & 992})`,
+          rightLabel: `${binStr.slice(5)} (${target & 31})`,
+        },
+      ]);
+    }
+    case 'divisibility_mental': {
+      // Trik mental cepat: misal a × 25 = (a ÷ 4) × 100
+      const base = Math.max(4, Math.min(96, a || 24));
+      const factor = b === 125 ? 125 : 25;
+      const divBy = factor === 125 ? 8 : 4;
+      const mult10 = factor === 125 ? 1000 : 100;
+      const ans = base * factor;
+      const qHands = numberToHands(Math.min(99, Math.round(base / divBy)));
+      return wrapNum(ans, [
+        {
+          left: FIST,
+          right: FIST,
+          text: `Trik Cepat ${base} × ${factor}: jangan dikali susun panjang! Ubah ${factor} menjadi ${mult10} ÷ ${divBy}.`,
+          highlight: 'both',
+          leftLabel: String(base),
+          rightLabel: `×${factor}`,
+        },
+        {
+          left: qHands.left,
+          right: qHands.right,
+          text: `Langkah 1: bagi ${base} dengan ${divBy} menggunakan jari → hasilnya ${Number((base / divBy).toFixed(3))}.`,
+          highlight: 'both',
+          leftLabel: `${base}÷${divBy}`,
+          rightLabel: String(Number((base / divBy).toFixed(3))),
+        },
+        {
+          left: qHands.left,
+          right: qHands.right,
+          text: `Langkah 2: kalikan dengan ${mult10} → hasil akhir ${base} × ${factor} = ${ans}!`,
+          highlight: 'both',
+          leftLabel: String(ans),
+          rightLabel: `×${mult10}`,
+        },
+      ]);
+    }
     case 'limit_poly': {
       // lim x→a (b*x + 3) = b*a + 3
       const val = b * a + 3;
@@ -2101,7 +2315,7 @@ export function solve(
   templateKind?: DynamicTemplateKind,
 ): Solution {
   if (templateKind) {
-    return solveDynamicTemplate(templateKind, a, b);
+    return solveDynamicTemplate(templateKind, a, b, variant);
   }
   switch (op) {
     case 'counting':
@@ -2166,6 +2380,16 @@ export function formatProblem(
         return `π/${a} rad${withEquals ? ' = …°' : ''}`;
       case 'percent_discount':
         return `${b}rb diskon ${a * 10}%${eq}`;
+      case 'mixed_expression': {
+        const num = parseInt(variant || '4', 10) || 4;
+        return `−${Math.abs(a)} + ${Math.abs(b)} × ${num}/5${eq}`;
+      }
+      case 'jarimatika_advanced':
+        return `${a} × ${b}${eq}`;
+      case 'binary_finger':
+        return `Biner Jari(${a})${eq}`;
+      case 'divisibility_mental':
+        return `${a} × ${b === 125 ? 125 : 25}${eq}`;
     }
   }
   switch (op) {
@@ -2283,6 +2507,11 @@ export function formatFingerPadLabel(
   if (op === 'calculus_derivative' || op === 'calculus_integral') {
     const val = fingersToDigit(fingers) || up;
     return side === 'left' ? `Pangkat ${val}` : `Koef ${val}`;
+  }
+  if (op === 'binary_finger') {
+    const weights = side === 'left' ? [32, 64, 128, 256, 512] : [1, 2, 4, 8, 16];
+    const sum = fingers.reduce((acc, on, i) => (on ? acc + weights[i] : acc), 0);
+    return `Bit ${sum}`;
   }
   const canonical = fingersToDigit(fingers);
   if (side === 'left') {

@@ -174,6 +174,24 @@ export async function installCurriculumModule(
  * Interprets a free-text request from the educator/learner and builds a ready-to-use
  * Kurikulum Merdeka 3D operation module backed by our finger-math templates.
  */
+export const ADMIN_PROMOTABLE_TEMPLATES: Array<{
+  id: DynamicTemplateKind;
+  label: string;
+  defaultSymbol: string;
+  defaultFase: string;
+  defaultElement: string;
+}> = [
+  { id: 'mixed_expression', label: 'Operasi Bilangan Bertingkat KABATAKU & Pecahan', defaultSymbol: '±×÷', defaultFase: 'Fase C–F', defaultElement: 'Bilangan & Operasi Campuran' },
+  { id: 'jarimatika_advanced', label: 'Jarimatika Lanjut (21–100, Nikhilam, Kuadrat)', defaultSymbol: '×²', defaultFase: 'Fase D–F', defaultElement: 'Aritmatika Cepat' },
+  { id: 'binary_finger', label: 'Sistem Bilangan Jari (Biner 0–1023, Ternari, Basis-12)', defaultSymbol: '01₂', defaultFase: 'Fase D–F', defaultElement: 'Logika & Sistem Bilangan' },
+  { id: 'divisibility_mental', label: 'Trik Faktor ×25/125, Keterbagian Prima & Akar Kubik', defaultSymbol: '∛|÷', defaultFase: 'Fase D–F', defaultElement: 'Teori Bilangan & Mental' },
+  { id: 'radian_deg', label: 'Konversi Derajat ↔ Radian (Fase E–F)', defaultSymbol: 'π rad', defaultFase: 'Fase E', defaultElement: 'Trigonometri & Sudut' },
+  { id: 'limit_poly', label: 'Limit Fungsi Aljabar (Fase F)', defaultSymbol: 'lim', defaultFase: 'Fase F', defaultElement: 'Kalkulus' },
+  { id: 'factorial_perm', label: 'Faktorial & Kombinatorika (Fase F)', defaultSymbol: 'n!', defaultFase: 'Fase F', defaultElement: 'Peluang & Kombinatorika' },
+  { id: 'arith_seq', label: 'Barisan Aritmatika Suku ke-n (Fase D–E)', defaultSymbol: 'Un', defaultFase: 'Fase D–E', defaultElement: 'Aljabar & Pola' },
+  { id: 'percent_discount', label: 'Diskon & Aritmatika Sosial (Fase C–D)', defaultSymbol: '% OFF', defaultFase: 'Fase C–D', defaultElement: 'Bilangan Terapan' },
+];
+
 export function synthesizeModuleFromPrompt(
   promptText: string,
   targetLevelId: string,
@@ -191,6 +209,28 @@ export function synthesizeModuleFromPrompt(
     matched = RECOMMENDED_CURRICULUM_UPDATES[3];
   } else if (q.includes('diskon') || q.includes('persen') || q.includes('belanja') || q.includes('untung')) {
     matched = RECOMMENDED_CURRICULUM_UPDATES[4];
+  } else if (q.includes('biner') || q.includes('binary') || q.includes('ternari') || q.includes('basis 12')) {
+    matched = {
+      slug: `ai_binary_${Date.now().toString(36)}`,
+      levelIds: Array.from(new Set([targetLevelId, 'smp', 'sma', 'umum'])),
+      fase: 'Fase D–F',
+      element: 'Sistem Bilangan Jari',
+      label: promptText.trim().slice(0, 32) || 'Jari Biner (0–1023)',
+      symbol: '01₂',
+      hint: 'Representasi bilangan 0–1023 pada 10 jari dengan bobot 2⁰..2⁹.',
+      templateKind: 'binary_finger',
+    };
+  } else if (q.includes('kabataku') || q.includes('campuran') || q.includes('bertingkat') || q.includes('pecahan')) {
+    matched = {
+      slug: `ai_mixed_${Date.now().toString(36)}`,
+      levelIds: Array.from(new Set([targetLevelId, 'sd', 'smp', 'umum'])),
+      fase: 'Fase C–D',
+      element: 'Operasi Bertingkat',
+      label: promptText.trim().slice(0, 32) || 'Operasi Bertingkat KABATAKU',
+      symbol: '±×÷',
+      hint: 'Urutan prioritas KABATAKU termasuk pecahan dan bilangan negatif.',
+      templateKind: 'mixed_expression',
+    };
   } else {
     // Generic custom module anchored to the selected level
     const cleanTitle = promptText.trim().slice(0, 28) || 'Modul Kurikulum AI';
@@ -204,7 +244,7 @@ export function synthesizeModuleFromPrompt(
       label: cleanTitle,
       symbol: '✨',
       hint: `Modul adaptif hasil Agen Pembaruan Kurikulum untuk topik "${cleanTitle}".`,
-      templateKind: isHigher ? 'limit_poly' : 'percent_discount',
+      templateKind: isHigher ? 'mixed_expression' : 'percent_discount',
     };
   }
 

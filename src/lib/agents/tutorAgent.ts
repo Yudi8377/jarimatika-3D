@@ -7,6 +7,7 @@ import {
   buildKnowledgeOverviewAnswer,
   isKnowledgeInventoryQuestion,
   searchKnowledgeBase,
+  searchTreasureVault,
   type KnowledgeEntry,
 } from './knowledgeBase';
 import type { AgentContext, DiagnosticReport, NaturalNarration } from './types';
@@ -73,7 +74,12 @@ export function answerTechnicalQuestion(
   question: string,
   ctx: AgentContext,
   _diag: DiagnosticReport,
-): { text: string; studioClip?: string; matchedKnowledge?: KnowledgeEntry } {
+): {
+  text: string;
+  studioClip?: string;
+  matchedKnowledge?: KnowledgeEntry;
+  matchedVaultEntry?: KnowledgeEntry;
+} {
   const directMath = parseMathQuestion(question);
   if (directMath) {
     return { text: directMath.explanationText };
@@ -120,7 +126,7 @@ export function answerTechnicalQuestion(
   }
 
   // Jika user bertanya tentang topik lain di luar operasi yang sedang terbuka,
-  // cek langsung ke seluruh Basis Pengetahuan Jarimatika agar AI menguasai 100% aplikasi!
+  // cek Basis Pengetahuan publik terlebih dahulu
   const crossTopicMatch = searchKnowledgeBase(question, kb, ctx.opId, ctx.levelId);
   if (
     crossTopicMatch &&
@@ -135,6 +141,19 @@ export function answerTechnicalQuestion(
       e.step_by_step_guide ? `Langkah jari: ${e.step_by_step_guide}` : '',
     ].filter(Boolean);
     return { text: parts.join(' '), matchedKnowledge: e };
+  }
+
+  // Jika tidak ada di modul kurikulum publik, periksa Brankas Pakar AI (Treasure Vault) secara pribadi
+  const vaultMatch = searchTreasureVault(question, ctx.opId, ctx.levelId);
+  if (vaultMatch) {
+    const v = vaultMatch.entry;
+    const parts = [
+      `Pembahasan Khusus (${v.title}): ${v.answer_summary}`,
+      v.formula_notation ? `Rumus: ${v.formula_notation}.` : '',
+      v.why_explanation ? `Mengapa demikian? ${v.why_explanation}` : '',
+      v.step_by_step_guide ? `Langkah praktik: ${v.step_by_step_guide}` : '',
+    ].filter(Boolean);
+    return { text: parts.join(' '), matchedVaultEntry: v };
   }
 
   if (q.includes('telunjuk') || q.includes('jari 1') || q.includes('urutan')) {
@@ -186,6 +205,30 @@ export function answerTechnicalQuestion(
     if (ctx.problem.templateKind === 'percent_discount') {
       return {
         text: 'Pada aritmatika sosial diskon sepuluh jari, tiap jari bernilai sepuluh persen. Hitung potongan dengan mengalikan jari diskon dan puluhan harga, lalu kurangi dari harga awal.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.problem.templateKind === 'mixed_expression' || ctx.opId === 'mixed_expression') {
+      return {
+        text: 'Pada operasi bertingkat KABATAKU, dahulukan Tanda Kurung, lalu Pangkat atau Akar, kemudian Perkalian dan Pembagian dari kiri ke kanan, barulah Penjumlahan dan Pengurangan.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.problem.templateKind === 'jarimatika_advanced' || ctx.opId === 'jarimatika_advanced') {
+      return {
+        text: 'Pada Jarimatika Lanjutan dua puluh satu sampai tiga puluh atau Nikhilam basis seratus, kita memakai basis mental empat ratus, enam ratus, atau seratus agar perkalian dua digit dihitung hanya dari selisih jari.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.problem.templateKind === 'binary_finger' || ctx.opId === 'binary_finger') {
+      return {
+        text: 'Pada Jari Biner, setiap jari adalah sakelar pangkat dua: tangan kanan bernilai satu, dua, empat, delapan, enam belas, dan tangan kiri tiga puluh dua hingga lima ratus dua belas, mencakup nol sampai seribu dua puluh tiga.',
+        studioClip: getMethodStudioClip(ctx.opId),
+      };
+    }
+    if (ctx.problem.templateKind === 'divisibility_mental' || ctx.opId === 'divisibility_mental') {
+      return {
+        text: 'Pada keterbagian dan trik Veda, kita memecah digit kanan dengan aturan seperti All from 9 Last from 10 atau akar kubik Vilokanam agar operasi besar selesai dalam hitungan detik.',
         studioClip: getMethodStudioClip(ctx.opId),
       };
     }

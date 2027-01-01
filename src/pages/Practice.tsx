@@ -76,6 +76,14 @@ function getPracticeHandTitles(
         return stepIndex === 1
           ? { leftTitle: `Tangan Kiri · Harga Awal ${suffix}`, rightTitle: `Tangan Kanan · Diskon % ${suffix}` }
           : { leftTitle: `Tangan Kiri · Puluhan ${suffix}`, rightTitle: `Tangan Kanan · Satuan ${suffix}` };
+      case 'mixed_expression':
+        return { leftTitle: `Tangan Kiri · Bertanda ${suffix}`, rightTitle: `Tangan Kanan · Nilai ${suffix}` };
+      case 'jarimatika_advanced':
+        return { leftTitle: `Tangan Kiri · Basis ${suffix}`, rightTitle: `Tangan Kanan · Satuan ${suffix}` };
+      case 'binary_finger':
+        return { leftTitle: `Tangan Kiri · Bit 512..32 ${suffix}`, rightTitle: `Tangan Kanan · Bit 16..1 ${suffix}` };
+      case 'divisibility_mental':
+        return { leftTitle: `Tangan Kiri · Bagi ${suffix}`, rightTitle: `Tangan Kanan · Hasil ${suffix}` };
     }
   }
   switch (opId) {
@@ -411,10 +419,20 @@ export function Practice() {
   }
 
   function submitNumeric() {
-    const raw = parseInt(given, 10);
-    if (Number.isNaN(raw)) return;
-    const ans = Object.is(raw, -0) ? 0 : raw;
-    finalizeAnswer(ans === solution.result, ans, String(ans));
+    const cleaned = given.trim().replace(/[−–—]/g, '-').replace(',', '.');
+    if (!cleaned) return;
+    let parsed: number = NaN;
+    const fracMatch = cleaned.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/);
+    if (fracMatch) {
+      const den = Number(fracMatch[2]);
+      if (den !== 0) parsed = Number(fracMatch[1]) / den;
+    } else {
+      parsed = Number(cleaned);
+    }
+    if (!Number.isFinite(parsed)) return;
+    const ans = Object.is(parsed, -0) ? 0 : Number(parsed.toFixed(4));
+    const isCorrect = Math.abs(ans - solution.result) < 1e-3;
+    finalizeAnswer(isCorrect, ans, cleaned.replace('.', ','));
   }
 
   function submitChoice(choice: string, idx: number) {
@@ -722,12 +740,12 @@ export function Practice() {
               <div className="mt-4 flex items-center gap-2">
                 <input
                   ref={inputRef}
-                  type="number"
-                  inputMode="numeric"
+                  type="text"
+                  inputMode="decimal"
                   value={given}
                   onChange={(e) => setGiven(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && submitNumeric()}
-                  placeholder="Tulis jawaban…"
+                  placeholder="Tulis jawaban (cth: 42 atau -55,6)…"
                   className="flex-1 rounded-lg border border-slate-600 bg-slate-900/60 px-4 py-3 text-lg text-white outline-none focus:border-brand-400"
                 />
                 <button

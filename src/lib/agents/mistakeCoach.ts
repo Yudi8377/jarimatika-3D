@@ -138,6 +138,82 @@ export function buildMistakeAnalysis(
           exampleSimilar: `Contoh serupa: 50rb diskon 20% → bayar 80% × 50 = 8 × 5 = 40rb.`,
         };
       }
+      case 'mixed_expression': {
+        const fracNum = Math.max(1, Math.min(4, parseInt(variant || '4', 10) || 4));
+        const mulPart = Number(((Math.abs(b) * fracNum) / 5).toFixed(2));
+        const res = Number((-Math.abs(a) + mulPart).toFixed(2));
+        return {
+          headline: isCorrect
+            ? `Hebat! Hasil operasi bertingkat adalah ${ans}`
+            : `Jawabanmu (${chosenText}) belum pas — hasil tepatnya ${ans}`,
+          diagnosis: isCorrect
+            ? `Kamu mendahulukan perkalian pecahan (${b} × ${fracNum}/5 = ${mulPart}) sebelum menjumlahkan dengan −${Math.abs(a)}.`
+            : `Ingat aturan KABATAKU: jangan menjumlahkan −${Math.abs(a)} + ${b} dulu! Hitung perkalian ${b} × ${fracNum}/5 = ${mulPart} lebih dulu, baru gabungkan dengan −${Math.abs(a)}.`,
+          detailedBreakdown: [
+            `1. Prioritas Perkalian & Pecahan: ${b} × ${fracNum}/5 = ${b * fracNum}/5 = ${mulPart}.`,
+            `2. Penjumlahan Bertanda: −${Math.abs(a)} + ${mulPart} = ${res}.`,
+          ],
+          memoryTrick:
+            'Trik KABATAKU: Kurung → Pangkat/Akar → Kali & Bagi → Tambah & Kurang!',
+          exampleSimilar: `Contoh serupa: −74 + 23 × 4/5 = −74 + 18,4 = −55,6.`,
+        };
+      }
+      case 'jarimatika_advanced': {
+        const prod = a * b;
+        return {
+          headline: isCorrect
+            ? `Benar! ${a} × ${b} = ${prod}`
+            : `Jawabanmu (${chosenText}) belum tepat — hasil ${a} × ${b} adalah ${prod}`,
+          diagnosis: isCorrect
+            ? `Formasi basis lanjut untuk ${a} × ${b} tepat memberi ${prod}.`
+            : `Cek basis puluhan/ratusan serta hasil kali satuannya untuk ${a} × ${b} = ${prod}.`,
+          detailedBreakdown: [
+            `1. Tentukan patokan basis kelompok ${a} dan ${b}.`,
+            `2. Hitung selisihnya di jari kiri & kanan lalu gabungkan ratusan dan satuannya → ${prod}.`,
+          ],
+          memoryTrick:
+            'Trik Basis Lanjut: untuk 21–25 pakai basis 400 + 20(T₁+T₂) + T₁T₂; untuk dekat 100 (Nikhilam) tampilkan selisih dari 100!',
+          exampleSimilar: `Contoh serupa: 23 × 24 = 400 + 20(3+4) + 12 = 552.`,
+        };
+      }
+      case 'binary_finger': {
+        return {
+          headline: isCorrect
+            ? `Tepat! Nilai jari biner tersebut adalah ${a}`
+            : `Jawabanmu (${chosenText}) belum tepat — nilai binernya adalah ${a}`,
+          diagnosis: isCorrect
+            ? `Penjumlahan bobot bit pangkat 2 pada jari tepat menghasilkan ${a}.`
+            : `Setiap jari punya bobot pangkat 2: kanan (1, 2, 4, 8, 16) dan kiri (32, 64, 128, 256, 512). Jumlahkan hanya jari yang terangkat.`,
+          detailedBreakdown: [
+            `1. Tulis bobot bit kanan 16, 8, 4, 2, 1 dan kiri 512, 256, 128, 64, 32.`,
+            `2. Jumlahkan nilai bit yang bernilai 1 hingga mencapai ${a}.`,
+          ],
+          memoryTrick:
+            'Trik Biner Jari: selalu mulai dari bobot terbesar ≤ target lalu kurangi sisanya bertahap.',
+          exampleSimilar: `Contoh serupa: 42 = 32 + 8 + 2 (kelingking kiri + manis kanan + telunjuk kanan).`,
+        };
+      }
+      case 'divisibility_mental': {
+        const factor = b === 125 ? 125 : 25;
+        const divBy = factor === 125 ? 8 : 4;
+        const mult10 = factor === 125 ? 1000 : 100;
+        const prod = a * factor;
+        return {
+          headline: isCorrect
+            ? `Hebat! ${a} × ${factor} = ${prod}`
+            : `Jawabanmu (${chosenText}) kurang tepat — ${a} × ${factor} = ${prod}`,
+          diagnosis: isCorrect
+            ? `Membagi ${a} ÷ ${divBy} lalu mengalikan ${mult10} langsung memberi ${prod}.`
+            : `Gunakan trik faktor 10: ubah ×${factor} menjadi (÷ ${divBy}) × ${mult10}.`,
+          detailedBreakdown: [
+            `1. Bagi ${a} ÷ ${divBy} = ${Number((a / divBy).toFixed(3))}.`,
+            `2. Kalikan hasil dengan ${mult10} → ${prod}.`,
+          ],
+          memoryTrick:
+            'Trik Mental ×25/×125: ×25 sama dengan bagi 4 kali 100; ×125 sama dengan bagi 8 kali 1.000!',
+          exampleSimilar: `Contoh serupa: 24 × 25 = (24 ÷ 4) × 100 = 6 × 100 = 600.`,
+        };
+      }
     }
   }
 

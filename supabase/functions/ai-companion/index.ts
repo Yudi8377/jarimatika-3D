@@ -1,6 +1,7 @@
 // Supabase Edge Function: ai-companion
 // Multi-Agent Cloud Tutor (Kak Nara & Kak Raka) for Jarimatika 3D.
-// Works 100% autonomously on Supabase WITHOUT requiring any OpenAI account/key,
+// Works 100% autonomously on Supabase WITHOUT requiring any external key,
+// supports Treasure Vault private reasoning + autonomous DB knowledge capture,
 // and optionally supports Gemini, Groq, OpenRouter, or custom OpenAI-compatible endpoints.
 
 const corsHeaders = {
@@ -55,6 +56,25 @@ interface EdgeKnowledgeRow {
   requested_by?: string | null;
   source: string;
   priority: number;
+  is_active?: boolean;
+  release_status?: string;
+  formula_notation?: string | null;
+  sample_question?: string | null;
+  suggested_template?: string | null;
+  request_count?: number | null;
+  module_requested?: boolean | null;
+}
+
+interface VaultCaptureReturn {
+  slug: string;
+  title: string;
+  isNew?: boolean;
+  isOutOfModule: boolean;
+  releaseStatus: string;
+  moduleRequested?: boolean;
+  suggestedTemplate?: string;
+  formulaNotation?: string;
+  requestCount?: number;
 }
 
 async function fetchLiveKnowledgeRows(): Promise<EdgeKnowledgeRow[]> {
@@ -63,10 +83,10 @@ async function fetchLiveKnowledgeRows(): Promise<EdgeKnowledgeRow[]> {
   if (!url || !key) return [];
   try {
     const res = await fetch(
-      `${url}/rest/v1/ai_knowledge_entries?is_active=eq.true&select=slug,title,category,level_ids,operation_id,keywords,answer_summary,why_explanation,step_by_step_guide,requested_by,source,priority&order=priority.desc,updated_at.desc`,
+      `${url}/rest/v1/ai_knowledge_entries?select=slug,title,category,level_ids,operation_id,keywords,answer_summary,why_explanation,step_by_step_guide,requested_by,source,priority,is_active,release_status,formula_notation,sample_question,suggested_template,request_count,module_requested&order=priority.desc,updated_at.desc`,
       {
         headers: { apikey: key, Authorization: `Bearer ${key}` },
-        signal: AbortSignal.timeout(2200),
+        signal: AbortSignal.timeout(2500),
       },
     );
     if (!res.ok) return [];
@@ -74,6 +94,67 @@ async function fetchLiveKnowledgeRows(): Promise<EdgeKnowledgeRow[]> {
     return Array.isArray(data) ? (data as EdgeKnowledgeRow[]) : [];
   } catch {
     return [];
+  }
+}
+
+async function captureAutonomousInSupabase(payload: {
+  question: string;
+  matchedSlug?: string | null;
+  title: string;
+  summary: string;
+  whyExplanation: string;
+  stepGuide: string;
+  formulaNotation?: string;
+  suggestedTemplate?: string;
+  keywords?: string[];
+  levelId?: string;
+}): Promise<VaultCaptureReturn | null> {
+  const url = Deno.env.get('SUPABASE_URL');
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY');
+  if (!url || !key) return null;
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/capture_autonomous_knowledge`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+        body: JSON.stringify({
+          p_slug: payload.matchedSlug || `auto-${Date.now().toString(36)}`,
+          p_existing_vault_slug: payload.matchedSlug || null,
+          p_title: payload.title,
+          p_category: 'vault_advanced',
+          p_level_ids: [payload.levelId || 'umum'],
+          p_operation_id: payload.suggestedTemplate || 'mixed_expression',
+          p_keywords: payload.keywords || [],
+          p_answer_summary: payload.summary,
+          p_why_explanation: payload.whyExplanation,
+          p_step_by_step_guide: payload.stepGuide,
+          p_question: payload.question,
+          p_suggested_template: payload.suggestedTemplate || 'mixed_expression',
+          p_formula_notation: payload.formulaNotation || '',
+          p_module_requested: false,
+          p_difficulty_tier: 'mahir',
+          p_source_reference: 'Otonom AI Edge Function',
+        }),
+      signal: AbortSignal.timeout(2200),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      slug: String(data?.slug || payload.matchedSlug || 'autonomous-captured'),
+      title: payload.title,
+      isNew: Boolean(data?.created),
+      isOutOfModule: true,
+      releaseStatus: String(data?.release_status || 'vault_treasure'),
+      moduleRequested: Boolean(data?.module_requested),
+      requestCount: typeof data?.request_count === 'number' ? data.request_count : undefined,
+      suggestedTemplate: payload.suggestedTemplate || 'mixed_expression',
+      formulaNotation: payload.formulaNotation,
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -93,7 +174,7 @@ function matchEdgeKnowledge(
   const q = question.toLowerCase().trim();
   if (!q || rows.length === 0) return null;
   const words = q
-    .replace(/[^a-z0-9\s+\-°√²ⁿ]/gi, ' ')
+    .replace(/[^a-z0-9\s+\-°√∛²ⁿ]/gi, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 2 && !EDGE_STOPWORDS.has(w));
   let best: { row: EdgeKnowledgeRow; score: number } | null = null;
@@ -133,23 +214,34 @@ function matchEdgeKnowledge(
 }
 
 function formatEdgeKnowledgeDigest(rows: EdgeKnowledgeRow[], clientDigest?: string): string {
-  if (rows.length > 0) {
-    const custom = rows.filter((r) => r.source === 'admin_update');
-    const base = rows.filter((r) => r.source !== 'admin_update');
-    const lines: string[] = [];
+  const published = rows.filter(
+    (r) => (r.is_active ?? true) && (!r.release_status || r.release_status === 'published'),
+  );
+  const vault = rows.filter((r) => r.release_status && r.release_status !== 'published');
+  const lines: string[] = [];
+  if (published.length > 0) {
+    const custom = published.filter((r) => r.source === 'admin_update');
+    const base = published.filter((r) => r.source !== 'admin_update');
     if (custom.length > 0) {
-      lines.push('=== UPDATE KHUSUS ADMIN (PESANAN USER) ===');
+      lines.push('=== UPDATE KHUSUS ADMIN (TERPUBLIKASI) ===');
       for (const r of custom.slice(0, 12)) {
-        lines.push(`- [${r.title}]${r.requested_by ? ` (${r.requested_by})` : ''}: ${r.answer_summary} | Mengapa: ${r.why_explanation}`);
+        lines.push(`- [${r.title}]${r.requested_by ? ` (${r.requested_by})` : ''}: ${r.answer_summary}`);
       }
     }
-    lines.push('=== BASIS PENGETAHUAN JARIMATIKA APLIKASI ===');
+    lines.push('=== MODUL KURIKULUM TERPUBLIKASI ===');
     for (const r of base.slice(0, 20)) {
       lines.push(`- [${r.title}]: ${r.answer_summary}`);
     }
-    return lines.join('\n');
+  } else if (clientDigest) {
+    lines.push(clientDigest);
   }
-  return clientDigest || '';
+  if (vault.length > 0) {
+    lines.push('=== BRANKAS PAKAR INTERNAL (GUNAKAN HANYA JIKA SISWA BERTANYA DILUAR MODUL, JANGAN BUKA DI KATALOG) ===');
+    for (const r of vault.slice(0, 28)) {
+      lines.push(`- [${r.title}] (${r.formula_notation || ''}): ${r.answer_summary}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 function pickStudioClip(operation = '', speaker: 'nara' | 'raka' = 'raka', levelId = 'sd'): string {
@@ -191,115 +283,490 @@ function pickStudioClip(operation = '', speaker: 'nara' | 'raka' = 'raka', level
   }
 }
 
-function trySolveCloudMathQuestion(
-  question: string,
-): { speaker: 'nara' | 'raka'; text: string } | null {
+// ---------------------------------------------------------------------------
+// Exact Rational Multi-Step KABATAKU Evaluator inside Edge Function
+// ---------------------------------------------------------------------------
+
+function edgeGcd(a: number, b: number): number {
+  let x = Math.abs(Math.round(a));
+  let y = Math.abs(Math.round(b));
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+}
+
+interface EdgeExact {
+  num: number;
+  den: number;
+  approx: number;
+  exact: boolean;
+}
+
+function edgeRat(num: number, den = 1): EdgeExact {
+  if (den === 0) throw new Error('div0');
+  if (!Number.isInteger(num) || !Number.isInteger(den)) {
+    const a = Number((num / den).toFixed(8));
+    return { num: a, den: 1, approx: a, exact: false };
+  }
+  const s = den < 0 ? -1 : 1;
+  const g = edgeGcd(num, den);
+  const rn = (num * s) / g;
+  const rd = Math.abs(den) / g;
+  return { num: rn, den: rd, approx: rn / rd, exact: true };
+}
+
+function edgeFmt(v: number): string {
+  const r = Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : Number(v.toFixed(6));
+  const safe = Object.is(r, -0) ? 0 : r;
+  return Number.isInteger(safe) ? String(safe) : String(safe).replace('.', ',');
+}
+
+function edgeFmtExact(v: EdgeExact): string {
+  if (v.exact && v.den !== 1) {
+    const dec = Number(v.approx.toFixed(6));
+    if (Math.abs(v.approx - dec) < 1e-9 && String(dec).length <= 8) return edgeFmt(dec);
+    return `${v.num}/${v.den}`;
+  }
+  return edgeFmt(v.approx);
+}
+
+type EToken =
+  | { type: 'num'; val: EdgeExact }
+  | { type: 'op'; op: '+' | '-' | '*' | '/' | '^' }
+  | { type: 'unary'; kind: '-' | '+' | 'sqrt' | 'cbrt' }
+  | { type: 'pct' }
+  | { type: 'lp' }
+  | { type: 'rp' };
+
+function evaluateEdgeKabataku(question: string): {
+  exprDisplay: string;
+  value: EdgeExact;
+  traces: string[];
+  opCount: number;
+} | null {
   const lower = question.toLowerCase().trim();
   const hasCue =
-    /\b(berapa|berapakah|hasil|hasilnya|hitung|hitunglah|jawab|jawaban)\b/.test(lower) ||
+    /\b(berapa|berapakah|hasil|hasilnya|hitung|hitunglah|jawab|jawaban|tentukan|selesaikan|nilai)\b/.test(lower) ||
     lower.includes('=');
   if (
-    /\b(kenapa|mengapa)\b/.test(lower) &&
-    !hasCue &&
-    /\b(perkalian|berhitung|rentang|langkah|aturan|jari)\b/.test(lower)
+    (/\b(?:kenapa|mengapa|bagaimana|apa\s+itu|jelaskan|filosofi|aturan|rumus)\b/.test(lower) || !hasCue) &&
+    /\b(?:1-9|1-10|1-100|6-10|11-15|16-20|21-25|26-30|31-50|51-100|91-95|96-100)\b/.test(question) &&
+    !/[+*/×÷^()=]/.test(question)
   ) {
     return null;
   }
 
-  const normalized = lower
+  let s = question
     .replace(/[−–—]/g, '-')
     .replace(/×/g, '*')
     .replace(/÷/g, '/')
-    .replace(/\b(\d+)\s*:\s*(\d+)\b/g, '$1 / $2')
-    .replace(/\b(\d+)\s*x\s*(\d+)\b/gi, '$1 * $2')
-    .replace(/\b(?:minus|negatif|min)\s+(\d+)/g, '-$1')
-    .replace(/\b(?:ditambah|tambah|plus)\b/g, ' + ')
-    .replace(/\b(?:dikurangi|dikurang|kurang)\b/g, ' - ')
-    .replace(/\b(?:dikali|kali)\b/g, ' * ')
-    .replace(/\b(?:dibagi|bagi)\b/g, ' / ')
-    .replace(/\(\s*(-?\d+)\s*\)/g, ' $1 ');
+    .replace(/²/g, '^2')
+    .replace(/³/g, '^3')
+    .replace(/(\d+)\s*:\s*(\d+)/g, '$1 / $2')
+    .replace(/(\d+)\s*x\s*(\d+)/gi, '$1 * $2')
+    .replace(/(\d+|\))\s*x\s*(\(|-?\d+|√|∛)/gi, '$1 * $2')
+    .replace(/%\s*(?:dari|kali)\s*/gi, '% * ')
+    .replace(/\b(?:minus|negatif|min)\s+(\d+)/gi, '-$1')
+    .replace(/\b(?:ditambah|tambah|plus)\b/gi, ' + ')
+    .replace(/\b(?:dikurangi|dikurang|kurang)\b/gi, ' - ')
+    .replace(/\b(?:dikali|kali)\b/gi, ' * ')
+    .replace(/\b(?:dibagi|bagi)\b/gi, ' / ')
+    .replace(/\bper\b/gi, '/')
+    .replace(/\bpangkat\b/gi, '^')
+    .replace(/\bpersen\b/gi, '%')
+    .replace(/(\d+),(\d+)/g, '$1.$2')
+    .replace(/\b(?:berapa|berapakah|hasil|hasilnya|dari|nilai|hitung|hitunglah|tentukan|selesaikan|jawab|jawaban|sama dengan|adalah)\b/gi, ' ')
+    .replace(/[?!=]/g, ' ')
+    .replace(/\b(\d+)\s+(\d+)\s*\/\s*(\d+)\b/g, '($1+$2/$3)');
 
-  const m = normalized.match(/(-?\d+)\s*([+\-*/])\s*(-?\d+)/);
-  if (!m) return null;
-  const a = parseInt(m[1], 10);
-  const sym = m[2];
-  const b = parseInt(m[3], 10);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
-  if (sym === '-' && !hasCue && /\b(?:6-10|11-15|16-20|1-100|1-9)\b/.test(lower)) {
+  const match = s.match(/(?:[+\-()]|√|∛|\d)[\d\s.+\-*/^()%√∛]+/);
+  if (!match) return null;
+  const cleaned = match[0].replace(/\s+/g, ' ').trim();
+  if (!/[+\-*/^√∛]/.test(cleaned)) return null;
+
+  const tokens: EToken[] = [];
+  let i = 0;
+  while (i < cleaned.length) {
+    const ch = cleaned[i];
+    if (ch === ' ') { i++; continue; }
+    if (ch === '(') { tokens.push({ type: 'lp' }); i++; continue; }
+    if (ch === ')') { tokens.push({ type: 'rp' }); i++; continue; }
+    if (ch === '√') { tokens.push({ type: 'unary', kind: 'sqrt' }); i++; continue; }
+    if (ch === '∛') { tokens.push({ type: 'unary', kind: 'cbrt' }); i++; continue; }
+    if (ch === '%') { tokens.push({ type: 'pct' }); i++; continue; }
+
+    const prev = tokens[tokens.length - 1];
+    const expects = !prev || prev.type === 'op' || prev.type === 'unary' || prev.type === 'lp';
+    const frac = cleaned.slice(i).match(/^(\d+)\/(\d+)(?!\s*\/)/);
+    if (frac && expects) {
+      const n = parseInt(frac[1], 10);
+      const d = parseInt(frac[2], 10);
+      if (d === 0) return null;
+      tokens.push({ type: 'num', val: edgeRat(n, d) });
+      i += frac[0].length;
+      continue;
+    }
+    const numM = cleaned.slice(i).match(/^\d+(?:\.\d+)?/);
+    if (numM) {
+      if (numM[0].includes('.')) {
+        const [a, b] = numM[0].split('.');
+        tokens.push({ type: 'num', val: edgeRat(parseInt(a + b, 10), Math.pow(10, b.length)) });
+      } else {
+        tokens.push({ type: 'num', val: edgeRat(parseInt(numM[0], 10), 1) });
+      }
+      i += numM[0].length;
+      continue;
+    }
+    if (ch === '+' || ch === '-' || ch === '*' || ch === '/' || ch === '^') {
+      if ((ch === '+' || ch === '-') && expects) {
+        tokens.push({ type: 'unary', kind: ch });
+      } else {
+        tokens.push({ type: 'op', op: ch });
+      }
+      i++;
+      continue;
+    }
     return null;
   }
 
-  const spoken = (n: number) => (n < 0 ? `negatif ${Math.abs(n)}` : String(n));
-  if (sym === '+' || sym === '-') {
-    const res = sym === '-' ? a - b : a + b;
-    const bEff = sym === '-' ? -b : b;
-    if (a < 0 || b < 0 || res < 0) {
-      return {
-        speaker: 'nara',
-        text: `Hasil dari ${spoken(a)} ditambah ${spoken(bEff)} adalah ${spoken(res)}. Mengapa hasilnya ${spoken(res)}? Bayangkan nilai negatif sebagai utang atau langkah mundur dan positif sebagai bayar atau langkah maju, sehingga selisihnya ${Math.abs(res)} mengikuti tanda angka yang lebih besar. Lihat animasi jari 3D di layar untuk mengikuti langkahnya satu per satu ya.`,
-      };
+  let pos = 0;
+  let opCount = 0;
+  const traces: string[] = [];
+  const peek = () => tokens[pos];
+  const eat = () => tokens[pos++];
+
+  function pExpr(): EdgeExact {
+    let l = pMul();
+    while (true) {
+      const t = peek();
+      if (t?.type === 'op' && (t.op === '+' || t.op === '-')) {
+        eat(); opCount++;
+        const r = pMul();
+        const res = l.exact && r.exact
+          ? edgeRat(t.op === '+' ? l.num * r.den + r.num * l.den : l.num * r.den - r.num * l.den, l.den * r.den)
+          : edgeRat(t.op === '+' ? l.approx + r.approx : l.approx - r.approx, 1);
+        traces.push(`${edgeFmtExact(l)} ${t.op === '+' ? 'ditambah' : 'dikurangi'} ${edgeFmtExact(r)} = ${edgeFmtExact(res)}`);
+        l = res;
+      } else break;
     }
-    return {
-      speaker: 'raka',
-      text: `Hasil dari ${a} ${sym === '-' ? 'dikurangi' : 'ditambah'} ${b} adalah ${res}. Gunakan tangan kiri untuk puluhan dan tangan kanan untuk satuan, lalu ikuti gerakan jari 3D langkah demi langkah di layar.`,
-    };
+    return l;
   }
-  if (sym === '*') {
-    const res = a * b;
-    return {
-      speaker: 'raka',
-      text: `Hasil dari ${a} dikali ${b} adalah ${res}. Kamu bisa langsung memutar animasi 3D langkah jarinya di layar untuk melihat pembagian puluhan dan satuannya.`,
-    };
+
+  function pMul(): EdgeExact {
+    let l = pUnary();
+    while (true) {
+      const t = peek();
+      if (t?.type === 'op' && (t.op === '*' || t.op === '/')) {
+        eat(); opCount++;
+        const r = pUnary();
+        if (t.op === '/' && r.approx === 0) throw new Error('div0');
+        const res = l.exact && r.exact
+          ? edgeRat(t.op === '*' ? l.num * r.num : l.num * r.den, t.op === '*' ? l.den * r.den : l.den * r.num)
+          : edgeRat(t.op === '*' ? l.approx * r.approx : l.approx / r.approx, 1);
+        traces.push(`Prioritaskan ${t.op === '*' ? 'perkalian' : 'pembagian'}: ${edgeFmtExact(l)} ${t.op === '*' ? '×' : '÷'} ${edgeFmtExact(r)} = ${edgeFmtExact(res)}`);
+        l = res;
+      } else break;
+    }
+    return l;
   }
-  if (sym === '/' && b !== 0) {
-    const exact = a / b;
-    const res = Math.abs(exact - Math.round(exact)) < 1e-9 ? Math.round(exact) : Number(exact.toFixed(2));
-    return {
-      speaker: 'raka',
-      text: `Hasil dari ${a} dibagi ${b} adalah ${res}, karena ${a} benda dibagi rata menjadi ${b} kelompok menghasilkan ${res} di setiap kelompok.`,
-    };
+
+  function pUnary(): EdgeExact {
+    const t = peek();
+    if (t?.type === 'unary') {
+      eat();
+      const v = pUnary();
+      if (t.kind === '+') return v;
+      if (t.kind === '-') return v.exact ? edgeRat(-v.num, v.den) : edgeRat(-v.approx, 1);
+      if (t.kind === 'sqrt') {
+        opCount++;
+        const r = Math.sqrt(v.approx);
+        const res = edgeRat(r, 1);
+        traces.push(`Akar kuadrat √${edgeFmtExact(v)} = ${edgeFmtExact(res)}`);
+        return res;
+      }
+      if (t.kind === 'cbrt') {
+        opCount++;
+        const r = Math.round(Math.cbrt(v.approx));
+        const res = Math.pow(r, 3) === v.approx ? edgeRat(r, 1) : edgeRat(Math.cbrt(v.approx), 1);
+        traces.push(`Akar pangkat tiga ∛${edgeFmtExact(v)} = ${edgeFmtExact(res)}`);
+        return res;
+      }
+    }
+    return pPow();
   }
-  return null;
+
+  function pPow(): EdgeExact {
+    const b = pPct();
+    const t = peek();
+    if (t?.type === 'op' && t.op === '^') {
+      eat(); opCount++;
+      const e = pUnary();
+      const res = edgeRat(Math.pow(b.approx, e.approx), 1);
+      traces.push(`Perpangkatan ${edgeFmtExact(b)}^${edgeFmtExact(e)} = ${edgeFmtExact(res)}`);
+      return res;
+    }
+    return b;
+  }
+
+  function pPct(): EdgeExact {
+    let v = pAtom();
+    while (peek()?.type === 'pct') {
+      eat(); opCount++;
+      v = v.exact ? edgeRat(v.num, v.den * 100) : edgeRat(v.approx / 100, 1);
+    }
+    return v;
+  }
+
+  function pAtom(): EdgeExact {
+    const t = peek();
+    if (!t) throw new Error('eof');
+    if (t.type === 'num') { eat(); return t.val; }
+    if (t.type === 'lp') { eat(); const v = pExpr(); if (peek()?.type === 'rp') eat(); return v; }
+    throw new Error('bad');
+  }
+
+  try {
+    const value = pExpr();
+    if (pos !== tokens.length || opCount === 0) return null;
+    return {
+      exprDisplay: cleaned.replace(/\*/g, '×'),
+      value,
+      traces,
+      opCount,
+    };
+  } catch {
+    return null;
+  }
 }
 
-function buildBuiltInCloudTutorReply(
+function trySolveCloudMathQuestion(
+  question: string,
+): {
+  speaker: 'nara' | 'raka';
+  text: string;
+  isOutOfModule: boolean;
+  captureInfo?: {
+    matchedSlug?: string;
+    title: string;
+    summary: string;
+    whyExplanation: string;
+    stepGuide: string;
+    formulaNotation: string;
+    suggestedTemplate: string;
+    keywords: string[];
+  };
+} | null {
+  const lower = question.toLowerCase().trim();
+
+  // Check finger binary
+  const binMatch = lower.match(/\b(?:jari\s*)?biner\s*(?:dari|angka)?\s*(\d{1,4})\b/) ||
+    lower.match(/\b(\d{1,4})\s*(?:dalam|ke)\s*(?:jari\s*)?biner\b/);
+  if (binMatch) {
+    const val = parseInt(binMatch[1], 10);
+    if (val >= 0 && val <= 1023) {
+      const bin = val.toString(2).padStart(10, '0');
+      const text = `Angka ${val} pada Jari Biner bernilai bit ${bin.slice(0, 5)} ${bin.slice(5)}. Tangan kanan memegang bobot 1, 2, 4, 8, 16 dan tangan kiri 32, 64, 128, 256, 512. Lihat animasi jari binernya di layar ya!`;
+      return {
+        speaker: 'raka',
+        text,
+        isOutOfModule: true,
+        captureInfo: {
+          matchedSlug: 'vault-biner-0-1023-dan-dyadic',
+          title: `Jari Biner (${val})`,
+          summary: text,
+          whyExplanation: 'Setiap jari mewakili bit pangkat dua dari 1 hingga 512.',
+          stepGuide: text,
+          formulaNotation: `${val}₁₀ = ${bin}₂`,
+          suggestedTemplate: 'binary_finger',
+          keywords: ['biner', 'binary', '1023'],
+        },
+      };
+    }
+  }
+
+  // Check cube root
+  const cbrtM = lower.match(/(?:akar\s*(?:pangkat\s*(?:3|tiga)|kubik)\s*(?:dari)?|∛)\s*(\d{1,6})\b/);
+  if (cbrtM) {
+    const n = parseInt(cbrtM[1], 10);
+    const r = Math.round(Math.cbrt(n));
+    if (r >= 1 && r <= 99 && r * r * r === n) {
+      const text = `Akar pangkat tiga dari ${n} adalah ${r}. Trik Vilokanam: pisahkan 3 digit dari kanan; ekor ${n % 10} memetakan satuan ${r % 10} (pasangan 2↔8, 3↔7), lalu kubik terbesar di kiri memberi puluhan ${Math.floor(r / 10)}.`;
+      return {
+        speaker: 'raka',
+        text,
+        isOutOfModule: true,
+        captureInfo: {
+          matchedSlug: 'vault-akar-kuadrat-kubik-niteni',
+          title: `Akar Pangkat Tiga (∛${n})`,
+          summary: text,
+          whyExplanation: 'Digit akhir kubik 0-9 unik satu-ke-satu sehingga langsung terbaca tanpa pembagian panjang.',
+          stepGuide: text,
+          formulaNotation: `∛${n} = ${r}`,
+          suggestedTemplate: 'divisibility_mental',
+          keywords: ['akar pangkat 3', 'akar kubik', 'vilokanam'],
+        },
+      };
+    }
+  }
+
+  // Evaluate general KABATAKU expression
+  const ev = evaluateEdgeKabataku(question);
+  if (!ev) return null;
+
+  const ansStr = edgeFmt(ev.value.approx);
+  const fracStr =
+    ev.value.exact && ev.value.den !== 1
+      ? ` (atau pecahan tepat ${ev.value.num}/${ev.value.den})`
+      : '';
+  const isComplex = ev.opCount >= 2 || ev.value.den !== 1 || ev.value.approx < 0 || Math.abs(ev.value.approx) > 99;
+
+  if (ev.opCount === 1 && ev.value.den === 1 && !isComplex) {
+    return {
+      speaker: 'raka',
+      text: `Hasil dari ${ev.exprDisplay} adalah ${ansStr}. ${ev.traces[0] || ''} Lihat animasi jari 3D di layar untuk langkahnya ya.`,
+      isOutOfModule: false,
+    };
+  }
+
+  const text =
+    `Hasil dari ${ev.exprDisplay} adalah ${ansStr}${fracStr}. ` +
+    `Sesuai aturan prioritas KABATAKU (Kurung, Pangkat atau Akar, Kali atau Bagi dari kiri, baru Tambah atau Kurang), urutannya: ` +
+    `${ev.traces.map((t, i) => `Langkah ${i + 1}: ${t}.`).join(' ')} ` +
+    `Lihat perubahan langkah jarinya di layar 3D ya!`;
+
+  return {
+    speaker: ev.value.approx < 0 || ev.opCount >= 2 ? 'nara' : 'raka',
+    text,
+    isOutOfModule: true,
+    captureInfo: {
+      matchedSlug: ev.opCount === 1 && ev.value.den !== 1
+        ? 'vault-pecahan-campuran-operasi'
+        : 'vault-operasi-bertingkat-kabataku',
+      title: `Operasi Bertingkat KABATAKU (${ev.exprDisplay})`,
+      summary: text,
+      whyExplanation: 'Aturan KABATAKU mendahulukan kurung, pangkat/akar, lalu perkalian dan pembagian sebelum penjumlahan/pengurangan.',
+      stepGuide: ev.traces.join(' -> '),
+      formulaNotation: `${ev.exprDisplay} = ${ansStr}${ev.value.den !== 1 ? ` (${ev.value.num}/${ev.value.den})` : ''}`,
+      suggestedTemplate: 'mixed_expression',
+      keywords: ['kabataku', 'pemdas', 'pecahan', 'operasi bertingkat'],
+    },
+  };
+}
+
+async function buildBuiltInCloudTutorReply(
   question: string,
   ctx: NonNullable<ChatRequest['context']>,
   kbRows: EdgeKnowledgeRow[] = [],
-): { speaker: 'nara' | 'raka'; text: string; studioClip?: string } {
-  const directMath = trySolveCloudMathQuestion(question);
-  if (directMath) return directMath;
-
+): Promise<{
+  speaker: 'nara' | 'raka';
+  text: string;
+  studioClip?: string;
+  vaultCapture?: VaultCaptureReturn;
+}> {
   const q = question.toLowerCase();
+  const publishedRows = kbRows.filter(
+    (r) => (r.is_active ?? true) && (!r.release_status || r.release_status === 'published'),
+  );
+  const vaultRows = kbRows.filter((r) => r.release_status && r.release_status !== 'published');
+
+  // Catalog overview NEVER reveals unreleased Vault items
   if (
-    kbRows.length > 0 &&
+    publishedRows.length > 0 &&
     (/(apa saja|daftar|semua|list|rangkuman).*(pengetahuan|materi|topik|pelajaran|update)/.test(q) ||
       /(pengetahuan|materi).*(apa saja|yang ada|kamu punya|kamu tahu|dikuasai|terbaru)/.test(q))
   ) {
-    const custom = kbRows.filter((r) => r.source === 'admin_update');
-    const base = kbRows.filter((r) => r.source !== 'admin_update');
+    const custom = publishedRows.filter((r) => r.source === 'admin_update');
+    const base = publishedRows.filter((r) => r.source !== 'admin_update');
     const customPart =
       custom.length > 0
-        ? ` Ditambah ${custom.length} update khusus dari Admin sesuai pesanan user: ${custom.map((c) => c.title).join(', ')}.`
+        ? ` Ditambah ${custom.length} update khusus dari Admin: ${custom.map((c) => c.title).join(', ')}.`
         : '';
     return {
       speaker: 'nara',
-      text: `Kak Nara dan Kak Raka menguasai seluruh pengetahuan Jarimatika dasar dari PAUD hingga SMA dan Umum (${base.length} materi utama seperti filosofi jari, berhitung 1 sampai 100, penjumlahan, pengurangan, perkalian hingga 20, pembagian, KPK FPB, persen, sudut, bilangan bulat, kuadrat, aljabar, trigonometri, eksponen, serta turunan dan integral).${customPart} Tanyakan topik mana saja atau ketik langsung soal hitunganmu!`,
+      text: `Kak Nara dan Kak Raka menguasai seluruh modul kurikulum Jarimatika yang dipublikasikan dari PAUD hingga SMA dan Umum (${base.length} materi utama).${customPart} Kamu juga bebas mengetik soal hitungan bertingkat, pecahan, bilangan negatif, atau metode berhitung lanjutan apa saja!`,
     };
   }
 
-  const bestMatch = matchEdgeKnowledge(question, kbRows, ctx.operation, ctx.levelId);
-  if (bestMatch?.source === 'admin_update') {
-    const reqNote = bestMatch.requested_by ? ` (Materi khusus: ${bestMatch.requested_by})` : '';
+  const directMath = trySolveCloudMathQuestion(question);
+  if (directMath) {
+    let vaultCapture: VaultCaptureReturn | undefined;
+    if (directMath.isOutOfModule && directMath.captureInfo) {
+      const cap = await captureAutonomousInSupabase({
+        question,
+        matchedSlug: directMath.captureInfo.matchedSlug,
+        title: directMath.captureInfo.title,
+        summary: directMath.captureInfo.summary,
+        whyExplanation: directMath.captureInfo.whyExplanation,
+        stepGuide: directMath.captureInfo.stepGuide,
+        formulaNotation: directMath.captureInfo.formulaNotation,
+        suggestedTemplate: directMath.captureInfo.suggestedTemplate,
+        keywords: directMath.captureInfo.keywords,
+        levelId: ctx.levelId || 'umum',
+      });
+      if (cap) vaultCapture = cap;
+    }
+    return {
+      speaker: directMath.speaker,
+      text: directMath.text,
+      vaultCapture,
+    };
+  }
+
+  // 1. Check published active KB (Admin Update prioritized)
+  const bestPub = matchEdgeKnowledge(question, publishedRows, ctx.operation, ctx.levelId);
+  if (bestPub?.source === 'admin_update') {
+    const reqNote = bestPub.requested_by ? ` (Materi khusus: ${bestPub.requested_by})` : '';
     const text = [
-      `${bestMatch.title}${reqNote}: ${bestMatch.answer_summary}`,
-      bestMatch.why_explanation ? `Mengapa demikian? ${bestMatch.why_explanation}` : '',
-      bestMatch.step_by_step_guide ? `Panduan jari: ${bestMatch.step_by_step_guide}` : '',
+      `${bestPub.title}${reqNote}: ${bestPub.answer_summary}`,
+      bestPub.why_explanation ? `Mengapa demikian? ${bestPub.why_explanation}` : '',
+      bestPub.step_by_step_guide ? `Panduan jari: ${bestPub.step_by_step_guide}` : '',
     ]
       .filter(Boolean)
       .join(' ');
     return { speaker: 'nara', text };
   }
+
+  // 2. Check Private Treasure Vault when student asks out-of-module technique
+  const bestVault = matchEdgeKnowledge(question, vaultRows, ctx.operation, ctx.levelId);
+  if (bestVault) {
+    const text = [
+      `Pembahasan Khusus (${bestVault.title}): ${bestVault.answer_summary}`,
+      bestVault.formula_notation ? `Rumus: ${bestVault.formula_notation}.` : '',
+      bestVault.why_explanation ? `Mengapa demikian? ${bestVault.why_explanation}` : '',
+      bestVault.step_by_step_guide ? `Langkah praktik: ${bestVault.step_by_step_guide}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const cap = await captureAutonomousInSupabase({
+      question,
+      matchedSlug: bestVault.slug,
+      title: bestVault.title,
+      summary: bestVault.answer_summary,
+      whyExplanation: bestVault.why_explanation,
+      stepGuide: bestVault.step_by_step_guide,
+      formulaNotation: bestVault.formula_notation || undefined,
+      suggestedTemplate: bestVault.suggested_template || 'jarimatika_advanced',
+      keywords: bestVault.keywords || [],
+      levelId: ctx.levelId || 'umum',
+    });
+    return {
+      speaker: 'nara',
+      text,
+      vaultCapture: cap ?? {
+        slug: bestVault.slug,
+        title: bestVault.title,
+        isOutOfModule: true,
+        releaseStatus: bestVault.release_status || 'vault_treasure',
+        moduleRequested: Boolean(bestVault.module_requested),
+        suggestedTemplate: bestVault.suggested_template || 'jarimatika_advanced',
+        formulaNotation: bestVault.formula_notation || undefined,
+      },
+    };
+  }
+
   const op = ctx.operation || 'multiplication';
   const a = ctx.problem?.a ?? 7;
   const b = ctx.problem?.b ?? 8;
@@ -389,11 +856,6 @@ function buildBuiltInCloudTutorReply(
         studioClip: '/audio/raka-method-satuan.mp3',
       };
     }
-    return {
-      speaker: 'raka',
-      text: `Aturan metode ${op} memisahkan peran tangan kiri dan tangan kanan agar mudah dipahami otak. ${stepText || 'Ikuti posisi jari yang menyala pada layar tiga D secara perlahan.'}`,
-      studioClip: pickStudioClip(op, 'raka', lvlId),
-    };
   }
 
   if (q.includes('lipat') || q.includes('kenapa') || q.includes('mengapa') || q.includes('berdiri') || q.includes('kelingking')) {
@@ -403,34 +865,20 @@ function buildBuiltInCloudTutorReply(
         text: `Mengapa melipat mulai dari kelingking? Karena kelingking paling nyaman ditekuk ke dalam sambil menjaga telunjuk dan ibu jari tetap berdiri tegak. Untuk ${a} dikali ${b}, tangan kiri melipat ${a - 5} jari dan kanan ${b - 5} jari karena itu kelebihan di atas modal lima. Jari berdiri tersisa ${10 - a} di kiri dan ${10 - b} di kanan untuk dikalikan menjadi satuan.`,
       };
     }
-    return {
-      speaker: 'raka',
-      text: stepText
-        ? `Pada langkah ${stepNum} dari ${totalSteps}, ${stepText}`
-        : `Perhatikan jari yang ditekuk dan berdiri pada langkah ${stepNum}; setiap aturan jari dibuat agar tangan kiri dan kanan memisahkan nilai secara jelas.`,
-    };
   }
 
-  if (q.includes('pelan') || q.includes('ulang') || q.includes('bingung')) {
-    return {
-      speaker: 'nara',
-      text: `Baik, kita pelankan ya. Fokus pada langkah ${stepNum} dari ${totalSteps} saja: ${stepText || 'amati jari yang disorot pada layar tiga D'}. Ambil waktu secukupnya.`,
-    };
-  }
-
-  const matchedKb = matchEdgeKnowledge(question, kbRows, ctx.operation, ctx.levelId);
-  if (matchedKb) {
+  if (bestPub) {
     const text = [
-      `${matchedKb.title}: ${matchedKb.answer_summary}`,
-      matchedKb.why_explanation || '',
-      matchedKb.step_by_step_guide ? `Langkah jari: ${matchedKb.step_by_step_guide}` : '',
+      `${bestPub.title}: ${bestPub.answer_summary}`,
+      bestPub.why_explanation || '',
+      bestPub.step_by_step_guide ? `Langkah jari: ${bestPub.step_by_step_guide}` : '',
     ]
       .filter(Boolean)
       .join(' ');
     return {
       speaker: 'raka',
       text,
-      studioClip: pickStudioClip(matchedKb.operation_id || op, 'raka', lvlId),
+      studioClip: pickStudioClip(bestPub.operation_id || op, 'raka', lvlId),
     };
   }
 
@@ -476,13 +924,12 @@ Deno.serve(async (req) => {
         body.context?.levelId,
       );
 
-      // Optional OpenAI-compatible TTS only if explicitly configured; never required.
       if (!openaiCompatKey) {
         return new Response(
           JSON.stringify({
             fallback: true,
             studioClip,
-            reason: 'Menggunakan audio studio neural & Agen Prosodi bawaan (tanpa OpenAI API Key).',
+            reason: 'Menggunakan audio studio neural & Agen Prosodi bawaan.',
           }),
           {
             status: 200,
@@ -543,24 +990,48 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Chat mode (Multi-Agent Tutor + Companion)
+    // Chat mode (Multi-Agent Tutor + Vault Reasoner + Autonomous Capture)
     const ctx = body.context || {};
+    const question = body.question || '';
     const liveKbRows = await fetchLiveKnowledgeRows();
+
+    // Always try exact local Edge engine first for deterministic math/KABATAKU accuracy (-74 + 23 x 4/5 = -55.6)
+    const builtInReply = await buildBuiltInCloudTutorReply(question, ctx, liveKbRows);
+    const hasExactDeterministicMatch =
+      Boolean(builtInReply.vaultCapture) ||
+      Boolean(trySolveCloudMathQuestion(question));
+
+    if (hasExactDeterministicMatch) {
+      return new Response(
+        JSON.stringify({
+          fallback: false,
+          engine: 'jarimatika-supabase-cloud',
+          speaker: builtInReply.speaker,
+          text: builtInReply.text,
+          studioClip: builtInReply.studioClip,
+          vaultCapture: builtInReply.vaultCapture,
+        }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      );
+    }
+
     const kbDigest = formatEdgeKnowledgeDigest(liveKbRows, ctx.knowledgeDigest);
     const sysPrompt = [
-      'Kamu adalah sistem Multi-Agen AI Jarimatika 3D berbahasa Indonesia yang sangat lembut, kalem, sabar, dan membimbing pemula dari nol (termasuk anak kecil atau siswa yang kesulitan menangkap konsep abstrak).',
-      'Ada dua persona: "nara" (Kak Nara, AI Companion perempuan yang hangat dan suportif) dan "raka" (Kak Raka, Tutor Jarimatika laki-laki yang jelas dan terstruktur).',
-      'SELALU jelaskan "mengapa / kenapa" di balik aturan jari bila siswa bertanya (misalnya: mengapa 1 mulai dari telunjuk, mengapa jempol = 5 atau 50 agar 4 jari kecil kosong lagi untuk 6-9, mengapa tangan kiri puluhan dan kanan satuan seperti menulis dari kiri ke kanan, mengapa perkalian melipat dari kelingking).',
-      'Gunakan semua materi pada Basis Pengetahuan Aplikasi dan PRIORITASKAN Update Khusus Admin (Pesanan User) jika relevan dengan pertanyaan.',
-      'Gunakan bahasa Indonesia lisan yang natural dengan koma dan titik untuk jeda napas alami. Hindari simbol matematika mentah; tulis "dikali", "dibagi", "ditambah", "dikurangi".',
+      'Kamu adalah sistem Multi-Agen AI Jarimatika 3D berbahasa Indonesia yang cerdas, lembut, dan membimbing pemula dari nol.',
+      'Dua persona: "nara" (Kak Nara, Companion hangat) dan "raka" (Kak Raka, Tutor matematika & Jarimatika terstruktur).',
+      'Jika siswa menanyakan materi atau hitungan di luar modul kurikulum resmi, jawab tetap secara akurat dengan aturan KABATAKU / Jarimatika lanjutan / Veda / Biner sesuai Brankas Pakar Internal.',
+      'PENTING: Jangan sebutkan daftar Brankas Pakar Internal ketika siswa hanya bertanya "apa saja materimu".',
       kbDigest,
-      `Konteks siswa: Jenjang ${ctx.levelName ?? 'SD'}, operasi ${ctx.operation ?? 'multiplication'}, soal (${ctx.problem?.a ?? 7}, ${ctx.problem?.b ?? 8}), langkah ${ctx.stepIndex ?? 1}/${ctx.totalSteps ?? 1}: "${ctx.stepText ?? ''}", hasil ${ctx.answerDisplay ?? ctx.result ?? ''}.`,
-      'Jawab singkat (2-4 kalimat hangat) dalam JSON {"speaker":"nara"|"raka","text":"..."}.',
+      `Konteks siswa: Jenjang ${ctx.levelName ?? 'SD'}, operasi ${ctx.operation ?? 'multiplication'}, langkah ${ctx.stepIndex ?? 1}/${ctx.totalSteps ?? 1}: "${ctx.stepText ?? ''}".`,
+      'Jawab dalam JSON {"speaker":"nara"|"raka","text":"...","isOutOfModule":boolean,"title"?:string,"formulaNotation"?:string,"suggestedTemplate"?:string}.',
     ]
       .filter(Boolean)
       .join('\n');
 
-    // 1. Optional Google Gemini (tanpa OpenAI)
+    // 1. Optional Google Gemini
     if (geminiKey && (provider === 'gemini' || provider === 'supabase-edge')) {
       const model = body.model && body.model.startsWith('gemini') ? body.model : 'gemini-2.0-flash';
       const gemRes = await fetch(
@@ -572,15 +1043,11 @@ Deno.serve(async (req) => {
             contents: [
               {
                 role: 'user',
-                parts: [
-                  {
-                    text: `${sysPrompt}\n\nPertanyaan siswa: ${body.question || 'Tolong jelaskan pelan-pelan.'}`,
-                  },
-                ],
+                parts: [{ text: `${sysPrompt}\n\nPertanyaan siswa: ${question || 'Tolong jelaskan pelan-pelan.'}` }],
               },
             ],
             generationConfig: {
-              temperature: 0.5,
+              temperature: 0.4,
               responseMimeType: 'application/json',
             },
           }),
@@ -591,12 +1058,26 @@ Deno.serve(async (req) => {
         const raw = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text;
         const parsed = raw ? JSON.parse(raw) : null;
         if (parsed?.text) {
+          let vaultCapture: VaultCaptureReturn | undefined;
+          if (parsed.isOutOfModule && question.trim().length > 5) {
+            vaultCapture = (await captureAutonomousInSupabase({
+              question,
+              title: parsed.title || `Temuan AI: ${question.slice(0, 48)}`,
+              summary: String(parsed.text),
+              whyExplanation: 'Penjelasan otonom AI untuk topik di luar modul kurikulum aktif.',
+              stepGuide: String(parsed.text),
+              formulaNotation: parsed.formulaNotation || undefined,
+              suggestedTemplate: parsed.suggestedTemplate || 'mixed_expression',
+              levelId: ctx.levelId || 'umum',
+            })) ?? undefined;
+          }
           return new Response(
             JSON.stringify({
               fallback: false,
               engine: 'gemini-cloud',
               speaker: parsed.speaker === 'raka' ? 'raka' : 'nara',
               text: String(parsed.text),
+              vaultCapture,
             }),
             { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
           );
@@ -626,11 +1107,11 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           model: targetModel,
-          temperature: 0.5,
+          temperature: 0.4,
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: sysPrompt },
-            { role: 'user', content: body.question || 'Tolong jelaskan pelan-pelan.' },
+            { role: 'user', content: question || 'Tolong jelaskan pelan-pelan.' },
           ],
         }),
       });
@@ -640,12 +1121,26 @@ Deno.serve(async (req) => {
         const raw = completion?.choices?.[0]?.message?.content;
         const parsed = raw ? JSON.parse(raw) : null;
         if (parsed?.text) {
+          let vaultCapture: VaultCaptureReturn | undefined;
+          if (parsed.isOutOfModule && question.trim().length > 5) {
+            vaultCapture = (await captureAutonomousInSupabase({
+              question,
+              title: parsed.title || `Temuan AI: ${question.slice(0, 48)}`,
+              summary: String(parsed.text),
+              whyExplanation: 'Penjelasan otonom AI untuk topik di luar modul kurikulum aktif.',
+              stepGuide: String(parsed.text),
+              formulaNotation: parsed.formulaNotation || undefined,
+              suggestedTemplate: parsed.suggestedTemplate || 'mixed_expression',
+              levelId: ctx.levelId || 'umum',
+            })) ?? undefined;
+          }
           return new Response(
             JSON.stringify({
               fallback: false,
               engine: groqKey ? 'groq-cloud' : openRouterKey ? 'openrouter-cloud' : 'cloud-llm',
               speaker: parsed.speaker === 'raka' ? 'raka' : 'nara',
               text: String(parsed.text),
+              vaultCapture,
             }),
             { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
           );
@@ -653,15 +1148,15 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 3. Autonomous Zero-Key Supabase Cloud Multi-Agent Engine (no OpenAI needed!)
-    const builtIn = buildBuiltInCloudTutorReply(body.question || '', ctx, liveKbRows);
+    // 3. Autonomous Zero-Key Supabase Cloud Multi-Agent Engine
     return new Response(
       JSON.stringify({
         fallback: false,
         engine: 'jarimatika-supabase-cloud',
-        speaker: builtIn.speaker,
-        text: builtIn.text,
-        studioClip: builtIn.studioClip,
+        speaker: builtInReply.speaker,
+        text: builtInReply.text,
+        studioClip: builtInReply.studioClip,
+        vaultCapture: builtInReply.vaultCapture,
       }),
       {
         status: 200,

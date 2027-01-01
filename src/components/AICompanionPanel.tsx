@@ -8,6 +8,7 @@ import {
 } from '../lib/agents/companionAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import { buildProsodySegments } from '../lib/agents/prosodyAgent';
+import { requestModuleEnrichment } from '../lib/agents/knowledgeBase';
 import { getHandLabels } from '../lib/jarimatika';
 import { Scene3D } from './Scene3D';
 import type { ResolvedMathQuestion } from '../lib/agents/mathQuestionParser';
@@ -31,7 +32,8 @@ interface Props {
 }
 
 const QUICK_PROMPTS = [
-  '🔢 Berapa hasil -10 + 4?',
+  '🔢 Hitung -74 + 23 × 4/5',
+  '💡 Trik Perkalian 21–25',
   '📚 Apa saja materimu?',
   '👆 Kenapa mulai dari telunjuk?',
   '🧠 Kenapa aturannya begini?',
@@ -70,6 +72,8 @@ export function AICompanionPanel({
     stepIdx: number;
     playing: boolean;
   } | null>(null);
+  const [requestedMap, setRequestedMap] = useState<Record<string, boolean>>({});
+  const [requestingId, setRequestingId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastLevelRef = useRef(context.levelId);
   const askSeqRef = useRef(0);
@@ -299,6 +303,22 @@ export function AICompanionPanel({
         preferStudioClip: Boolean(m.studioClip),
       },
     );
+  }
+
+  async function handleRequestNewModule(msg: CompanionMessage) {
+    if (!msg.vaultCapture || requestingId === msg.id) return;
+    setRequestingId(msg.id);
+    try {
+      const idx = messages.findIndex((x) => x.id === msg.id);
+      const prevUserMsg =
+        idx > 0 && messages[idx - 1]?.agentLabel === 'Kamu'
+          ? messages[idx - 1].text
+          : msg.vaultCapture.title;
+      await requestModuleEnrichment(msg.vaultCapture.slug, prevUserMsg);
+      setRequestedMap((prev) => ({ ...prev, [msg.id]: true }));
+    } finally {
+      setRequestingId(null);
+    }
   }
 
   const naraActive = voiceState.playing && voiceState.speaker === 'nara';
@@ -686,6 +706,27 @@ export function AICompanionPanel({
                   🎬 Putar Animasi 3D ({m.resolvedQuestion.label} = {m.resolvedQuestion.answerDisplay})
                 </button>
               )}
+              {m.vaultCapture?.isOutOfModule && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">
+                  <span className="text-amber-200">
+                    💡 Di Luar Modul Kurikulum · Tercatat otomatis ke Database Admin
+                  </span>
+                  {requestedMap[m.id] || m.vaultCapture.moduleRequested ? (
+                    <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 font-semibold text-emerald-200">
+                      ✅ Diajukan Jadi Modul Resmi
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleRequestNewModule(m)}
+                      disabled={requestingId === m.id}
+                      className="rounded-md bg-amber-500/25 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/40 disabled:opacity-50"
+                    >
+                      {requestingId === m.id ? 'Mengirim…' : '📩 Ajukan Jadi Modul Baru'}
+                    </button>
+                  )}
+                </div>
+              )}
               {m.traces && m.traces.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {m.traces.map((t, idx) => (
@@ -724,7 +765,7 @@ export function AICompanionPanel({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAsk()}
-          placeholder="Tanya soal atau aturan (mis: berapa hasil dari -10 +4)…"
+          placeholder="Tanya soal (-74 + 23 × 4/5) atau metode jari lanjutan…"
           className="flex-1 rounded-xl border border-slate-600 bg-slate-900/60 px-3 py-2 text-sm text-white outline-none focus:border-brand-400"
         />
         <button
