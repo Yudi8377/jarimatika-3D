@@ -32,6 +32,7 @@ import { AdminLicenses } from '../components/admin/AdminLicenses';
 import { AdminHRD } from '../components/admin/AdminHRD';
 import { AdminCMS } from '../components/admin/AdminCMS';
 import { AdminCurriculumOps } from '../components/admin/AdminCurriculumOps';
+import { AdminKnowledgeBase } from '../components/admin/AdminKnowledgeBase';
 import type { DynamicCurriculumModule } from '../lib/agents/curriculumUpdaterAgent';
 
 const NAV_ITEMS: Array<{ id: AdminTabId; icon: string; label: string }> = [
@@ -45,6 +46,7 @@ const NAV_ITEMS: Array<{ id: AdminTabId; icon: string; label: string }> = [
   { id: 'hrd', icon: '👥', label: 'HRD & Payroll' },
   { id: 'cms', icon: '🧩', label: 'CMS & Update OTA' },
   { id: 'operations', icon: '🧮', label: 'Operasi & Kurikulum' },
+  { id: 'knowledge', icon: '🧠', label: 'Pengetahuan AI (KB)' },
 ];
 
 export function AdminDashboard() {
@@ -55,15 +57,20 @@ export function AdminDashboard() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const dynamicModules = useAppStore((s) => s.dynamicModules);
+  const knowledgeBase = useAppStore((s) => s.knowledgeBase);
   const syncDynamicModules = useAppStore((s) => s.syncDynamicModules);
+  const syncKnowledgeBase = useAppStore((s) => s.syncKnowledgeBase);
+  const saveKnowledgeEntry = useAppStore((s) => s.saveKnowledgeEntry);
+  const toggleKnowledgeActive = useAppStore((s) => s.toggleKnowledgeActive);
+  const removeKnowledgeEntry = useAppStore((s) => s.removeKnowledgeEntry);
   const addDynamicModule = useAppStore((s) => s.addDynamicModule);
   const setCmsMenus = useAppStore((s) => s.setCmsMenus);
   const setCmsFeatures = useAppStore((s) => s.setCmsFeatures);
   const setReleases = useAppStore((s) => s.setReleases);
 
   useEffect(() => {
-    syncDynamicModules();
-  }, [syncDynamicModules]);
+    syncDynamicModules().then(() => syncKnowledgeBase(true));
+  }, [syncDynamicModules, syncKnowledgeBase]);
 
   useEffect(() => {
     let active = true;
@@ -556,7 +563,7 @@ export function AdminDashboard() {
             Jarimatika 3D · Command Center
           </h1>
           <p className="mt-0.5 text-xs text-slate-300">
-            10 Modul Terpadu: Pengguna &amp; Peran APK, Harga/Billing/Rekening, CRM, ERP, Accounting (PPN 11%), License Management, HRD &amp; Payroll, CMS Menu/Fitur/OTA, &amp; Kurikulum 3D.
+            11 Modul Terpadu: Pengguna &amp; Peran APK, Harga/Billing/Rekening, CRM, ERP, Accounting (PPN 11%), License Management, HRD &amp; Payroll, CMS Menu/Fitur/OTA, Kurikulum 3D, &amp; Pengetahuan AI.
           </p>
         </div>
 
@@ -686,6 +693,29 @@ export function AdminDashboard() {
             <AdminCurriculumOps
               dynamicModules={dynamicModules}
               onAddModule={handleAddCurriculumOp}
+            />
+          )}
+          {tab === 'knowledge' && (
+            <AdminKnowledgeBase
+              entries={knowledgeBase}
+              isLivePostgres={isLivePostgres}
+              onSave={async (entry) => {
+                const res = await saveKnowledgeEntry(entry, user?.id);
+                await recordAudit('AI Knowledge Base', 'UPSERT_KNOWLEDGE', entry.slug);
+                return res;
+              }}
+              onToggleActive={async (slug, isActive) => {
+                const res = await toggleKnowledgeActive(slug, isActive);
+                await recordAudit('AI Knowledge Base', isActive ? 'ACTIVATE' : 'DEACTIVATE', slug);
+                notify(`Status materi "${slug}" diperbarui.`);
+                return res;
+              }}
+              onDelete={async (slug) => {
+                const res = await removeKnowledgeEntry(slug);
+                await recordAudit('AI Knowledge Base', 'DELETE_KNOWLEDGE', slug);
+                notify(`Materi kustom "${slug}" dihapus.`);
+                return res;
+              }}
             />
           )}
         </main>

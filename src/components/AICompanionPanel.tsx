@@ -8,7 +8,16 @@ import {
 } from '../lib/agents/companionAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import { buildProsodySegments } from '../lib/agents/prosodyAgent';
-import type { AgentContext, CompanionMessage, VoiceMode, VoicePace } from '../lib/agents/types';
+import { getHandLabels } from '../lib/jarimatika';
+import { Scene3D } from './Scene3D';
+import type { ResolvedMathQuestion } from '../lib/agents/mathQuestionParser';
+import type {
+  AgentContext,
+  CloudAIProvider,
+  CompanionMessage,
+  VoiceMode,
+  VoicePace,
+} from '../lib/agents/types';
 
 interface Props {
   context: AgentContext;
@@ -17,9 +26,15 @@ interface Props {
   externalAutoVoice?: boolean;
   /** When true, suppress auto step narration (e.g. Practice before the student answers). */
   suppressAutoGuide?: boolean;
+  /** Optional hook allowing Learn.tsx to load and animate any math question asked in chat directly on the main 3D stage. */
+  onApplyAskedQuestion?: (resolved: ResolvedMathQuestion, mode: 'load' | 'play') => void;
 }
 
 const QUICK_PROMPTS = [
+  '🔢 Berapa hasil -10 + 4?',
+  '📚 Apa saja materimu?',
+  '👆 Kenapa mulai dari telunjuk?',
+  '🧠 Kenapa aturannya begini?',
   '🤔 Kenapa jari ini dilipat?',
   '📖 Jelaskan aturan dasar',
   '🐢 Ulangi pelan-pelan',
@@ -32,6 +47,7 @@ export function AICompanionPanel({
   externalMessage,
   externalAutoVoice = false,
   suppressAutoGuide = false,
+  onApplyAskedQuestion,
 }: Props) {
   const voiceMode = useAppStore((s) => s.voiceMode);
   const voicePace = useAppStore((s) => s.voicePace);
@@ -49,12 +65,78 @@ export function AICompanionPanel({
   const [asking, setAsking] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [voiceState, setVoiceState] = useState<VoicePlaybackState>(() => voiceDirector.getState());
+  const [inlineAnim, setInlineAnim] = useState<{
+    resolved: ResolvedMathQuestion;
+    stepIdx: number;
+    playing: boolean;
+  } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastLevelRef = useRef(context.levelId);
+  const askSeqRef = useRef(0);
+  const userStoppedRef = useRef(false);
 
   const diag = runCurriculumAgent(context);
 
   useEffect(() => voiceDirector.subscribe(setVoiceState), []);
+
+  // Lockstep synchronized inline 3D animation + AI voice preview (used on Practice)
+  const inlinePlaying = Boolean(inlineAnim?.playing);
+  const inlineStepIdx = inlineAnim?.stepIdx ?? 0;
+  const inlineResolved = inlineAnim?.resolved ?? null;
+
+  useEffect(() => {
+    if (!inlinePlaying || !inlineResolved) return;
+    let cancelled = false;
+    const steps = inlineResolved.solution.steps;
+    const idx = Math.min(inlineStepIdx, steps.length - 1);
+
+    const runInlineStep = async () => {
+      if (autoGuide) {
+        await new Promise<void>((r) => window.setTimeout(r, 260));
+        if (cancelled) return;
+        const inlineCtx: AgentContext = {
+          ...context,
+          levelId: inlineResolved.levelId,
+          levelName: inlineResolved.levelId.toUpperCase(),
+          opId: inlineResolved.opId,
+          problem: inlineResolved.problem,
+          solution: inlineResolved.solution,
+          stepIndex: idx,
+          step: steps[idx],
+        };
+        const narration = orchestrateStepTutorial(inlineCtx, voicePace);
+        await voiceDirector.playNarration(narration, {
+          voiceMode,
+          pace: voicePace,
+          cloudConfig,
+          preferStudioClip: false,
+        });
+        if (cancelled) return;
+        const afterMs = voicePace === 'slow' ? 500 : voicePace === 'normal' ? 240 : 360;
+        await new Promise<void>((r) => window.setTimeout(r, afterMs));
+      } else {
+        const ms = voicePace === 'slow' ? 2600 : voicePace === 'normal' ? 1350 : 1950;
+        await new Promise<void>((r) => window.setTimeout(r, ms));
+      }
+      if (cancelled) return;
+      if (idx < steps.length - 1) {
+        setInlineAnim((prev) =>
+          prev && prev.playing
+            ? { ...prev, stepIdx: Math.min(steps.length - 1, idx + 1) }
+            : prev,
+        );
+      } else {
+        setInlineAnim((prev) => (prev ? { ...prev, playing: false } : null));
+      }
+    };
+
+    void runInlineStep();
+    return () => {
+      cancelled = true;
+      voiceDirector.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inlinePlaying, inlineStepIdx, inlineResolved, autoGuide, voicePace, voiceMode, cloudConfig]);
 
   // Refresh greeting gently when level changes
   useEffect(() => {
@@ -129,6 +211,9 @@ export function AICompanionPanel({
     if (!q || asking) return;
     if (!promptText) setInput('');
     setAsking(true);
+    askSeqRef.current += 1;
+    const myAskId = askSeqRef.current;
+    userStoppedRef.current = false;
 
     const userMsg: CompanionMessage = {
       id: `u-${Date.now()}`,
@@ -141,19 +226,59 @@ export function AICompanionPanel({
 
     try {
       const { message, narration } = await askMultiAgentCompanion(q, context, {
-        useCloudIfAvailable: voiceMode === 'cloud-neural' || Boolean(cloudConfig.apiKey),
+        useCloudIfAvailable:
+          voiceMode === 'cloud-neural' ||
+          cloudConfig.provider !== 'supabase-edge' ||
+          Boolean(cloudConfig.apiKey),
         cloudConfig,
         pace: voicePace,
       });
       setMessages((prev) => [...prev.slice(-8), message]);
+
+      const resolved = message.resolvedQuestion;
+      if (resolved) {
+        if (!autoGuide) {
+          if (onApplyAskedQuestion) {
+            lastLevelRef.current = resolved.levelId;
+            onApplyAskedQuestion(resolved, 'play');
+          } else {
+            setInlineAnim({ resolved, stepIdx: 0, playing: true });
+          }
+          return;
+        }
+        if (onApplyAskedQuestion) {
+          lastLevelRef.current = resolved.levelId;
+          onApplyAskedQuestion(resolved, 'load');
+        } else {
+          setInlineAnim({ resolved, stepIdx: 0, playing: false });
+        }
+      }
+
       await voiceDirector.playNarration(narration, {
         voiceMode,
         pace: voicePace,
         cloudConfig,
         preferStudioClip: Boolean(narration.studioClip && voiceMode === 'studio-only'),
       });
+
+      if (resolved && askSeqRef.current === myAskId && !userStoppedRef.current) {
+        if (onApplyAskedQuestion) {
+          onApplyAskedQuestion(resolved, 'play');
+        } else {
+          setInlineAnim({ resolved, stepIdx: 0, playing: true });
+        }
+      }
     } finally {
       setAsking(false);
+    }
+  }
+
+  function triggerAnimationForMessage(resolved: ResolvedMathQuestion) {
+    userStoppedRef.current = false;
+    if (onApplyAskedQuestion) {
+      onApplyAskedQuestion(resolved, 'play');
+    } else {
+      setInlineAnim({ resolved, stepIdx: 0, playing: true });
     }
   }
 
@@ -232,7 +357,35 @@ export function AICompanionPanel({
             >
               <option value="auto">Otomatis (Studio + Prosodi Alami)</option>
               <option value="studio-only">Studio Saja (Anti-Robot / Teks Berjeda)</option>
-              <option value="cloud-neural">Cloud Neural TTS (Supabase / API)</option>
+              <option value="cloud-neural">Cloud Multi-Agen Supabase (Tanpa OpenAI)</option>
+            </select>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-slate-200">Provider Cloud AI</span>
+            <select
+              value={cloudConfig.provider}
+              onChange={(e) => {
+                const nextProvider = e.target.value as CloudAIProvider;
+                const defaultModel =
+                  nextProvider === 'gemini'
+                    ? 'gemini-2.0-flash'
+                    : nextProvider === 'groq'
+                      ? 'llama-3.3-70b-versatile'
+                      : nextProvider === 'openrouter'
+                        ? 'meta-llama/llama-3.3-70b-instruct:free'
+                        : nextProvider === 'supabase-edge'
+                          ? 'jarimatika-supabase-cloud'
+                          : '';
+                setCloudConfig({ provider: nextProvider, model: defaultModel });
+              }}
+              className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 text-slate-100 outline-none"
+            >
+              <option value="supabase-edge">Supabase Cloud (Gratis · Tanpa API Key)</option>
+              <option value="gemini">Google Gemini (AI Studio · Tanpa OpenAI)</option>
+              <option value="groq">Groq Llama (Gratis Tier · Tanpa OpenAI)</option>
+              <option value="openrouter">OpenRouter (Multi-Model)</option>
+              <option value="openai-compatible">Endpoint Kustom / Kompatibel</option>
             </select>
           </div>
 
@@ -273,18 +426,48 @@ export function AICompanionPanel({
             />
           </label>
 
-          <div>
-            <label className="mb-1 block text-slate-400">
-              Opsional: OpenAI API Key (hanya sesi ini, untuk suara neural penuh di soal dinamis)
-            </label>
-            <input
-              type="password"
-              value={cloudConfig.apiKey ?? ''}
-              onChange={(e) => setCloudConfig({ apiKey: e.target.value })}
-              placeholder="sk-... (kosongkan jika memakai audio studio bawaan)"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-400"
-            />
-          </div>
+          {cloudConfig.provider === 'supabase-edge' ? (
+            <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-2 text-[11px] text-emerald-200">
+              ✅ <strong>Mode Otonom Aktif:</strong> Tutor Kak Nara &amp; Kak Raka berjalan
+              langsung di Supabase Cloud + 15 Audio Studio Neural tanpa memerlukan akun/key OpenAI.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div>
+                <label className="mb-1 block text-slate-400">
+                  API Key Opsional ({cloudConfig.provider === 'gemini'
+                    ? 'Google AI Studio — tanpa OpenAI'
+                    : cloudConfig.provider === 'groq'
+                      ? 'Groq Console — tanpa OpenAI'
+                      : cloudConfig.provider === 'openrouter'
+                        ? 'OpenRouter'
+                        : 'Endpoint Kompatibel'})
+                </label>
+                <input
+                  type="password"
+                  value={cloudConfig.apiKey ?? ''}
+                  onChange={(e) => setCloudConfig({ apiKey: e.target.value })}
+                  placeholder={
+                    cloudConfig.provider === 'gemini'
+                      ? 'AIza... (hanya tersimpan di sesi browser)'
+                      : cloudConfig.provider === 'groq'
+                        ? 'gsk_... (hanya tersimpan di sesi browser)'
+                        : 'Masukkan API key (opsional)'
+                  }
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-400"
+                />
+              </div>
+              {cloudConfig.provider === 'openai-compatible' && (
+                <input
+                  type="url"
+                  value={cloudConfig.endpointUrl ?? ''}
+                  onChange={(e) => setCloudConfig({ endpointUrl: e.target.value })}
+                  placeholder="https://.../v1/chat/completions (opsional)"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-400"
+                />
+              )}
+            </div>
+          )}
 
           <p className="text-[11px] text-slate-400">
             Deteksi browser:{' '}
@@ -322,7 +505,11 @@ export function AICompanionPanel({
           </button>
         ) : (
           <button
-            onClick={() => voiceDirector.stop()}
+            onClick={() => {
+              userStoppedRef.current = true;
+              setInlineAnim((prev) => (prev ? { ...prev, playing: false } : null));
+              voiceDirector.stop();
+            }}
             className="rounded-lg border border-rose-400/40 bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"
           >
             ⏹️ Jeda / Stop
@@ -345,6 +532,108 @@ export function AICompanionPanel({
           )}
         </div>
       )}
+
+      {/* Inline 3D Animation Player (used on Practice or when inspecting an asked problem without leaving current screen) */}
+      {inlineAnim && (() => {
+        const { resolved, stepIdx, playing } = inlineAnim;
+        const steps = resolved.solution.steps;
+        const idx = Math.min(stepIdx, steps.length - 1);
+        const s = steps[idx];
+        const lbls = getHandLabels(
+          resolved.opId,
+          resolved.problem.a,
+          resolved.problem.b,
+          s,
+          idx,
+        );
+        return (
+          <div className="mb-3 rounded-xl border border-cyan-400/35 bg-slate-950/75 p-2.5 text-xs">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-cyan-200">
+                🎬 Animasi 3D: {resolved.label} = {resolved.answerDisplay}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInlineAnim((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            stepIdx:
+                              !prev.playing && prev.stepIdx >= steps.length - 1
+                                ? 0
+                                : prev.stepIdx,
+                            playing: !prev.playing,
+                          }
+                        : null,
+                    )
+                  }
+                  className="rounded bg-emerald-500/25 px-2 py-0.5 font-semibold text-emerald-100 hover:bg-emerald-500/35"
+                >
+                  {playing ? '⏸ Jeda' : '▶ Putar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInlineAnim((prev) =>
+                      prev
+                        ? { ...prev, playing: false, stepIdx: Math.max(0, prev.stepIdx - 1) }
+                        : null,
+                    )
+                  }
+                  disabled={idx === 0}
+                  className="rounded bg-white/10 px-1.5 py-0.5 text-slate-200 disabled:opacity-40"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInlineAnim((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            playing: false,
+                            stepIdx: Math.min(steps.length - 1, prev.stepIdx + 1),
+                          }
+                        : null,
+                    )
+                  }
+                  disabled={idx >= steps.length - 1}
+                  className="rounded bg-white/10 px-1.5 py-0.5 text-slate-200 disabled:opacity-40"
+                >
+                  →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInlineAnim(null)}
+                  className="rounded bg-white/10 px-1.5 py-0.5 text-slate-300 hover:bg-white/20"
+                  title="Tutup pratinjau"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div className="h-[190px] w-full overflow-hidden rounded-lg border border-white/10">
+              <Scene3D
+                left={s.left}
+                right={s.right}
+                leftLabel={lbls.leftLabel}
+                rightLabel={lbls.rightLabel}
+                leftHighlight={s.highlight === 'left' || s.highlight === 'both'}
+                rightHighlight={s.highlight === 'right' || s.highlight === 'both'}
+              />
+            </div>
+            <p className="mt-1.5 leading-relaxed text-amber-100">
+              <span className="font-bold text-amber-300">
+                Langkah {idx + 1}/{steps.length}:{' '}
+              </span>
+              {s.text}
+            </p>
+          </div>
+        );
+      })()}
 
       {/* Dialogue feed */}
       <div
@@ -388,6 +677,15 @@ export function AICompanionPanel({
                 )}
               </div>
               <p className="leading-relaxed text-slate-200">{m.text}</p>
+              {m.resolvedQuestion && (
+                <button
+                  type="button"
+                  onClick={() => triggerAnimationForMessage(m.resolvedQuestion!)}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-500/25"
+                >
+                  🎬 Putar Animasi 3D ({m.resolvedQuestion.label} = {m.resolvedQuestion.answerDisplay})
+                </button>
+              )}
               {m.traces && m.traces.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {m.traces.map((t, idx) => (
@@ -426,7 +724,7 @@ export function AICompanionPanel({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAsk()}
-          placeholder="Tanya Kak Nara atau Kak Raka…"
+          placeholder="Tanya soal atau aturan (mis: berapa hasil dari -10 +4)…"
           className="flex-1 rounded-xl border border-slate-600 bg-slate-900/60 px-3 py-2 text-sm text-white outline-none focus:border-brand-400"
         />
         <button

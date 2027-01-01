@@ -18,6 +18,7 @@ import { useSession, fetchProgress, fetchProfile, type ProgressRow } from '../li
 import { orchestrateStepTutorial } from '../lib/agents/companionAgent';
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
+import type { ResolvedMathQuestion } from '../lib/agents/mathQuestionParser';
 import type { AgentContext } from '../lib/agents/types';
 
 const ACCENT: Record<string, string> = {
@@ -382,14 +383,17 @@ function getMethodTutorial(
       return {
         title:
           opId === 'addition'
-            ? 'Tutorial Jarimatika Penjumlahan dari Awal'
-            : 'Tutorial Jarimatika Pengurangan dari Awal',
+            ? 'Tutorial Jarimatika Penjumlahan Step-by-Step dari 0'
+            : 'Tutorial Jarimatika Pengurangan Step-by-Step dari 0',
         steps: [
-          '1. Mulai dari posisi tangan kepal (0). Tangan Kanan = Satuan (1–9, jempol = 5), Tangan Kiri = Puluhan (10–90, jempol = 50).',
-          '2. Bentuk bilangan pertama pada kedua tangan.',
+          '1. Mulai dari posisi kepal (0). Tangan Kanan = Satuan (jari kecil 1, ibu jari = 5), Tangan Kiri = Puluhan (jari kecil 10, ibu jari = 50).',
+          '2. Bentuk bilangan pertama dulu: buka puluhan di Tangan Kiri, lalu lengkapi satuannya di Tangan Kanan.',
           opId === 'addition'
-            ? '3. Hitung tambah satu per satu atau puluhan dulu lalu satuan (saat lewat 4→5 tukar jadi ibu jari; ≥ 10 simpan ke kiri).'
-            : '3. Hitung kurang satu per satu atau puluhan dulu lalu satuan (saat turun 5→4 buka 4 jari kecil; jika kurang pinjam 10 dari kiri).',
+            ? '3. Tambah puluhan bilangan kedua 10 demi 10 di Tangan Kiri (saat 40→50, tutup 4 jari kecil lalu angkat ibu jari kiri = 50).'
+            : '3. Kurangi puluhan bilangan kedua 10 demi 10 di Tangan Kiri (saat 50→40, tutup ibu jari kiri lalu buka kembali 4 jari kecil).',
+          opId === 'addition'
+            ? '4. Tambah satuan 1 demi 1 di Tangan Kanan (saat 4→5 pakai ibu jari; jika mencapai 10, tutup kanan & simpan +10 ke Tangan Kiri).'
+            : '4. Kurangi satuan 1 demi 1 di Tangan Kanan (saat 5→4 buka 4 jari kecil; jika 0, pinjam 10 dari Kiri lalu buka 5 jari kanan = 9).',
         ],
       };
     case 'counting':
@@ -414,6 +418,105 @@ function getMethodTutorial(
   }
 }
 
+function getWhyFingerRule(opId: Operation, opDef?: OperationDef): string[] {
+  if (opDef?.templateKind) {
+    switch (opDef.templateKind) {
+      case 'limit_poly':
+        return [
+          '• Mengapa langsung mengganti huruf x dengan angka tujuan a? Karena untuk garis dan kurva polinomial mulus tanpa pecahan nol, nilai limit tepat sama dengan nilai fungsinya saat x mendekati a.',
+          '• Mengapa hasilnya ditaruh di kiri (puluhan) & kanan (satuan)? Agar sesuai cara kita menulis dan membaca angka dari kiri ke kanan.',
+        ];
+      case 'factorial_perm':
+        return [
+          '• Mengapa perkalian harus mundur dari n sampai 1? Karena faktorial menghitung banyaknya cara menyusun n benda berurutan: pilihan pertama ada n cara, pilihan kedua tersisa (n−1) cara, hingga terakhir tersisa 1 cara.',
+        ];
+      case 'arith_seq':
+        return [
+          '• Mengapa tangan kiri jadi suku awal (a) dan tangan kanan jadi beda (b)? Supaya kita melihat mana angka awal yang tidak berubah, dan mana jarak lompatan yang diulang (n−1) kali.',
+          '• Mengapa suku ke-4 hanya melompat 3 kali (bukan 4 kali)? Karena posisi awal (suku ke-1) sudah ditempati angka a, sehingga untuk melangkah ke posisi ke-4 cukup 3 lompatan.',
+        ];
+      case 'radian_deg':
+        return [
+          '• Mengapa π radian selalu diganti 180°? Karena satu lingkaran penuh memiliki sudut 360° yang setara dengan keliling 2π, maka setengah lingkaran = π radian = 180°.',
+        ];
+      case 'percent_discount':
+        return [
+          '• Mengapa 1 jari bernilai 10% diskon? Karena manusia punya total 10 jari dan harga penuh selalu 100%, sehingga 100% dibagi 10 jari membuat setiap jari tepat 10%.',
+        ];
+    }
+  }
+
+  switch (opId) {
+    case 'counting':
+    case 'addition':
+    case 'subtraction':
+      return [
+        '• Mengapa 1 tangan yang hanya punya 5 jari bisa menghitung sampai 9? Karena kita punya 4 jari kecil yang tipis (nilai 1 masing-masing) dan 1 ibu jari yang gemuk/terpisah sehingga dijadikan "bos" bernilai 5.',
+        '• Mengapa angka 1 harus mulai dari telunjuk (bukan jempol atau kelingking)? Karena telunjuk paling lentur menunjuk 1 benda tanpa menarik otot jari lain, sedangkan ibu jari disimpan terakhir untuk angka 5.',
+        '• Mengapa saat angka 5 empat jari kecil ditutup lalu hanya ibu jari yang dibuka? Karena kalau ke-5 jari dibuka semua, jari kita habis dan tidak bisa menghitung 6, 7, 8, 9! Dengan menyimpannya ke ibu jari (= 5), empat jari kecil menjadi kosong dan bisa dipakai menghitung 6 (5+1) sampai 9 (5+4).',
+        '• Mengapa tangan kiri untuk puluhan dan tangan kanan untuk satuan? Karena kita membaca dan menulis angka dari kiri ke kanan (contoh menulis 38: angka 3 puluhan di kiri, angka 8 satuan di kanan) — sama persis dengan letak tangan kita!',
+      ];
+    case 'multiplication':
+      return [
+        '• Mengapa dimulai dari 5 jari terbuka (bukan tangan mengepal 0)? Karena perkalian ini menghitung angka 6 sampai 10, jadi setiap tangan dianggap sudah punya modal awal 5.',
+        '• Mengapa harus melipat mulai dari jari KELINGKING (bukan dari jempol)? Karena jari kelingking dan manis paling nyaman ditekuk ke dalam sementara jempol & telunjuk tetap mudah berdiri tegak tanpa membuat tangan kaku.',
+        '• Mengapa jari terlipat jadi puluhan (×10) dan jari berdiri dikalikan jadi satuan? Setiap jari terlipat mencatat jarak kelebihan di atas 5 (×10), sedangkan sisa jari berdiri mencatat jarak kurangnya menuju 10 untuk dikalikan menjadi satuan.',
+      ];
+    case 'multiplication_11_15':
+    case 'multiplication_16_20':
+      return [
+        '• Mengapa angka 100 atau 200 disimpan di ingatan, lalu mulai melipat dari kelingking lagi? Karena pola tekukan jarinya dibuat sama persis seperti perkalian 6–10 agar otak tidak perlu menghafal gerakan baru.',
+      ];
+    case 'division':
+      return [
+        '• Mengapa pembagian memakai pose yang sama dengan perkalian 6–10? Karena pembagian hanyalah membalik perkalian: jika satu tangan sudah memegang pembagi, tangan lainnya otomatis menunjukkan angka pasangannya.',
+      ];
+    case 'kpk_fpb':
+      return [
+        '• Mengapa untuk KPK kita mencari angka kembar pertama dari kelipatan, sedangkan FPB mencari angka kembar terbesar dari pembagi? KPK berarti kelipatan bersama paling awal bertemu (seperti dua jadwal bus bertemu lagi), sedangkan FPB berarti potongan terbesar yang pas membagi kedua kelompok secara adil.',
+      ];
+    case 'fraction_percent':
+      return [
+        '• Mengapa 10 jari disamakan dengan 100%, sehingga 1 jari = 10%? Karena kedua tangan kita berisi 10 jari dan 100% dibagi 10 jari tepat bernilai 10% per jari — mudah dibayangkan seperti 10 keping bagian utuh.',
+      ];
+    case 'angle_classify':
+    case 'angle_geometry':
+      return [
+        '• Mengapa patokan sudut selalu pakai ibu jari dan telunjuk membentuk huruf L? Karena sudut di pojok buku, pintu, dan huruf L adalah siku-siku tepat 90° yang paling gampang dilihat mata sebagai pembanding kecil (lancip) atau lebar (tumpul).',
+      ];
+    case 'integers':
+      return [
+        '• Mengapa tangan kanan jadi Positif (+) dan tangan kiri jadi Negatif (−)? Untuk memisahkan dua arah yang berlawanan di otak: seperti langkah maju vs mundur atau uang tabungan vs utang yang saling meniadakan satu pasang demi satu pasang.',
+      ];
+    case 'power_root':
+      return [
+        '• Mengapa kuadrat memakai pose jari kembar di tangan kiri dan kanan? Karena pangkat dua (a²) artinya mengalikan suatu bilangan dengan dirinya sendiri, sehingga kiri dan kanan harus sama.',
+      ];
+    case 'linear_algebra':
+      return [
+        '• Mengapa konstanta b harus dipindah dulu sebelum dibagi koefisien a? Bayangkan timbangan seimbang: singkirkan dulu beban tambahan (+b) di sisi kanan agar tinggal berat murni a kotak x, baru dibagi rata sebanyak a kotak.',
+      ];
+    case 'trig_finger':
+      return [
+        '• Mengapa kelingking = 0°, manis = 30°, tengah = 45°, telunjuk = 60°, dan jempol = 90°? Karena telapak tangan kiri membentuk kipas seperempat lingkaran: kelingking datar seperti lantai (0°), jari tengah tepat di tengah (45°), hingga jempol berdiri tegak huruf L (90°).',
+        '• Mengapa jari sudut ditekuk untuk membagi bagian bawah (Sinus) dan atas (Kosinus)? Agar mata langsung melihat jumlah jari sisanya tanpa menghafal tabel.',
+      ];
+    case 'exponent_log':
+      return [
+        '• Mengapa setiap 1 jari dibuka nilainya dikali 2 (bukan ditambah 2)? Karena pangkat basis 2 adalah penggandaan beruntun (2 → 4 → 8 → 16 → 32), dan setiap jari menjadi penghitung sudah berapa kali angka 2 itu digandakan.',
+      ];
+    case 'calculus_derivative':
+    case 'calculus_integral':
+      return [
+        '• Mengapa tangan kiri memegang pangkat dan tangan kanan memegang koefisien? Karena dalam turunan dan integral polinomial, hanya dua angka ini yang berubah beriringan — memisahkannya di dua tangan membuat alur turun pangkat atau naik pangkat terlihat langsung.',
+      ];
+    default:
+      return [
+        '• Mengapa menggunakan dua tangan dengan peran berbeda? Memisahkan puluhan/basis di tangan kiri dan satuan/koefisien di tangan kanan membantu otak melihat pola angka secara visual tanpa membebani hafalan.',
+      ];
+  }
+}
+
 export function Learn() {
   const levelId = useAppStore((s) => s.levelId);
   const opId = useAppStore((s) => s.opId);
@@ -422,10 +525,12 @@ export function Learn() {
   const voicePace = useAppStore((s) => s.voicePace);
   const cloudConfig = useAppStore((s) => s.cloudConfig);
   const dynamicModules = useAppStore((s) => s.dynamicModules);
+  const knowledgeBase = useAppStore((s) => s.knowledgeBase);
   const syncDynamicModules = useAppStore((s) => s.syncDynamicModules);
   const setLevel = useAppStore((s) => s.setLevel);
   const setOp = useAppStore((s) => s.setOp);
   const setAutoGuide = useAppStore((s) => s.setAutoGuide);
+  const setVoicePace = useAppStore((s) => s.setVoicePace);
 
   const { user } = useSession();
   const [progressHistory, setProgressHistory] = useState<ProgressRow[]>([]);
@@ -457,6 +562,7 @@ export function Learn() {
   const [problem, setProblem] = useState(() =>
     initialLearnProblem(level.id, validOp, extraOps),
   );
+  const [customAsked, setCustomAsked] = useState<ResolvedMathQuestion | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [playbackNonce, setPlaybackNonce] = useState(0);
@@ -506,8 +612,11 @@ export function Learn() {
   }, [validOp, opId, level.id, extraOps, setOp]);
 
   const solution = useMemo(
-    () => solve(validOp, problem.a, problem.b, problem.variant, opDef?.templateKind),
-    [validOp, problem, opDef?.templateKind],
+    () =>
+      customAsked
+        ? customAsked.solution
+        : solve(validOp, problem.a, problem.b, problem.variant, opDef?.templateKind),
+    [customAsked, validOp, problem, opDef?.templateKind],
   );
 
   useEffect(() => () => voiceDirector.stop(), []);
@@ -530,27 +639,34 @@ export function Learn() {
       streakCorrect: 0,
       progressHistory,
       userName,
+      knowledgeEntries: knowledgeBase,
     }),
-    [level.id, level.name, validOp, problem, opDef?.templateKind, solution, safeIdx, step, progressHistory, userName],
+    [level.id, level.name, validOp, problem, opDef?.templateKind, solution, safeIdx, step, progressHistory, userName, knowledgeBase],
   );
 
-  // Lockstep synchronized auto-play: 3D hand animation + AI companion voice run together per step
+  // Lockstep synchronized auto-play: 3D hand curls settle FIRST (~260ms), THEN Kak Raka speaks that pose
   useEffect(() => {
     if (!isPlaying || sandboxMode) return;
     let cancelled = false;
 
     const runStep = async () => {
       if (autoGuide) {
+        // Allow Hand3D mesh curl lerp (dt * 9.0) to arrive at the new pose before voice starts
+        await new Promise<void>((r) => window.setTimeout(r, 260));
+        if (cancelled) return;
         const narration = orchestrateStepTutorial(agentContext, voicePace);
         await voiceDirector.playNarration(narration, {
           voiceMode,
           pace: voicePace,
           cloudConfig,
+          preferStudioClip: false,
         });
         if (cancelled) return;
-        await new Promise<void>((r) => window.setTimeout(r, 420));
+        const afterVoiceMs = voicePace === 'slow' ? 550 : voicePace === 'normal' ? 250 : 380;
+        await new Promise<void>((r) => window.setTimeout(r, afterVoiceMs));
       } else {
-        const delayMs = safeIdx === 0 ? 1100 : validOp === 'counting' ? 1400 : 1750;
+        const paceBase = voicePace === 'slow' ? 2800 : voicePace === 'normal' ? 1350 : 2050;
+        const delayMs = safeIdx === 0 ? paceBase + 300 : validOp === 'counting' ? paceBase - 250 : paceBase;
         await new Promise<void>((r) => window.setTimeout(r, delayMs));
       }
 
@@ -572,11 +688,12 @@ export function Learn() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, sandboxMode, safeIdx, autoGuide, solution.steps.length, validOp, problem, playbackNonce, voiceMode, voicePace]);
+  }, [isPlaying, sandboxMode, safeIdx, autoGuide, solution.steps.length, validOp, problem, customAsked, playbackNonce, voiceMode, voicePace, cloudConfig]);
 
   function startFreshProblem(nextProblem: { a: number; b: number; variant?: string }, targetOp = validOp) {
     voiceDirector.stop();
     const pose = defaultSandboxPose(targetOp);
+    setCustomAsked(null);
     setSandboxMode(false);
     setSandboxLeft(pose.left);
     setSandboxRight(pose.right);
@@ -584,6 +701,28 @@ export function Learn() {
     setIsPlaying(true);
     setPlaybackNonce((n) => n + 1);
     setProblem(nextProblem);
+  }
+
+  function handleApplyAskedQuestion(resolved: ResolvedMathQuestion, mode: 'load' | 'play') {
+    if (mode === 'load') {
+      suppressCleanupStopRef.current = isPlaying;
+    } else {
+      suppressCleanupStopRef.current = false;
+      voiceDirector.stop();
+    }
+    const pose = defaultSandboxPose(resolved.opId);
+    setSandboxMode(false);
+    setSandboxLeft(pose.left);
+    setSandboxRight(pose.right);
+    setCustomAsked(resolved.isCustomSolution ? resolved : null);
+    setLevel(resolved.levelId);
+    setOp(resolved.opId);
+    setProblem(resolved.problem);
+    setStepIndex(0);
+    setIsPlaying(mode === 'play');
+    if (mode === 'play') {
+      setPlaybackNonce((n) => n + 1);
+    }
   }
 
   function newProblem() {
@@ -619,6 +758,13 @@ export function Learn() {
     setIsPlaying(false);
     const narration = orchestrateStepTutorial(agentContext, voicePace);
     voiceDirector.playNarration(narration, { voiceMode, pace: voicePace, cloudConfig });
+  }
+
+  function speakWhyRules() {
+    if (isPlaying) suppressCleanupStopRef.current = true;
+    setIsPlaying(false);
+    const cleanText = whyReasons.map((line) => line.replace(/^•\s*/, '')).join(' ');
+    voiceDirector.speakPlain(cleanText, 'raka', { voiceMode, pace: voicePace, cloudConfig });
   }
 
   function jumpToStep(idx: number) {
@@ -723,8 +869,10 @@ export function Learn() {
     : getHandTitles(validOp, safeIdx, solution.result, opDef);
 
   const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
-  const problemText =
-    validOp === 'counting'
+  const whyReasons = useMemo(() => getWhyFingerRule(validOp, opDef), [validOp, opDef]);
+  const problemText = customAsked
+    ? `${customAsked.label} = ?`
+    : validOp === 'counting'
       ? problem.variant === 'tens'
         ? 'Puluhan 10–100'
         : problem.variant === 'full100'
@@ -840,6 +988,27 @@ export function Learn() {
                   </li>
                 ))}
               </ul>
+              <div className="mt-3 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold text-cyan-200">
+                    🧠 Mengapa &amp; Kenapa Harus Jari Itu? (Pahami Logikanya!)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={speakWhyRules}
+                    className="rounded-md border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-100 transition hover:bg-cyan-500/25"
+                  >
+                    🔊 Dengar Alasan “Mengapa”
+                  </button>
+                </div>
+                <ul className="space-y-1 text-slate-100/95">
+                  {whyReasons.map((reason) => (
+                    <li key={reason} className="leading-relaxed">
+                      {reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           )}
         </div>
@@ -1271,12 +1440,35 @@ export function Learn() {
                 ))}
               </div>
 
-              {/* Active step pill */}
+              {/* Active step pill with beginner left/right status */}
               <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-50">
-                <span className="mr-2 font-bold text-amber-300">
-                  Langkah {safeIdx + 1}/{solution.steps.length}:
-                </span>
-                {step.text}
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-amber-300">
+                    Langkah {safeIdx + 1} dari {solution.steps.length}
+                    {safeIdx === 0 ? ' · Posisi Awal' : isLast ? ' · Kesimpulan Akhir' : ''}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-semibold ${
+                        step.highlight === 'left' || step.highlight === 'both'
+                          ? 'bg-amber-400/25 text-amber-100 ring-1 ring-amber-400/50'
+                          : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      🤚 Kiri: {leftLabel !== '' ? leftLabel : '0'}
+                    </span>
+                    <span
+                      className={`rounded-md px-2 py-0.5 font-semibold ${
+                        step.highlight === 'right' || step.highlight === 'both'
+                          ? 'bg-emerald-400/25 text-emerald-100 ring-1 ring-emerald-400/50'
+                          : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      ✋ Kanan: {rightLabel !== '' ? rightLabel : '0'}
+                    </span>
+                  </div>
+                </div>
+                <p className="leading-relaxed">{step.text}</p>
               </div>
             </>
           )}
@@ -1348,6 +1540,28 @@ export function Learn() {
               >
                 {autoGuide ? '🔊 Suara + Animasi' : '🔇 Hanya Animasi'}
               </button>
+              <div className="flex items-center rounded-lg border border-white/10 bg-white/5 p-0.5 text-xs">
+                {(
+                  [
+                    ['slow', '🐢 Pelan'],
+                    ['calm', '🌿 Kalem'],
+                    ['normal', '⚡ Normal'],
+                  ] as const
+                ).map(([paceVal, paceLabel]) => (
+                  <button
+                    key={paceVal}
+                    type="button"
+                    onClick={() => setVoicePace(paceVal)}
+                    className={`rounded-md px-2 py-1.5 font-semibold transition ${
+                      voicePace === paceVal
+                        ? 'bg-brand-500 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {paceLabel}
+                  </button>
+                ))}
+              </div>
               <button
                 onClick={replayFromStart}
                 className="rounded-lg border border-white/10 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5"
@@ -1398,6 +1612,7 @@ export function Learn() {
                 context={agentContext}
                 externalAutoVoice={!sandboxMode}
                 suppressAutoGuide={sandboxMode}
+                onApplyAskedQuestion={handleApplyAskedQuestion}
               />
             ) : (
               <StepPanel

@@ -111,6 +111,7 @@ export function Practice() {
   const voicePace = useAppStore((s) => s.voicePace);
   const cloudConfig = useAppStore((s) => s.cloudConfig);
   const dynamicModules = useAppStore((s) => s.dynamicModules);
+  const knowledgeBase = useAppStore((s) => s.knowledgeBase);
   const syncDynamicModules = useAppStore((s) => s.syncDynamicModules);
   const setLevel = useAppStore((s) => s.setLevel);
   const setOp = useAppStore((s) => s.setOp);
@@ -243,6 +244,7 @@ export function Practice() {
       userName,
       chosenAnswer: chosenText,
       isWrongAttempt: answered && !correct,
+      knowledgeEntries: knowledgeBase,
     }),
     [
       level.id,
@@ -261,24 +263,29 @@ export function Practice() {
       chosenText,
       answered,
       correct,
+      knowledgeBase,
     ],
   );
 
-  // Synchronized post-answer Pembahasan animation + voice loop
+  // Synchronized post-answer Pembahasan animation + voice loop (settle 3D pose first!)
   useEffect(() => {
     if (!answered || !isReviewPlaying) return;
     let cancelled = false;
 
     const runStep = async () => {
       if (autoGuide) {
+        await new Promise<void>((r) => window.setTimeout(r, 260));
+        if (cancelled) return;
         const narration = orchestrateStepTutorial(agentContext, voicePace);
         await voiceDirector.playNarration(narration, {
           voiceMode,
           pace: voicePace,
           cloudConfig,
+          preferStudioClip: false,
         });
         if (cancelled) return;
-        await new Promise<void>((r) => window.setTimeout(r, 420));
+        const afterVoiceMs = voicePace === 'slow' ? 520 : voicePace === 'normal' ? 240 : 360;
+        await new Promise<void>((r) => window.setTimeout(r, afterVoiceMs));
       } else {
         const delayMs = safeIdx === 0 ? 1100 : 1650;
         await new Promise<void>((r) => window.setTimeout(r, delayMs));
@@ -302,7 +309,7 @@ export function Practice() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answered, isReviewPlaying, safeIdx, autoGuide, solution.steps.length, reviewNonce, voiceMode, voicePace]);
+  }, [answered, isReviewPlaying, safeIdx, autoGuide, solution.steps.length, reviewNonce, voiceMode, voicePace, cloudConfig]);
 
   function resetRound(nextProblem: { a: number; b: number; variant?: string }, targetOp = validOp) {
     voiceDirector.stop();

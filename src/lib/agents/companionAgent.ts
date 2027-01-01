@@ -2,6 +2,14 @@ import { runCurriculumAgent, getLevelStudioClip } from './curriculumAgent';
 import { answerTechnicalQuestion, buildTutorStepNarration } from './tutorAgent';
 import { buildProsodySegments } from './prosodyAgent';
 import { buildMistakeAnalysis } from './mistakeCoach';
+import { parseMathQuestion } from './mathQuestionParser';
+import {
+  BASE_JARIMATIKA_KNOWLEDGE,
+  buildKnowledgeDigestForCloud,
+  buildKnowledgeOverviewAnswer,
+  isKnowledgeInventoryQuestion,
+  searchKnowledgeBase,
+} from './knowledgeBase';
 import type {
   AgentContext,
   AgentTrace,
@@ -124,10 +132,15 @@ async function tryEdgeCompanionChat(
   question: string,
   ctx: AgentContext,
   cloudConfig?: CloudAIConfig,
-): Promise<{ text: string; speaker: 'nara' | 'raka' } | null> {
+): Promise<{ text: string; speaker: 'nara' | 'raka'; engine?: string; studioClip?: string } | null> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
   if (!supabaseUrl || !supabaseKey) return null;
+
+  const kb =
+    ctx.knowledgeEntries && ctx.knowledgeEntries.length > 0
+      ? ctx.knowledgeEntries
+      : BASE_JARIMATIKA_KNOWLEDGE;
 
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/ai-companion`, {
@@ -140,16 +153,22 @@ async function tryEdgeCompanionChat(
       body: JSON.stringify({
         mode: 'chat',
         question,
+        provider: cloudConfig?.provider ?? 'supabase-edge',
+        endpointUrl: cloudConfig?.endpointUrl || undefined,
         apiKey: cloudConfig?.apiKey || undefined,
         model: cloudConfig?.model || undefined,
         context: {
+          levelId: ctx.levelId,
           levelName: ctx.levelName,
           operation: ctx.opId,
+          templateKind: ctx.problem.templateKind,
           problem: ctx.problem,
           stepIndex: ctx.stepIndex + 1,
           totalSteps: ctx.solution.steps.length,
           stepText: ctx.step.text,
           result: ctx.solution.result,
+          answerDisplay: ctx.solution.answerDisplay,
+          knowledgeDigest: buildKnowledgeDigestForCloud(kb),
         },
       }),
     });
@@ -159,6 +178,8 @@ async function tryEdgeCompanionChat(
     return {
       text: String(data.text),
       speaker: data.speaker === 'raka' ? 'raka' : 'nara',
+      engine: typeof data.engine === 'string' ? data.engine : 'jarimatika-supabase-cloud',
+      studioClip: typeof data.studioClip === 'string' ? data.studioClip : undefined,
     };
   } catch {
     return null;
@@ -174,7 +195,36 @@ export async function askMultiAgentCompanion(
   const pace = options?.pace ?? 'calm';
   const q = question.toLowerCase().trim();
 
-  // Check emotional / breathing / progress intent first for Kak Nara
+  // 0. Explicit math question asked by user (e.g. "berapa hasil dari -10 +4", "38 + 31", "7 x 8", "sin 30"):
+  // Solve deterministically, explain why + step-by-step, AND return playable 3D hand animation!
+  const resolved = parseMathQuestion(question);
+  if (resolved) {
+    const segments = buildProsodySegments(resolved.explanationText, pace, diag.pace);
+    const traces: AgentTrace[] = [
+      { role: 'tutor', label: `Kak Raka · Hitung (${resolved.label} = ${resolved.answerDisplay})`, summary: 'Menjawab soal spesifik + menyiapkan animasi 3D' },
+      { role: 'companion', label: 'Kak Nara · Penjelasan Mengapa', summary: 'Menjelaskan alasan logis langkah demi langkah' },
+      { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen berjeda` },
+    ];
+    return {
+      message: {
+        id: makeId(),
+        speaker: 'nara',
+        agentLabel: `Kak Nara & Kak Raka · Jawab ${resolved.label}`,
+        text: resolved.explanationText,
+        timestamp: Date.now(),
+        traces,
+        resolvedQuestion: resolved,
+      },
+      narration: {
+        speaker: 'nara',
+        displayText: resolved.explanationText,
+        segments,
+        traces,
+      },
+    };
+  }
+
+  // Check emotional / breathing / progress intent next for Kak Nara
   if (
     q.includes('napas') ||
     q.includes('jeda') ||
@@ -237,17 +287,89 @@ export async function askMultiAgentCompanion(
     };
   }
 
-  // Optional Cloud AI via Supabase Edge Function
+  const kb =
+    ctx.knowledgeEntries && ctx.knowledgeEntries.length > 0
+      ? ctx.knowledgeEntries
+      : BASE_JARIMATIKA_KNOWLEDGE;
+
+  if (isKnowledgeInventoryQuestion(question)) {
+    const overviewText = buildKnowledgeOverviewAnswer(kb);
+    const segments = buildProsodySegments(overviewText, pace, diag.pace);
+    const traces: AgentTrace[] = [
+      {
+        role: 'knowledge',
+        label: `Basis Pengetahuan (${kb.filter((e) => e.is_active).length} materi)`,
+        summary: 'Merangkum pengetahuan dasar & update admin',
+      },
+      { role: 'companion', label: 'Kak Nara', summary: 'Menampilkan daftar materi Jarimatika' },
+    ];
+    return {
+      message: {
+        id: makeId(),
+        speaker: 'nara',
+        agentLabel: 'Kak Nara · Basis Pengetahuan Lengkap',
+        text: overviewText,
+        timestamp: Date.now(),
+        traces,
+      },
+      narration: { speaker: 'nara', displayText: overviewText, segments, traces },
+    };
+  }
+
+  // Update Pengetahuan Khusus Admin (sesuai pesanan user) diprioritaskan bila memang topik tsb yang paling cocok!
+  const bestKbMatch = searchKnowledgeBase(question, kb, ctx.opId, ctx.levelId);
+  if (bestKbMatch?.entry.source === 'admin_update') {
+    const e = bestKbMatch.entry;
+    const reqNote = e.requested_by ? ` (Materi khusus: ${e.requested_by})` : '';
+    const adminText = [
+      `${e.title}${reqNote}: ${e.answer_summary}`,
+      e.why_explanation ? `Mengapa demikian? ${e.why_explanation}` : '',
+      e.step_by_step_guide ? `Panduan jari: ${e.step_by_step_guide}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const segments = buildProsodySegments(adminText, pace, diag.pace);
+    const traces: AgentTrace[] = [
+      {
+        role: 'knowledge',
+        label: `Update Admin${e.requested_by ? ` · ${e.requested_by}` : ''}`,
+        summary: e.title,
+      },
+      { role: 'companion', label: 'Kak Nara', summary: 'Menyampaikan materi pesanan khusus' },
+      { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen jeda` },
+    ];
+    return {
+      message: {
+        id: makeId(),
+        speaker: 'nara',
+        agentLabel: 'Kak Nara · Update Pengetahuan Admin',
+        text: adminText,
+        timestamp: Date.now(),
+        traces,
+      },
+      narration: { speaker: 'nara', displayText: adminText, segments, traces },
+    };
+  }
+
+  // Optional Cloud AI via Supabase Edge Function (works with 0 keys via built-in engine, or Gemini/Groq/etc.)
   if (options?.useCloudIfAvailable) {
     const cloudReply = await tryEdgeCompanionChat(question, ctx, options.cloudConfig);
     if (cloudReply) {
       const segments = buildProsodySegments(cloudReply.text, pace, diag.pace);
+      const engineLabel =
+        cloudReply.engine === 'gemini-cloud'
+          ? 'Gemini Cloud'
+          : cloudReply.engine === 'groq-cloud'
+            ? 'Groq Cloud'
+            : cloudReply.engine === 'openrouter-cloud'
+              ? 'OpenRouter Cloud'
+              : 'Supabase Cloud (Tanpa API Key)';
       const traces: AgentTrace[] = [
         { role: 'curriculum', label: 'Agen Kurikulum', summary: `Konteks ${ctx.levelName}` },
         {
           role: cloudReply.speaker === 'raka' ? 'tutor' : 'companion',
-          label: cloudReply.speaker === 'raka' ? 'Kak Raka (Cloud AI)' : 'Kak Nara (Cloud AI)',
-          summary: 'Respons LLM natural',
+          label: `${cloudReply.speaker === 'raka' ? 'Kak Raka' : 'Kak Nara'} (${engineLabel})`,
+          summary: 'Respons multi-agen cloud',
         },
         { role: 'prosody', label: 'Agen Prosodi', summary: `${segments.length} segmen berjeda` },
       ];
@@ -255,12 +377,22 @@ export async function askMultiAgentCompanion(
         message: {
           id: makeId(),
           speaker: cloudReply.speaker,
-          agentLabel: cloudReply.speaker === 'raka' ? 'Kak Raka · Tutor AI' : 'Kak Nara · Companion AI',
+          agentLabel:
+            cloudReply.speaker === 'raka'
+              ? 'Kak Raka · Tutor Cloud'
+              : 'Kak Nara · Companion Cloud',
           text: cloudReply.text,
+          studioClip: cloudReply.studioClip,
           timestamp: Date.now(),
           traces,
         },
-        narration: { speaker: cloudReply.speaker, displayText: cloudReply.text, segments, traces },
+        narration: {
+          speaker: cloudReply.speaker,
+          displayText: cloudReply.text,
+          studioClip: cloudReply.studioClip,
+          segments,
+          traces,
+        },
       };
     }
   }
@@ -274,6 +406,18 @@ export async function askMultiAgentCompanion(
 
   const segments = buildProsodySegments(companionWrap, pace, diag.pace);
   const traces: AgentTrace[] = [
+    ...(tutorAns.matchedKnowledge
+      ? [
+          {
+            role: 'knowledge' as const,
+            label:
+              tutorAns.matchedKnowledge.source === 'admin_update'
+                ? 'Update Admin (Pesanan User)'
+                : 'Basis Pengetahuan Jarimatika',
+            summary: tutorAns.matchedKnowledge.title,
+          },
+        ]
+      : []),
     { role: 'curriculum', label: 'Agen Kurikulum', summary: `Jenjang ${ctx.levelName} (${diag.pace})` },
     { role: 'tutor', label: 'Kak Raka · Tutor 3D', summary: 'Menjelaskan logika formasi jari' },
     { role: 'companion', label: 'Kak Nara', summary: 'Menyesuaikan nada lembut & membimbing' },

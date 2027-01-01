@@ -1,7 +1,9 @@
 import type { DynamicTemplateKind, Operation, PoseStep, Solution } from '../jarimatika';
 import type { ProgressRow } from '../auth';
+import type { ResolvedMathQuestion } from './mathQuestionParser';
+import type { KnowledgeEntry } from './knowledgeBase';
 
-export type AgentRole = 'curriculum' | 'tutor' | 'companion' | 'prosody';
+export type AgentRole = 'curriculum' | 'tutor' | 'companion' | 'prosody' | 'knowledge';
 
 export type SpeakerId = 'nara' | 'raka';
 
@@ -51,6 +53,7 @@ export interface CompanionMessage {
   studioClip?: string;
   timestamp: number;
   traces?: AgentTrace[];
+  resolvedQuestion?: ResolvedMathQuestion;
 }
 
 export interface AgentContext {
@@ -68,11 +71,19 @@ export interface AgentContext {
   userName?: string | null;
   chosenAnswer?: string;
   isWrongAttempt?: boolean;
+  knowledgeEntries?: KnowledgeEntry[];
 }
+
+export type CloudAIProvider =
+  | 'supabase-edge'
+  | 'gemini'
+  | 'groq'
+  | 'openrouter'
+  | 'openai-compatible';
 
 export interface CloudAIConfig {
   endpointUrl?: string;
-  provider: 'supabase-edge' | 'openai-compatible';
+  provider: CloudAIProvider;
   apiKey?: string;
   model?: string;
   ttsVoice?: string;

@@ -1,6 +1,14 @@
 import { buildProsodySegments } from './prosodyAgent';
 import { getMethodStudioClip } from './curriculumAgent';
 import { buildMistakeAnalysis } from './mistakeCoach';
+import { parseMathQuestion } from './mathQuestionParser';
+import {
+  BASE_JARIMATIKA_KNOWLEDGE,
+  buildKnowledgeOverviewAnswer,
+  isKnowledgeInventoryQuestion,
+  searchKnowledgeBase,
+  type KnowledgeEntry,
+} from './knowledgeBase';
 import type { AgentContext, DiagnosticReport, NaturalNarration } from './types';
 
 function fingerNames(up: [boolean, boolean, boolean, boolean, boolean]): string {
@@ -64,11 +72,91 @@ export function buildTutorStepNarration(
 export function answerTechnicalQuestion(
   question: string,
   ctx: AgentContext,
-  diag: DiagnosticReport,
-): { text: string; studioClip?: string } {
+  _diag: DiagnosticReport,
+): { text: string; studioClip?: string; matchedKnowledge?: KnowledgeEntry } {
+  const directMath = parseMathQuestion(question);
+  if (directMath) {
+    return { text: directMath.explanationText };
+  }
+
+  const kb =
+    ctx.knowledgeEntries && ctx.knowledgeEntries.length > 0
+      ? ctx.knowledgeEntries
+      : BASE_JARIMATIKA_KNOWLEDGE;
+
+  if (isKnowledgeInventoryQuestion(question)) {
+    return { text: buildKnowledgeOverviewAnswer(kb) };
+  }
+
+  // Evaluasi seluruh Basis Pengetahuan bersama-sama; jika pemenangnya adalah Update Admin, prioritaskan langsung!
+  const bestMatch = searchKnowledgeBase(question, kb, ctx.opId, ctx.levelId);
+  if (bestMatch?.entry.source === 'admin_update') {
+    const e = bestMatch.entry;
+    const reqNote = e.requested_by ? ` (Materi khusus: ${e.requested_by})` : '';
+    const parts = [
+      `${e.title}${reqNote}: ${e.answer_summary}`,
+      e.why_explanation ? `Mengapa demikian? ${e.why_explanation}` : '',
+      e.step_by_step_guide ? `Panduan jari: ${e.step_by_step_guide}` : '',
+    ].filter(Boolean);
+    return { text: parts.join(' '), matchedKnowledge: e };
+  }
+
   const q = question.toLowerCase();
   const { a, b } = ctx.problem;
   const { left, right } = ctx.step;
+
+  if (q.includes('salah') || q.includes('keliru') || q.includes('kenapa jawaban')) {
+    const analysis = buildMistakeAnalysis(
+      ctx.opId,
+      ctx.levelId,
+      ctx.problem,
+      ctx.solution,
+      ctx.chosenAnswer ?? '',
+      !ctx.isWrongAttempt,
+    );
+    return {
+      text: `${analysis.diagnosis} ${analysis.memoryTrick} ${analysis.exampleSimilar}`,
+    };
+  }
+
+  // Jika user bertanya tentang topik lain di luar operasi yang sedang terbuka,
+  // cek langsung ke seluruh Basis Pengetahuan Jarimatika agar AI menguasai 100% aplikasi!
+  const crossTopicMatch = searchKnowledgeBase(question, kb, ctx.opId, ctx.levelId);
+  if (
+    crossTopicMatch &&
+    crossTopicMatch.entry.operation_id &&
+    crossTopicMatch.entry.operation_id !== 'all' &&
+    crossTopicMatch.entry.operation_id !== ctx.opId
+  ) {
+    const e = crossTopicMatch.entry;
+    const parts = [
+      `${e.title}: ${e.answer_summary}`,
+      e.why_explanation ? `${e.why_explanation}` : '',
+      e.step_by_step_guide ? `Langkah jari: ${e.step_by_step_guide}` : '',
+    ].filter(Boolean);
+    return { text: parts.join(' '), matchedKnowledge: e };
+  }
+
+  if (q.includes('telunjuk') || q.includes('jari 1') || q.includes('urutan')) {
+    return {
+      text: 'Mengapa angka satu harus dimulai dari jari telunjuk, lalu tengah, manis, kelingking, baru ibu jari? Pertama, telunjuk adalah jari paling bebas menunjuk satu benda tanpa membuat jari lain ikut ketarik. Kedua, jika ibu jari langsung dibuka di angka lima bersama keempat jari kecil, jari kita habis dan tidak bisa menghitung enam sampai sembilan! Dengan menutup empat jari kecil dan menggantinya dengan ibu jari bernilai lima, empat jari kecil siap dipakai lagi untuk enam, tujuh, delapan, dan sembilan.',
+      studioClip: '/audio/raka-method-satuan.mp3',
+    };
+  }
+
+  if (q.includes('jempol') || q.includes('ibu jari') || q.includes('lima')) {
+    return {
+      text: 'Mengapa ibu jari nilainya lima di kanan dan lima puluh di kiri? Karena bentuk ibu jari paling besar dan terpisah dari empat jari kecil lainnya. Dengan memberi nilai lima pada ibu jari, empat jari kecil bisa kosong kembali setelah angka empat sehingga satu tangan yang hanya berisi lima jari tetap bisa menghitung sampai sembilan!',
+      studioClip: '/audio/raka-method-satuan.mp3',
+    };
+  }
+
+  if (q.includes('kiri') || q.includes('kanan') || (q.includes('aturan') && q.includes('begini'))) {
+    return {
+      text: 'Mengapa aturannya tangan kiri puluhan dan tangan kanan satuan? Karena saat menulis angka dua digit seperti tiga puluh delapan, angka tiga untuk puluhan berada di sebelah kiri dan angka delapan untuk satuan berada di sebelah kanan. Menyamakan posisi tangan dengan posisi tulisan membuat otak lebih cepat mengingat tanpa perlu dibalik-balik.',
+      studioClip: '/audio/raka-method-satuan.mp3',
+    };
+  }
 
   if (q.includes('aturan') || q.includes('dasar') || q.includes('konsep')) {
     if (ctx.problem.templateKind === 'limit_poly') {
@@ -181,61 +269,54 @@ export function answerTechnicalQuestion(
     }
     if (ctx.opId === 'counting') {
       return {
-        text: 'Dalam berhitung satu sampai seratus, tangan kanan menunjukkan satuan satu sampai sembilan dengan ibu jari bernilai lima, dan tangan kiri menunjukkan puluhan sepuluh sampai sembilan puluh dengan ibu jari bernilai lima puluh. Pada angka seratus, kedua tangan tertutup sebagai satu ratusan.',
+        text: 'Mengapa satu tangan cukup untuk angka satu sampai sembilan padahal jari kita hanya lima? Karena empat jari kecil yang ramping bernilai satu, sedangkan ibu jari yang besar dijadikan nilai lima. Lalu mengapa telunjuk dibuka duluan dan bukan ibu jari? Karena telunjuk paling lentur menunjuk satu benda tanpa menarik jari lain, sementara ibu jari disimpan terakhir untuk nilai lima agar keempat jari kecil kosong lagi saat menghitung enam sampai sembilan. Tangan kiri jadi puluhan dan tangan kanan satuan, sama persis seperti cara kita menulis angka dari kiri ke kanan.',
         studioClip: getMethodStudioClip(ctx.opId),
       };
     }
     return {
-      text: 'Aturan dasarnya sederhana: tangan kanan selalu untuk satuan satu sampai sembilan, dan tangan kiri selalu untuk puluhan sepuluh sampai sembilan puluh. Ibu jari bernilai lima di kanan, atau lima puluh di kiri.',
+      text: 'Aturan ini dibuat agar mudah dipahami otak: tangan kiri untuk puluhan dan tangan kanan untuk satuan, sama seperti menulis angka dari kiri ke kanan. Empat jari kecil bernilai satu atau sepuluh, sedangkan ibu jari yang besar bernilai lima di kanan atau lima puluh di kiri karena itu satu tangan bisa menghitung satu sampai sembilan.',
       studioClip: getMethodStudioClip(ctx.opId),
     };
   }
 
-  if (q.includes('lipat') || q.includes('kelingking') || q.includes('berdiri') || q.includes('kenapa')) {
+  if (q.includes('lipat') || q.includes('kelingking') || q.includes('berdiri') || q.includes('kenapa') || q.includes('mengapa')) {
     if (ctx.opId === 'trig_finger') {
       return {
-        text: `Pada sudut ${a} derajat, kita tekuk jari yang mewakili ${a} derajat agar memisahkan jari bawah dan jari atas. Jari bawah dipakai untuk sinus, jari atas untuk kosinus, dan perbandingan keduanya untuk tangen.`,
+        text: `Mengapa kelingking menjadi nol derajat dan ibu jari sembilan puluh derajat? Bayangkan telapak tangan kiri seperti kipas sudut: kelingking datar seperti lantai nol derajat, jari tengah tepat di tengah empat puluh lima derajat, hingga ibu jari berdiri tegak huruf L sembilan puluh derajat. Pada sudut ${a} derajat, kita tekuk jari ${a} derajat untuk memisahkan jari di bawahnya bagi sinus dan jari di atasnya bagi kosinus.`,
       };
     }
     if (ctx.opId === 'calculus_derivative') {
       return {
-        text: `Di sini pangkat awal adalah ${b} di tangan kiri dan koefisien ${a} di tangan kanan. Karena aturan turunan menurunkan satu derajat pangkat, jari kiri turun menjadi ${b - 1} dan koefisien dikali menjadi ${a * b}.`,
+        text: `Mengapa pangkat ditaruh di kiri dan koefisien di kanan? Supaya mata langsung melihat dua hal yang berubah berpasangan: pangkat ${b} turun satu tingkat menjadi ${b - 1} di tangan kiri, sedangkan koefisien dikali menjadi ${a * b} di tangan kanan.`,
       };
     }
     if (ctx.opId === 'calculus_integral') {
       return {
-        text: `Pada integral, kita kebalikannya turunan: pangkat ${b} di tangan kiri naik satu menjadi ${b + 1}, dan koefisien dibagi pangkat baru tersebut sehingga menjadi ${a}.`,
+        text: `Pada integral, kita kebalikan dari turunan: pangkat ${b} di tangan kiri naik satu menjadi ${b + 1}, dan koefisien dibagi pangkat baru tersebut sehingga menjadi ${a}.`,
       };
     }
     if (ctx.opId === 'multiplication') {
       return {
-        text: `Pelan-pelan ya. Untuk ${a} dikali ${b}, tangan kiri melipat ${a - 5} jari dari kelingking karena ${a} dikurangi lima sama dengan ${a - 5}. Tangan kanan melipat ${b - 5} jari. Yang berdiri tersisa ${10 - a} di kiri dan ${10 - b} di kanan, itu yang dikalikan jadi satuan.`,
+        text: `Pelan-pelan ya, ini alasannya: mengapa kita melipat dari kelingking dan bukan dari ibu jari? Karena jari kelingking paling nyaman ditekuk ke dalam sambil menjaga ibu jari dan telunjuk tetap tegak lurus tanpa membuat otot tangan kaku. Untuk ${a} dikali ${b}, kita lipat ${a - 5} jari di kiri dan ${b - 5} jari di kanan karena keduanya adalah kelebihan di atas modal lima. Jari terlipat jadi puluhan, jari berdiri dikalikan jadi satuan.`,
       };
     }
     if (ctx.opId === 'multiplication_11_15') {
       return {
-        text: `Karena kita memakai rentang sebelas sampai lima belas, patokannya adalah sepuluh. Jadi ${a} melipat ${a - 10} jari dari kelingking, dan ${b} melipat ${b - 10} jari. Jari terlipat menjadi puluhan dan dikalikan sebagai satuan, ditambah seratus.`,
+        text: `Karena kita memakai rentang sebelas sampai lima belas, modal dasarnya sepuluh dan seratus disimpan di ingatan. Melipat dari kelingking tetap dipilih supaya jari telunjuk dan ibu jari mudah berdiri. Di sini ${a} melipat ${a - 10} jari dan ${b} melipat ${b - 10} jari.`,
       };
     }
     if (ctx.opId === 'multiplication_16_20') {
       return {
-        text: `Untuk enam belas sampai dua puluh, patokannya lima belas. Jadi ${a} melipat ${a - 15} jari dari kelingking, sedangkan jari berdiri sebanyak ${20 - a} di kiri dan ${20 - b} di kanan dikalikan sebagai satuan, lalu digabung dengan dasar dua ratus.`,
+        text: `Untuk enam belas sampai dua puluh, patokan dasarnya lima belas dan dua ratus disimpan di ingatan. Jadi ${a} melipat ${a - 15} jari dari kelingking, sedangkan jari berdiri sebanyak ${20 - a} di kiri dan ${20 - b} di kanan dikalikan sebagai satuan.`,
       };
     }
     if (ctx.opId === 'division') {
       return {
-        text: `Pada pembagian ${a} dibagi ${b}, tangan kanan memegang pembagi ${b}, lalu kita mencari pasangan di tangan kiri. Hasilnya ${ctx.solution.result}, karena jika digabungkan dengan trik enam sampai sepuluh tepat menghasilkan ${a}.`,
+        text: `Pada pembagian ${a} dibagi ${b}, tangan kanan memegang pembagi ${b}, lalu kita mencari pasangan di tangan kiri. Hasilnya ${ctx.solution.result}, karena pembagian adalah membalik perkalian enam sampai sepuluh.`,
       };
     }
     return {
-      text: `Pada langkah ini, tangan kiri menunjukkan ${fingerNames(left)} dan tangan kanan menunjukkan ${fingerNames(right)}. Ini mengikuti langkah: ${ctx.step.text}`,
-    };
-  }
-
-  if (q.includes('jempol') || q.includes('ibu jari') || q.includes('lima')) {
-    return {
-      text: 'Ibu jari punya nilai istimewa di Jarimatika. Di tangan kanan nilainya lima, di tangan kiri lima puluh, dan pada trigonometri ibu jari mewakili sudut sembilan puluh derajat.',
-      studioClip: '/audio/raka-method-satuan.mp3',
+      text: `Pada langkah ini, tangan kiri menunjukkan ${fingerNames(left)} dan tangan kanan menunjukkan ${fingerNames(right)}. Ini terjadi karena: ${ctx.step.text}`,
     };
   }
 
@@ -251,20 +332,6 @@ export function answerTechnicalQuestion(
     };
   }
 
-  if (q.includes('salah') || q.includes('keliru') || q.includes('kenapa jawaban')) {
-    const analysis = buildMistakeAnalysis(
-      ctx.opId,
-      ctx.levelId,
-      ctx.problem,
-      ctx.solution,
-      ctx.chosenAnswer ?? '',
-      !ctx.isWrongAttempt,
-    );
-    return {
-      text: `${analysis.diagnosis} ${analysis.memoryTrick} ${analysis.exampleSimilar}`,
-    };
-  }
-
   if (q.includes('trik') || q.includes('tip') || q.includes('ingat') || q.includes('serupa') || q.includes('cepat')) {
     const analysis = buildMistakeAnalysis(
       ctx.opId,
@@ -277,6 +344,16 @@ export function answerTechnicalQuestion(
     return {
       text: `${analysis.memoryTrick} ${analysis.exampleSimilar}`,
     };
+  }
+
+  if (crossTopicMatch) {
+    const e = crossTopicMatch.entry;
+    const parts = [
+      `${e.title}: ${e.answer_summary}`,
+      e.why_explanation || '',
+      e.step_by_step_guide ? `Langkah jari: ${e.step_by_step_guide}` : '',
+    ].filter(Boolean);
+    return { text: parts.join(' '), matchedKnowledge: e };
   }
 
   return {

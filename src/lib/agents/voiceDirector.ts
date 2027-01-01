@@ -30,6 +30,9 @@ class VoiceDirector {
   private token = 0;
   private activeAudio: HTMLAudioElement | null = null;
   private activeObjectUrl: string | null = null;
+  private activeUtterance: SpeechSynthesisUtterance | null = null;
+  private speakMonitorTimer: number | null = null;
+  private chromeKeepAliveTimer: number | null = null;
   private pauseTimer: number | null = null;
   private voices: SpeechSynthesisVoice[] = [];
   private state: VoicePlaybackState = {
@@ -128,6 +131,15 @@ class VoiceDirector {
       window.clearTimeout(this.pauseTimer);
       this.pauseTimer = null;
     }
+    if (this.speakMonitorTimer !== null) {
+      window.clearInterval(this.speakMonitorTimer);
+      this.speakMonitorTimer = null;
+    }
+    if (this.chromeKeepAliveTimer !== null) {
+      window.clearInterval(this.chromeKeepAliveTimer);
+      this.chromeKeepAliveTimer = null;
+    }
+    this.activeUtterance = null;
     if (this.activeAudio) {
       this.activeAudio.pause();
       this.activeAudio.src = '';
@@ -267,6 +279,10 @@ class VoiceDirector {
     const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
     if (!supabaseUrl || !supabaseKey || myToken !== this.token) return false;
 
+    // Gemini / Groq / OpenRouter keys are chat-only; avoid sending non-TTS keys to TTS mode
+    const ttsApiKey =
+      cloudConfig?.provider === 'openai-compatible' ? cloudConfig.apiKey : undefined;
+
     const spokenText = normalizeIndonesianMathSpeech(text)
       .replace(/[()[\]{}"'“”‘’]/g, ' ')
       .replace(/\s+/g, ' ')
@@ -284,7 +300,8 @@ class VoiceDirector {
           text: spokenText,
           speaker,
           pace,
-          apiKey: cloudConfig?.apiKey || undefined,
+          provider: cloudConfig?.provider ?? 'supabase-edge',
+          apiKey: ttsApiKey || undefined,
           ttsVoice: cloudConfig?.ttsVoice || undefined,
         }),
       });
@@ -300,18 +317,49 @@ class VoiceDirector {
     }
   }
 
+  /**
+   * Gabungkan fragmen sangat pendek (< 32 huruf) agar pengucapan browser mengalir
+   * alami tanpa jeda patah-patah yang bikin suara tertinggal dari gerakan 3D.
+   */
+  private coalesceBrowserSegments(segments: SpeechSegment[]): SpeechSegment[] {
+    if (segments.length <= 1) return segments;
+    const merged: SpeechSegment[] = [];
+    for (let i = 0; i < segments.length; i++) {
+      const cur = segments[i];
+      const next = segments[i + 1];
+      if (next && cur.text.length < 32 && cur.pauseAfterMs <= 360) {
+        const curSpoken = cur.spokenText || sanitizeSpeechForTTS(cur.text);
+        const nextSpoken = next.spokenText || sanitizeSpeechForTTS(next.text);
+        merged.push({
+          text: `${cur.text}. ${next.text}`.replace(/\.\./g, '.'),
+          spokenText: `${curSpoken} ${nextSpoken}`.trim(),
+          pauseAfterMs: next.pauseAfterMs,
+          rateScale: next.rateScale ?? cur.rateScale,
+          pitchScale: next.pitchScale ?? cur.pitchScale,
+        });
+        i += 1;
+      } else {
+        merged.push(cur);
+      }
+    }
+    return merged;
+  }
+
   private async speakSegmentsWithBrowser(
-    segments: SpeechSegment[],
+    rawSegments: SpeechSegment[],
     speaker: SpeakerId,
     myToken: number,
   ): Promise<void> {
+    const segments = this.coalesceBrowserSegments(rawSegments);
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || segments.length === 0) {
       return;
     }
 
-    // Small yield avoids Chrome/WebView dropping speak() right after cancel()
-    await new Promise<void>((r) => window.setTimeout(r, 45));
-    if (myToken !== this.token) return;
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+      await new Promise<void>((r) => window.setTimeout(r, 45));
+      if (myToken !== this.token) return;
+    }
 
     const voice = this.pickIndonesianVoice(speaker);
     const tier = this.detectBrowserVoiceTier();
@@ -344,14 +392,17 @@ class VoiceDirector {
           return;
         }
         const utter = new SpeechSynthesisUtterance(pureText);
+        // Strong reference keeps Chrome/Android GC from collecting utterance before onend
+        this.activeUtterance = utter;
         utter.lang = voice?.lang || 'id-ID';
         if (voice) utter.voice = voice;
         const basePitch = speaker === 'nara' ? 1.03 : 0.94;
-        utter.rate = Math.max(0.72, Math.min(1.15, seg.rateScale ?? 0.92));
+        utter.rate = Math.max(0.74, Math.min(1.16, seg.rateScale ?? 0.94));
         utter.pitch = Math.max(0.75, Math.min(1.2, basePitch * (seg.pitchScale ?? 1)));
 
         let settled = false;
         let started = false;
+        let quietPolls = 0;
         let probeTimer = 0;
         let safetyTimer = 0;
 
@@ -360,11 +411,21 @@ class VoiceDirector {
           settled = true;
           if (probeTimer) window.clearTimeout(probeTimer);
           if (safetyTimer) window.clearTimeout(safetyTimer);
+          if (this.speakMonitorTimer !== null) {
+            window.clearInterval(this.speakMonitorTimer);
+            this.speakMonitorTimer = null;
+          }
+          if (this.chromeKeepAliveTimer !== null) {
+            window.clearInterval(this.chromeKeepAliveTimer);
+            this.chromeKeepAliveTimer = null;
+          }
+          if (this.activeUtterance === utter) this.activeUtterance = null;
           resolve(ok);
         };
 
         utter.onstart = () => {
           started = true;
+          quietPolls = 0;
           if (probeTimer) {
             window.clearTimeout(probeTimer);
             probeTimer = 0;
@@ -373,7 +434,29 @@ class VoiceDirector {
         utter.onend = () => finish(true);
         utter.onerror = () => finish(started);
 
-        // If speechSynthesis is blocked by autoplay policy or silent driver, switch cleanly to teleprompter
+        // Fallback poll: Chrome/Linux sometimes omits `onend` after audio finishes
+        this.speakMonitorTimer = window.setInterval(() => {
+          if (settled || myToken !== this.token) return;
+          const synth = window.speechSynthesis;
+          if (synth.speaking || synth.pending) {
+            started = true;
+            quietPolls = 0;
+          } else if (started) {
+            quietPolls += 1;
+            if (quietPolls >= 2) {
+              finish(true);
+            }
+          }
+        }, 150);
+
+        // Keep-alive prevents Chromium from silently pausing >10s utterances
+        this.chromeKeepAliveTimer = window.setInterval(() => {
+          if (!settled && window.speechSynthesis.speaking) {
+            window.speechSynthesis.resume();
+          }
+        }, 3500);
+
+        // 1600ms startup allowance lets slower Android/Windows TTS initialize without false fallback
         probeTimer = window.setTimeout(() => {
           if (
             !settled &&
@@ -384,9 +467,9 @@ class VoiceDirector {
             window.speechSynthesis.cancel();
             finish(false);
           }
-        }, 700);
+        }, 1600);
 
-        const safetyMs = Math.max(4500, seg.text.length * 140);
+        const safetyMs = Math.max(5000, seg.text.length * 145);
         safetyTimer = window.setTimeout(() => finish(true), safetyMs);
 
         try {
@@ -404,13 +487,13 @@ class VoiceDirector {
       }
 
       // Silent breath pause between clauses
-      if (seg.pauseAfterMs > 0) {
+      if (seg.pauseAfterMs > 0 && i < segments.length - 1) {
         this.updateState({ isPausing: true });
         await new Promise<void>((resolve) => {
           this.pauseTimer = window.setTimeout(() => {
             this.pauseTimer = null;
             resolve();
-          }, seg.pauseAfterMs);
+          }, Math.min(280, seg.pauseAfterMs));
         });
       }
     }
@@ -475,8 +558,11 @@ class VoiceDirector {
       if (ok || myToken !== this.token) return;
     }
 
-    // 2. Cloud Neural TTS when requested or configured
-    if (mode === 'cloud-neural' || options?.cloudConfig?.apiKey) {
+    // 2. Cloud Neural TTS when requested or configured with a TTS-capable provider
+    if (
+      mode === 'cloud-neural' ||
+      (options?.cloudConfig?.provider === 'openai-compatible' && options?.cloudConfig?.apiKey)
+    ) {
       const ok = await this.tryCloudNeuralTTS(
         narration.displayText,
         narration.speaker,
