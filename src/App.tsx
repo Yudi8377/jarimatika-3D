@@ -271,6 +271,7 @@ function AppShell({
                   }
                 />
                 {/* Public Online Proposal Link & Digital Approval */}
+                <Route path="/proposal" element={<PublicProposalPage />} />
                 <Route path="/proposal/:token" element={<PublicProposalPage />} />
                 {/* School Portal (requires school institution login) */}
                 <Route path="/school/*" element={<SchoolApp />} />

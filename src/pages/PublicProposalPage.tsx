@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import { formatIDR } from '../lib/rbac';
 import type { RABLineItem } from '../lib/enterpriseStore';
@@ -52,7 +52,9 @@ interface PublicProposalPayload {
 }
 
 export function PublicProposalPage() {
-  const { token } = useParams<{ token: string }>();
+  const { token: paramToken } = useParams<{ token: string }>();
+  const [searchParams] = useSearchParams();
+  const token = paramToken || searchParams.get('token') || '';
   const [loading, setLoading] = useState(true);
   const [proposal, setProposal] = useState<PublicProposalPayload | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

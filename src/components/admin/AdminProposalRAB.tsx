@@ -370,7 +370,7 @@ export function AdminProposalRAB({
     const baseRoot = import.meta.env.BASE_URL.replace(/enterprise\/?$/, '');
     const cleanRoot = baseRoot.endsWith('/') ? baseRoot : `${baseRoot}/`;
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    return `${origin}${cleanRoot}proposal/${token}`;
+    return `${origin}${cleanRoot}proposal/?token=${token}`;
   }
 
   function handleCopyPublicLink(p?: EnterpriseProposal | null) {
