@@ -9,6 +9,7 @@ export type AdminTabId =
   | 'users'
   | 'billing'
   | 'crm'
+  | 'school_panel'
   | 'erp'
   | 'accounting'
   | 'licenses'
@@ -183,6 +184,13 @@ export function AdminOverview({
               stat={`${snapshot.crm.filter((c) => c.stage === 'Aktif').length} Aktif / ${snapshot.crm.length} Total`}
               desc="Kelola prospek sekolah B2B, demo, dan keluarga Pro."
               onClick={() => onNavigate('crm')}
+            />
+            <ModuleTile
+              icon="🏫"
+              title="Panel Sekolah (/school)"
+              stat={`${snapshot.licenses.filter((l) => l.plan === 'Sekolah' || l.plan === 'Enterprise').length} Sekolah`}
+              desc="Lihat tampilan /school: kelas guru, kode gabung, nilai siswa & kursi."
+              onClick={() => onNavigate('school_panel')}
             />
             <ModuleTile
               icon="⚙️"

@@ -45,7 +45,10 @@ export function NavBar() {
     return [...cmsMenus]
       .filter((m) => m.is_active && m.path !== '/admin' && m.slug !== 'admin')
       .filter((m) => {
-        const roleMatch = !m.allowed_roles?.length || m.allowed_roles.includes(effectiveRole);
+        const roleMatch =
+          !m.allowed_roles?.length ||
+          m.allowed_roles.includes(effectiveRole) ||
+          (effectiveRole === 'enterprise_admin' && m.path === '/school');
         const levelMatch = !m.allowed_levels?.length || m.allowed_levels.includes(levelId);
         return roleMatch && levelMatch;
       })

@@ -9,6 +9,7 @@ interface Props {
   onToggleMenu: (id: string, isActive: boolean) => Promise<void>;
   onToggleFeature: (id: string, enabled: boolean) => Promise<void>;
   onPublishRelease: (rel: Omit<SoftwareRelease, 'id' | 'released_at'>) => Promise<void>;
+  onPreviewMenu?: (path: string) => void;
 }
 
 const ALL_ROLES = ['guest', 'student', 'parent', 'general', 'teacher', 'school_admin', 'enterprise_admin'];
@@ -22,6 +23,7 @@ export function AdminCMS({
   onToggleMenu,
   onToggleFeature,
   onPublishRelease,
+  onPreviewMenu,
 }: Props) {
   const [subTab, setSubTab] = useState<'menus' | 'features' | 'releases'>('menus');
 
@@ -202,17 +204,28 @@ export function AdminCMS({
                     ))}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onToggleMenu(m.id, !m.is_active)}
-                  className={`rounded-lg px-3 py-1 font-semibold ${
-                    m.is_active
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'bg-slate-700 text-slate-300'
-                  }`}
-                >
-                  {m.is_active ? 'Aktif di NavBar' : 'Nonaktif'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {onPreviewMenu && (
+                    <button
+                      type="button"
+                      onClick={() => onPreviewMenu(m.path)}
+                      className="rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                    >
+                      👁️ Lihat Tampilan
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onToggleMenu(m.id, !m.is_active)}
+                    className={`rounded-lg px-3 py-1 font-semibold ${
+                      m.is_active
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-slate-700 text-slate-300'
+                    }`}
+                  >
+                    {m.is_active ? 'Aktif di NavBar' : 'Nonaktif'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

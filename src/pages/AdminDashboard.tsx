@@ -32,6 +32,7 @@ import { AdminLicenses } from '../components/admin/AdminLicenses';
 import { AdminHRD } from '../components/admin/AdminHRD';
 import { AdminCMS } from '../components/admin/AdminCMS';
 import { AdminCurriculumOps } from '../components/admin/AdminCurriculumOps';
+import { AdminSchoolPanel } from '../components/admin/AdminSchoolPanel';
 import { AdminKnowledgeBase, type KnowledgeFilterTab } from '../components/admin/AdminKnowledgeBase';
 import type { DynamicCurriculumModule } from '../lib/agents/curriculumUpdaterAgent';
 import type { KnowledgeEntry } from '../lib/agents/knowledgeBase';
@@ -42,6 +43,7 @@ const NAV_ITEMS: Array<{ id: AdminTabId; icon: string; label: string }> = [
   { id: 'users', icon: '🛡️', label: 'Pengguna & Peran APK' },
   { id: 'billing', icon: '💳', label: 'Harga, Billing & Rekening' },
   { id: 'crm', icon: '🤝', label: 'CRM & Sekolah' },
+  { id: 'school_panel', icon: '🏫', label: 'Panel Sekolah (/school)' },
   { id: 'erp', icon: '⚙️', label: 'ERP & Aset' },
   { id: 'accounting', icon: '💰', label: 'Accounting & PPN' },
   { id: 'licenses', icon: '🔑', label: 'License Mgmt' },
@@ -571,7 +573,7 @@ export function AdminDashboard() {
             Jarimatika 3D · Command Center
           </h1>
           <p className="mt-0.5 text-xs text-slate-300">
-            11 Modul Terpadu: Pengguna &amp; Peran APK, Harga/Billing/Rekening, CRM, ERP, Accounting (PPN 11%), License Management, HRD &amp; Payroll, CMS Menu/Fitur/OTA, Kurikulum 3D, &amp; Pengetahuan AI.
+            12 Modul Terpadu: Pengguna &amp; Peran APK, Harga/Billing/Rekening, CRM, Panel Sekolah (/school), ERP, Accounting (PPN 11%), License Management, HRD &amp; Payroll, CMS Menu/Fitur/OTA, Kurikulum 3D, &amp; Brankas AI.
           </p>
         </div>
 
@@ -680,6 +682,15 @@ export function AdminDashboard() {
               onDelete={handleDeleteCRM}
             />
           )}
+          {tab === 'school_panel' && (
+            <AdminSchoolPanel
+              licenses={snapshot.licenses}
+              users={snapshot.users}
+              isLivePostgres={isLivePostgres}
+              onAudit={recordAudit}
+              onUpdateUser={(id, patch) => handleUpdateUser(id, patch)}
+            />
+          )}
           {tab === 'erp' && (
             <AdminERP
               operations={snapshot.erp}
@@ -719,6 +730,12 @@ export function AdminDashboard() {
               onToggleMenu={handleToggleMenu}
               onToggleFeature={handleToggleFeature}
               onPublishRelease={handlePublishRelease}
+              onPreviewMenu={(menuPath) => {
+                if (menuPath === '/school') setTab('school_panel');
+                else if (menuPath === '/learn' || menuPath === '/practice') setTab('operations');
+                else if (menuPath === '/profile') setTab('users');
+                else setTab('overview');
+              }}
             />
           )}
           {tab === 'operations' && (

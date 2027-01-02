@@ -86,7 +86,7 @@ export const DEFAULT_CMS_MENUS: CMSMenu[] = [
     label: 'Panel Sekolah',
     path: '/school',
     icon: '🏫',
-    allowed_roles: ['teacher', 'school_admin'],
+    allowed_roles: ['teacher', 'school_admin', 'enterprise_admin'],
     allowed_levels: ['paud', 'sd', 'smp', 'sma', 'umum'],
     sort_order: 5,
     is_active: true,

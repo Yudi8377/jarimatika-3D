@@ -34,8 +34,8 @@ export function SchoolPanel() {
     try {
       const p = await fetchProfile(user.id);
       setProfile(p);
-      if (p?.role === 'school_admin') setActiveTab('operator');
-      if (p?.role === 'teacher' || p?.role === 'school_admin') {
+      if (p?.role === 'school_admin' || p?.role === 'enterprise_admin') setActiveTab('operator');
+      if (p?.role === 'teacher' || p?.role === 'school_admin' || p?.role === 'enterprise_admin') {
         const ov = await fetchSchoolPanelOverview();
         setOverview(ov);
       }
@@ -159,7 +159,12 @@ export function SchoolPanel() {
     );
   }
 
-  if (!profile || (profile.role !== 'teacher' && profile.role !== 'school_admin')) {
+  if (
+    !profile ||
+    (profile.role !== 'teacher' &&
+      profile.role !== 'school_admin' &&
+      profile.role !== 'enterprise_admin')
+  ) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <div className="glass rounded-3xl p-8">
@@ -191,7 +196,8 @@ export function SchoolPanel() {
     );
   }
 
-  const isSchoolAdmin = profile.role === 'school_admin';
+  const isSchoolAdmin =
+    profile.role === 'school_admin' || profile.role === 'enterprise_admin';
   const seatPct = license?.max_seats
     ? Math.min(100, Math.round((license.used_seats / license.max_seats) * 100))
     : 0;
