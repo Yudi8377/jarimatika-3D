@@ -4,16 +4,13 @@ import { Scene3D } from '../components/Scene3D';
 import { useSession } from '../lib/auth';
 import { supabase } from '../lib/supabaseClient';
 import {
-  binaryToHands,
   getHandLabels,
   solve,
   type FingerArray,
   type Operation,
 } from '../lib/jarimatika';
-import { LEVELS, getOperationValidation } from '../lib/levels';
 import { DEFAULT_PRICING_PLANS, fetchPricingPlans, type PricingPlan } from '../lib/pricing';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
-import { TREASURE_VAULT_KNOWLEDGE } from '../lib/agents/treasureVaultCatalog';
 
 interface Props {
   onOpenLegalModal?: (tab: 'privacy' | 'terms' | 'license') => void;
@@ -45,10 +42,43 @@ interface GalleryItem {
   description: string;
 }
 
+const GENERAL_AUDIENCE_CARDS = [
+  {
+    id: 'dasar-umum',
+    emoji: '🌐',
+    title: 'Pengunjung Umum (Gratis)',
+    badge: 'Terbuka Tanpa Login',
+    summary:
+      'Mengenal konsep dasar hitung jari Jarimatika: angka dua tangan, penjumlahan, pengurangan, dan perkalian dasar 6–10 lewat simulasi 3D interaktif.',
+    ctaLabel: 'Coba Belajar Dasar →',
+    ctaTo: '/learn',
+  },
+  {
+    id: 'akun-siswa',
+    emoji: '🎓',
+    title: 'Akun Siswa & Orang Tua',
+    badge: 'Aplikasi Belajar Lengkap',
+    summary:
+      'Materi bertahap lintas jenjang pendidikan dari fondasi hingga lanjutan, pendamping AI interaktif, latihan adaptif, dan pencatatan progres cloud.',
+    ctaLabel: 'Daftar Akun Belajar →',
+    ctaTo: '/auth?mode=signup',
+  },
+  {
+    id: 'sim-sekolah',
+    emoji: '🏫',
+    title: 'Sekolah & Yayasan Mitra',
+    badge: 'Portal SIM Terpadu (/school/)',
+    summary:
+      'Kelola seluruh ruang kelas, akun guru & wali murid, standar ketuntasan sekolah, kurikulum berjenjang, serta cetak rapor resmi berkop surat.',
+    ctaLabel: 'Lihat Paket Sekolah →',
+    ctaTo: '#harga',
+  },
+];
+
 const HERO_DEMOS: HeroDemoPreset[] = [
   {
     id: 'mul7x8',
-    badge: '✋ Jarimatika Kanonik · SD',
+    badge: '✋ Jarimatika Dasar · Perkalian',
     title: 'Perkalian 7 × 8 = 56',
     opId: 'multiplication',
     a: 7,
@@ -57,7 +87,7 @@ const HERO_DEMOS: HeroDemoPreset[] = [
   },
   {
     id: 'count45',
-    badge: '✋ Jarimatika Kanonik · PAUD/SD',
+    badge: '✋ Jarimatika Dasar · Mengenal Angka',
     title: 'Bentuk Angka 45',
     opId: 'counting',
     a: 45,
@@ -65,35 +95,22 @@ const HERO_DEMOS: HeroDemoPreset[] = [
     caption: 'Tangan kiri 40 (4 jari) + tangan kanan 5 (ibu jari) = 45.',
   },
   {
-    id: 'trig30',
-    badge: '🌏 Trik 5 Jari · SMA',
-    title: 'Trigonometri sin 30° = ½',
-    opId: 'trig_finger',
-    a: 30,
-    b: 0,
-    variant: 'sin',
-    caption: 'Tekuk jari manis (30°): 1 jari di bawah → ½√1 = ½.',
+    id: 'add24_13',
+    badge: '✋ Jarimatika Dasar · Penjumlahan',
+    title: 'Penjumlahan 24 + 13 = 37',
+    opId: 'addition',
+    a: 24,
+    b: 13,
+    caption: 'Tambahkan puluhan di tangan kiri dan satuan di tangan kanan dengan mudah.',
   },
   {
-    id: 'bin42',
-    badge: '🌏 Jari Biner · Informatika',
-    title: 'Biner Angka 42',
-    opId: 'binary_finger',
-    a: 42,
-    b: 0,
-    templateKind: 'binary_finger',
-    caption: 'Bobot bit aktif 32 + 8 + 2 = 42 dengan 10 bit dua tangan.',
-    customLeft: binaryToHands(42).left,
-    customRight: binaryToHands(42).right,
-  },
-  {
-    id: 'deriv',
-    badge: '📐 Visualisasi Kurikulum · SMA',
-    title: 'Turunan f(x) = 3x² → 6x',
-    opId: 'calculus_derivative',
-    a: 3,
-    b: 2,
-    caption: 'Tangan kiri turunkan pangkat (2→1), tangan kanan kalikan koefisien (3×2=6).',
+    id: 'sub35_12',
+    badge: '✋ Jarimatika Dasar · Pengurangan',
+    title: 'Pengurangan 35 − 12 = 23',
+    opId: 'subtraction',
+    a: 35,
+    b: 12,
+    caption: 'Tutup 1 jari puluhan di kiri dan 2 nilai satuan di kanan untuk hasil 23.',
   },
 ];
 
@@ -101,86 +118,86 @@ const GALLERY_SHOWCASE: GalleryItem[] = [
   {
     id: 'gal-mul',
     row: 'top',
-    tag: 'SD · KANONIK',
+    tag: 'DASAR · PERKALIAN',
     accent: '#c14000',
-    title: 'Perkalian Jarimatika 7 × 8',
-    subtitle: 'Lipat puluhan & kali berdiri dalam 3D',
+    title: 'Perkalian Jarimatika 6–10',
+    subtitle: 'Trik ikonik dua tangan dalam tampilan 3D',
     demoIndex: 0,
-    formula: '(2 + 3) × 10 + (3 × 2) = 56',
+    formula: 'Puluhan Terlipat + Satuan Berdiri',
     description:
-      'Representasi kanonik Jarimatika Indonesia untuk perkalian 6–10 dengan jari terlipat sebagai puluhan dan jari berdiri saling dikalikan sebagai satuan.',
+      'Representasi standar Jarimatika Indonesia untuk perkalian 6 sampai 10 yang mudah dipraktikkan siapa saja tanpa perlu menghafal kaku.',
   },
   {
     id: 'gal-count',
     row: 'top',
-    tag: 'PAUD · MOTORIK',
+    tag: 'DASAR · ANGKA 1–99',
     accent: '#009988',
-    title: 'Berhitung Dua Tangan 1–99',
+    title: 'Mengenal Nilai Tempat Dua Tangan',
     subtitle: 'Tangan kiri puluhan, tangan kanan satuan',
     demoIndex: 1,
-    formula: 'Kiri(40) + Kanan(5) = 45',
+    formula: 'Kiri (Puluhan) + Kanan (Satuan)',
     description:
-      'Fondasi penting untuk anak PAUD & SD awal: mengenali nilai tempat satuan di tangan kanan dan puluhan di tangan kiri secara konsisten.',
+      'Fondasi penting Jarimatika untuk mengenali nilai tempat angka 1–99 secara visual menggunakan sepuluh jari tangan.',
   },
   {
-    id: 'gal-trig',
+    id: 'gal-add',
     row: 'top',
-    tag: 'SMA · JARI TERUJI',
+    tag: 'DASAR · TAMBAH & KURANG',
     accent: '#ffa500',
-    title: 'Trik 5 Jari Trigonometri',
-    subtitle: 'Sudut istimewa 0°, 30°, 45°, 60°, 90°',
+    title: 'Penjumlahan & Pengurangan 3D',
+    subtitle: 'Langkah demi langkah membuka & menutup jari',
     demoIndex: 2,
-    formula: 'sin(θ) = ½√(jari bawah)',
+    formula: 'Arah Gerak Jari Real-Time',
     description:
-      'Metode 5 jari internasional untuk membaca nilai sinus dan kosinus tanpa menghafal tabel secara kaku — klik untuk memutar tangan 3D.',
+      'Setiap soal penjumlahan dan pengurangan diperagakan secara bertahap dengan sorotan warna pada jari yang digerakkan.',
   },
   {
-    id: 'gal-bin',
+    id: 'gal-voice',
     row: 'bottom',
-    tag: 'INFORMATIKA',
+    tag: 'SUARA PEMANDU',
     accent: '#d54ab6',
-    title: 'Jari Biner 0–1.023',
-    subtitle: '10 Bit dua tangan (2⁰ s.d. 2⁹)',
-    demoIndex: 3,
-    formula: '32 + 8 + 2 = 42₁₀',
-    description:
-      'Menghubungkan konsep logika biner ilmu komputer dengan sepuluh jari tangan untuk siswa SMP, SMA, hingga pelatihan olimpiade.',
-  },
-  {
-    id: 'gal-calc',
-    row: 'bottom',
-    tag: 'KALKULUS 3D',
-    accent: '#009988',
-    title: 'Turunan & Integral Peraga',
-    subtitle: 'f(x) = 3x² → f′(x) = 6x',
-    demoIndex: 4,
-    formula: 'd/dx(a·xⁿ) = (a·n)·xⁿ⁻¹',
-    description:
-      'Visualisasi Kurikulum Merdeka Fase F agar siswa SMA memahami hubungan koefisien dan penurunan pangkat secara intuitif.',
-  },
-  {
-    id: 'gal-vault',
-    row: 'bottom',
-    tag: '28 BRANKAS AI',
-    accent: '#c14000',
-    title: 'Parser KABATAKU & Chisanbop',
-    subtitle: 'Soal campuran & basis 21–100',
+    title: 'Panduan Suara Kak Nara',
+    subtitle: 'Narasi ramah selaras gerakan 3D',
     demoIndex: 0,
-    formula: '-74 + 23 × 4/5 = -55,6',
+    formula: 'Sapaan · Panduan Langkah · Jeda',
     description:
-      '28 skenario brankas pakar diaudit secara matematis termasuk Chisanbop, Trachtenberg, Nikhilam, dan operasi campuran bertingkat.',
+      'Suara hangat yang membimbing pemula dan anak-anak mengenali setiap gerakan tangan dengan tempo yang nyaman.',
+  },
+  {
+    id: 'gal-practice',
+    row: 'bottom',
+    tag: 'LATIHAN UMUM',
+    accent: '#009988',
+    title: 'Uji Coba Latihan Dasar',
+    subtitle: 'Coba langsung tanpa wajib daftar',
+    demoIndex: 3,
+    formula: '4 Topik Dasar + Skor Sesi',
+    description:
+      'Pengunjung umum bisa langsung menguji pemahamannya pada materi dasar Jarimatika lengkap dengan pembahasan langkah 3D.',
+  },
+  {
+    id: 'gal-full',
+    row: 'bottom',
+    tag: 'AKUN LENGKAP',
+    accent: '#c14000',
+    title: 'Kurikulum Lengkap Lintas Jenjang',
+    subtitle: 'PAUD, SD, SMP, SMA hingga Umum',
+    demoIndex: 1,
+    formula: 'Tersedia di Aplikasi Pengguna',
+    description:
+      'Bagi akun terdaftar dan sekolah mitra tersedia materi lanjutan lintas jenjang, AI Tutor tanya soal bebas, serta riwayat nilai cloud.',
   },
   {
     id: 'gal-sim',
     row: 'bottom',
     tag: 'PORTAL SEKOLAH',
     accent: '#ffa500',
-    title: 'Kop Surat & Rapor Resmi A4',
-    subtitle: 'SIM Sekolah terpisah di /school/',
-    demoIndex: 1,
-    formula: 'NPSN · KKM · Master Data',
+    title: 'SIM Sekolah & Cetak Rapor',
+    subtitle: 'Portal khusus di /school/',
+    demoIndex: 0,
+    formula: 'Manajemen Kelas · Guru · PDF A4',
     description:
-      'Aplikasi portal khusus sekolah berlangganan dengan pengaturan logo sekolah, kurikulum berjenjang, nilai siswa, dan cetak laporan PDF A4.',
+      'Portal terpadu untuk sekolah berlangganan mengelola data kelas, guru, standar KKM, kop surat resmi, dan laporan siswa.',
   },
 ];
 
@@ -194,8 +211,8 @@ const FAQ_ITEMS = [
     a: 'Saat anak masuk aplikasi, Kak Nara menyapa anak dengan namanya secara hangat terlebih dahulu (tidak langsung membombardir materi). Setelah anak siap, Kak Raka memandu pose jari 3D langkah demi langkah selaras antara gerakan tangan dan suara.',
   },
   {
-    q: 'Apakah Belajar 3D, Latihan, Progres, dan SIM Sekolah harus login akun dulu?',
-    a: 'Website Utama (/), menu Belajar 3D (/learn), dan menu Latihan (/practice) TERBUKA GRATIS UNTUK UMUM tanpa wajib login akun! Siapa pun bisa langsung mencoba gerakan tangan 3D dan soal latihan. Sementara itu, Progres & Profil (/profile) memerlukan akun hanya jika ingin menyimpan riwayat belajar ke cloud secara permanen, dan Portal SIM Sekolah (/school/) wajib login menggunakan akun sekolah berlangganan demi keamanan data guru, siswa, kop surat, serta rapor A4.',
+    q: 'Apa yang bisa dicoba gratis oleh umum vs apa yang dibuka untuk akun & sekolah berlangganan?',
+    a: 'Pengunjung umum di website ini bisa langsung mencoba Belajar 3D Dasar (/learn) dan Latihan Dasar (/practice) untuk pengetahuan dasar Jarimatika (Mengenal Angka 1–99, Penjumlahan Dasar, Pengurangan Dasar, dan Perkalian 6–10) tanpa perlu login. Sementara itu, kurikulum lengkap 5 jenjang (PAUD, SD, SMP, SMA, Umum), 28 Brankas AI, pelacakan Progres Cloud (/profile), dan Portal SIM Sekolah (/school/) dibuka khusus bagi pengguna berakun dan sekolah mitra berlangganan.',
   },
   {
     q: 'Apakah sekolah bisa mencoba dulu sebelum berlangganan?',
@@ -227,7 +244,6 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
   const [activeNav, setActiveNav] = useState<string>('top');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [lightboxItem, setLightboxItem] = useState<GalleryItem | null>(null);
-  const [showAllCurriculum, setShowAllCurriculum] = useState(true);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterStatus, setNewsletterStatus] = useState<string | null>(null);
   const [inquiryName, setInquiryName] = useState('');
@@ -520,16 +536,17 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               Jarimatika 3D &amp; Kak Nara AI
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-[#e5e5e5] sm:text-base">
-              Studio edukasi hitung jari interaktif untuk <b>PAUD, SD, SMP, SMA &amp; Umum</b> —
-              menyelaraskan gerakan tangan 3D presisi, suara tenang Kak Nara, dan 28 Brankas Pakar.
+              Studio edukasi hitung jari 3D interaktif — menyelaraskan gerakan tangan presisi dan
+              panduan suara hangat Kak Nara, mulai dari pengenalan dasar gratis untuk umum hingga
+              kurikulum lengkap akun &amp; sekolah.
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
               <Link to="/learn" className="onetel-btn-magenta px-6 py-3">
-                Mulai Belajar 3D Gratis
+                Mulai Belajar Dasar Gratis
               </Link>
               <Link to="/practice" className="onetel-btn px-6 py-3">
-                Coba Latihan Kuis
+                Coba Latihan Dasar
               </Link>
               <button
                 type="button"
@@ -571,10 +588,10 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             className="onetel-divider-card block bg-[#009988] px-6 py-10 text-center text-white"
           >
             <div className="onetel-icon-ring text-3xl">🧭</div>
-            <h2 className="text-2xl font-bold tracking-tight text-white">Mudah &amp; Tervalidasi</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-white">Dari Dasar hingga Lanjut</h2>
             <p className="mt-3 text-xs leading-relaxed text-white/95">
-              Klasifikasi jujur antara Jarimatika Kanonik, metode jari teruji, peraga Kurikulum
-              Merdeka, dan 28 Brankas AI.
+              Coba pengenalan angka, tambah, kurang, dan perkalian 6–10 secara gratis, atau buka
+              kurikulum lengkap di aplikasi akun.
             </p>
           </a>
 
@@ -727,8 +744,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               <div className="mt-6 space-y-3 text-xs">
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
-                    <span>Jarimatika Kanonik (PAUD–SD)</span>
-                    <span className="text-[#009988]">100%</span>
+                    <span>Pengenalan Dasar Jarimatika (Website Umum)</span>
+                    <span className="text-[#009988]">Gratis</span>
                   </div>
                   <div className="h-1 w-full bg-[#303030]">
                     <div className="h-1 w-full bg-[#009988]" />
@@ -736,7 +753,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 </div>
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
-                    <span>Metode Jari Teruji (Trigonometri &amp; Biner)</span>
+                    <span>Kurikulum Lengkap 5 Jenjang &amp; AI Tutor (Akun)</span>
                     <span className="text-[#ffa500]">100%</span>
                   </div>
                   <div className="h-1 w-full bg-[#303030]">
@@ -745,8 +762,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 </div>
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
-                    <span>SIM Sekolah Kop Surat, KKM &amp; Cetak A4</span>
-                    <span className="text-[#d54ab6]">100%</span>
+                    <span>SIM Sekolah Kop Surat, KKM &amp; Rapor A4 (/school/)</span>
+                    <span className="text-[#d54ab6]">Terpadu</span>
                   </div>
                   <div className="h-1 w-full bg-[#303030]">
                     <div className="h-1 w-full bg-[#d54ab6]" />
@@ -842,14 +859,13 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           </div>
         </div>
 
-        <div className="mt-8 text-center">
-          <button
-            type="button"
-            onClick={() => setShowAllCurriculum((v) => !v)}
-            className="onetel-btn px-7 py-3"
-          >
-            {showAllCurriculum ? 'Tutup Detail Kurikulum' : 'View More'}
-          </button>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link to="/learn" className="onetel-btn-magenta px-7 py-3">
+            Coba Pengenalan Dasar 3D →
+          </Link>
+          <Link to="/practice" className="onetel-btn px-7 py-3">
+            Latihan Dasar Umum
+          </Link>
         </div>
       </section>
 
@@ -926,113 +942,90 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* KURIKULUM PAUD - UMUM */}
-      {showAllCurriculum && (
-        <section id="kurikulum" className="mx-auto max-w-[1040px] px-4 py-12">
-          <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
-            <div>
-              <span className="inline-block rounded-full bg-[#009988]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5eead4]">
-                Kurikulum Merdeka · Fase Fondasi s.d. Fase F
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold text-white">
-                Cakupan Materi Tervalidasi dari PAUD hingga Umum
-              </h2>
-            </div>
-            <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
-              <span className="rounded-full bg-[#009988]/15 px-3 py-1 text-[#5eead4]">
-                ✋ Jarimatika Kanonik
-              </span>
-              <span className="rounded-full bg-[#ffa500]/15 px-3 py-1 text-[#ffd166]">
-                🌏 Metode Jari Teruji
-              </span>
-              <span className="rounded-full bg-[#d54ab6]/15 px-3 py-1 text-[#f3a6e1]">
-                📐 Visualisasi Kurikulum
-              </span>
-            </div>
+      {/* RINGKASAN EKOSISTEM UMUM vs AKUN vs SEKOLAH (Umum & Ringkas — Tanpa Detail Kurikulum) */}
+      <section id="kurikulum" className="mx-auto max-w-[1040px] px-4 py-12">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
+          <div>
+            <span className="inline-block rounded-full bg-[#009988]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5eead4]">
+              Untuk Umum, Pelajar &amp; Sekolah
+            </span>
+            <h2 className="mt-3 text-3xl font-extrabold text-white">
+              Gambaran Ekosistem Jarimatika 3D
+            </h2>
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#a8a8a8] sm:text-sm">
+              Website ini menampilkan pengenalan dasar yang bisa langsung dicoba siapa saja.
+              Kurikulum lengkap lintas jenjang pendidikan serta fitur manajemen sekolah tersedia
+              di dalam akun pengguna &amp; sekolah berlangganan.
+            </p>
           </div>
+          <Link to="/auth?mode=signup" className="onetel-btn-magenta px-5 py-2.5">
+            Daftar / Masuk Akun →
+          </Link>
+        </div>
 
-          <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {LEVELS.map((lvl) => (
-              <div key={lvl.id} className="onetel-card p-6 transition hover:border-[#009988]/50">
+        <div className="mt-6 grid gap-5 md:grid-cols-3">
+          {GENERAL_AUDIENCE_CARDS.map((card) => (
+            <div key={card.id} className="onetel-card flex flex-col justify-between p-6">
+              <div>
                 <div className="flex items-center gap-3">
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
-                    {lvl.emoji}
+                    {card.emoji}
                   </span>
                   <div>
-                    <h3 className="text-base font-bold text-white">{lvl.name}</h3>
-                    <p className="text-xs text-[#9e9e9e]">
-                      {lvl.grade} · {lvl.fase}
-                    </p>
+                    <h3 className="text-base font-bold text-white">{card.title}</h3>
+                    <p className="text-xs text-[#5eead4]">{card.badge}</p>
                   </div>
                 </div>
-                <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">{lvl.description}</p>
-                <div className="mt-4 space-y-1.5">
-                  {lvl.operations.map((op) => {
-                    const val = getOperationValidation(op.id, op.templateKind);
-                    return (
-                      <div
-                        key={op.id}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-3 py-2 text-xs"
-                      >
-                        <span className="font-medium text-white">
-                          {op.symbol} {op.label}
-                        </span>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                            val.tag === 'jarimatika_kanonik'
-                              ? 'bg-[#009988]/20 text-[#5eead4]'
-                              : val.tag === 'metode_jari_teruji'
-                                ? 'bg-[#ffa500]/20 text-[#ffd166]'
-                                : 'bg-[#d54ab6]/20 text-[#f3a6e1]'
-                          }`}
-                        >
-                          {val.tag === 'jarimatika_kanonik'
-                            ? 'Jarimatika'
-                            : val.tag === 'metode_jari_teruji'
-                              ? 'Jari Teruji'
-                              : 'Peraga 3D'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <p className="mt-3 text-xs leading-relaxed text-[#b8b8b8]">{card.summary}</p>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+              <div className="mt-5 border-t border-white/[0.06] pt-3.5">
+                {card.ctaTo.startsWith('#') ? (
+                  <a
+                    href={card.ctaTo}
+                    onClick={() => handleNavClick('harga')}
+                    className="text-xs font-semibold text-[#ffa500] hover:underline"
+                  >
+                    {card.ctaLabel}
+                  </a>
+                ) : (
+                  <Link
+                    to={card.ctaTo}
+                    className="text-xs font-semibold text-[#ffa500] hover:underline"
+                  >
+                    {card.ctaLabel}
+                  </Link>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
-      {/* 28 BRANKAS PAKAR */}
+      {/* HIGHLIGHT EKOSISTEM AI & METODE TERVALIDASI */}
       <section id="brankas" className="mx-auto max-w-[1040px] px-4 py-10">
         <div className="onetel-card border-l-4 border-l-[#ffa500] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <span className="inline-block rounded-full bg-[#c14000]/25 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ffb38a]">
-                💎 28 Brankas Pengetahuan Pakar &amp; Parser KABATAKU
+                💎 Ekosistem Aplikasi Penuh &amp; Portal Sekolah
               </span>
               <h2 className="mt-3 text-2xl font-extrabold text-white">
-                Dari Perkalian 21–100, Chisanbop, Trachtenberg, hingga Akar Kubik
+                Siap Melangkah dari Pengenalan Dasar ke Kurikulum Lengkap?
               </h2>
-              <p className="mt-1.5 max-w-2xl text-xs text-[#a8a8a8] sm:text-sm">
-                Seluruh rumus diaudit secara matematis. Siswa bisa mengetik soal campuran apa pun
-                (misalnya <code className="text-[#ffa500]">-74 + 23 × 4/5</code> atau{' '}
-                <code className="text-[#ffa500]">456 × 258</code>) dan AI Tutor menjelaskan langkah
-                demi langkah.
+              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#a8a8a8] sm:text-sm">
+                Coba materi dasar Jarimatika secara gratis sekarang, atau masuk / berlangganan
+                untuk membuka seluruh materi berjenjang, AI Tutor interaktif, riwayat nilai
+                cloud, dan portal administrasi sekolah.
               </p>
             </div>
-            <Link to="/learn" className="onetel-btn-magenta px-5 py-3">
-              Coba Tanya AI di Belajar 3D →
-            </Link>
-          </div>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {TREASURE_VAULT_KNOWLEDGE.slice(0, 8).map((v) => (
-              <div key={v.slug} className="rounded-xl bg-white/[0.03] p-3.5 text-xs">
-                <p className="font-semibold text-[#ffa500]">{v.title}</p>
-                <p className="mt-1.5 font-mono text-[11px] text-[#5eead4]">
-                  {v.formula_notation || v.sample_question}
-                </p>
-              </div>
-            ))}
+            <div className="flex flex-wrap gap-2.5">
+              <Link to="/learn" className="onetel-btn px-5 py-3">
+                Coba Belajar Dasar
+              </Link>
+              <Link to="/auth?mode=signup" className="onetel-btn-magenta px-5 py-3">
+                Daftar / Masuk Akun →
+              </Link>
+            </div>
           </div>
         </div>
       </section>

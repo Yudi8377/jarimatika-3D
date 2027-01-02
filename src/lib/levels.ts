@@ -606,6 +606,51 @@ export function getLevel(id: string): LevelDef | undefined {
   return LEVELS.find((l) => l.id === id);
 }
 
+/**
+ * Curated basic Jarimatika showcase for the public website (/learn & /practice without login).
+ * Full grade-level curricula (PAUD, SD, SMP, SMA, Umum) and advanced operations are unlocked inside signed-in/school accounts.
+ */
+export const PUBLIC_BASIC_OPERATIONS: OperationDef[] = [
+  {
+    id: 'counting',
+    label: 'Mengenal Angka 1–99',
+    symbol: '🔢',
+    fase: 'Dasar Umum',
+    category: 'Bilangan',
+    hint: 'Tangan kanan untuk satuan 1–9 (jempol = 5), tangan kiri untuk puluhan 10–90 (jempol = 50).',
+    range: { a: [1, 99], b: [0, 0] },
+  },
+  {
+    id: 'addition',
+    label: 'Penjumlahan Dasar',
+    symbol: '+',
+    fase: 'Dasar Umum',
+    category: 'Bilangan',
+    hint: 'Penjumlahan dua bilangan dasar dengan formasi jari Jarimatika.',
+    range: { a: [3, 25], b: [2, 20] },
+    filter: (a, b) => a + b <= 45,
+  },
+  {
+    id: 'subtraction',
+    label: 'Pengurangan Dasar',
+    symbol: '−',
+    fase: 'Dasar Umum',
+    category: 'Bilangan',
+    hint: 'Pengurangan dasar dengan menutup jari satuan maupun puluhan.',
+    range: { a: [8, 35], b: [2, 18] },
+    filter: (a, b) => a - b >= 0,
+  },
+  {
+    id: 'multiplication',
+    label: 'Perkalian 6–10',
+    symbol: '×',
+    fase: 'Dasar Umum',
+    category: 'Bilangan',
+    hint: 'Trik jari Jarimatika Indonesia untuk perkalian angka 6 sampai 10.',
+    range: { a: [6, 10], b: [6, 10] },
+  },
+];
+
 export function getOperation(
   levelId: string,
   opId: Operation,

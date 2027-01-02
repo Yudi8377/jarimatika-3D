@@ -124,11 +124,12 @@ export function Profile() {
             Progres Latihan Lokal &amp; Akun Belajar
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#b8b8b8]">
-            Anda dapat belajar di <b className="text-white">Belajar 3D</b> dan mengerjakan soal di{' '}
-            <b className="text-white">Latihan</b> tanpa login. Namun,{' '}
-            <strong className="text-white">Progres &amp; Profil Cloud</strong> memerlukan akun agar
-            riwayat nilai tersimpan permanen lintas perangkat, bisa dipantau orang tua/guru, dan
-            terhubung dengan kelas sekolah.
+            Anda dapat mencoba pengenalan dasar di <b className="text-white">Belajar 3D</b> dan
+            mengerjakan soal di <b className="text-white">Latihan Dasar</b> tanpa login. Namun,{' '}
+            <strong className="text-white">Progres &amp; Profil Cloud</strong> serta kurikulum
+            lengkap 5 jenjang (PAUD–SD–SMP–SMA–Umum) memerlukan akun agar riwayat nilai tersimpan
+            permanen lintas perangkat, bisa dipantau orang tua/guru, dan terhubung dengan kelas
+            sekolah.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">

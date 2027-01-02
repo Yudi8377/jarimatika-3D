@@ -170,13 +170,13 @@ export function Home() {
               Masuk / Daftar Akun
             </Link>
             <Link to="/learn" className="onetel-btn px-6 py-3">
-              Langsung Belajar 3D (Gratis)
+              Coba Belajar Dasar (Gratis)
             </Link>
             <Link
               to="/practice"
               className="rounded-full bg-white/[0.06] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#009988]"
             >
-              Langsung Latihan Kuis →
+              Coba Latihan Dasar →
             </Link>
           </div>
         </div>
