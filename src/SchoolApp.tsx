@@ -304,7 +304,7 @@ export default function SchoolApp() {
 
         <main className="mx-auto grid max-w-5xl gap-8 px-4 py-12 lg:grid-cols-5 lg:items-start">
           <div className="space-y-5 lg:col-span-2">
-            <span className="inline-flex items-center gap-2 bg-[#009988] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#009988]/20 px-3.5 py-1 text-[11px] font-semibold tracking-wider text-[#5eead4]">
               🔐 Portal Sekolah Terpisah · Langganan Institusi
             </span>
             <h1 className="text-3xl font-extrabold leading-tight text-white">
@@ -328,7 +328,7 @@ export default function SchoolApp() {
           </div>
 
           <div className="onetel-card border-t-4 border-t-[#009988] p-6 sm:p-8 lg:col-span-3">
-            <div className="mb-5 flex gap-2 border border-[#303030] bg-[#141414] p-1">
+            <div className="mb-5 flex gap-1.5 rounded-full bg-white/[0.04] p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -336,7 +336,7 @@ export default function SchoolApp() {
                   setErr(null);
                   setMsg(null);
                 }}
-                className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition ${
+                className={`flex-1 rounded-full py-2.5 text-xs font-semibold transition ${
                   authTab === 'login' ? 'bg-[#009988] text-white' : 'text-[#9e9e9e] hover:text-white'
                 }`}
               >
@@ -349,7 +349,7 @@ export default function SchoolApp() {
                   setErr(null);
                   setMsg(null);
                 }}
-                className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition ${
+                className={`flex-1 rounded-full py-2.5 text-xs font-semibold transition ${
                   authTab === 'register' ? 'bg-[#d54ab6] text-white' : 'text-[#9e9e9e] hover:text-white'
                 }`}
               >

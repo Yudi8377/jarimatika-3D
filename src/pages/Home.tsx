@@ -152,62 +152,57 @@ export function Home() {
 
   return (
     <div className="min-h-screen bg-[#101010] text-[#b8b8b8]">
-      {/* ONETEL ATMOSPHERIC LOGGED-IN HERO BANNER */}
+      {/* SLEEK ONETEL LOGGED-IN HERO WITH INTEGRATED KAK NARA GREETING (ZERO STIFF BOXES) */}
       <section
-        className="relative flex min-h-[380px] items-center py-16 md:min-h-[420px] md:pb-24"
+        className="relative -mt-16 flex min-h-[430px] items-center pt-28 pb-24 md:min-h-[470px]"
         style={{
-          backgroundImage: `linear-gradient(180deg, rgba(16, 16, 16, 0.58) 0%, rgba(16, 16, 16, 0.50) 50%, rgba(16, 16, 16, 0.90) 100%), url('${baseUrl}images/onetel-hero-bg.jpg')`,
+          backgroundImage: `linear-gradient(180deg, rgba(16, 16, 16, 0.56) 0%, rgba(16, 16, 16, 0.46) 45%, rgba(16, 16, 16, 0.94) 100%), url('${baseUrl}images/onetel-hero-bg.jpg')`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
         }}
       >
         <div className="mx-auto w-full max-w-[1040px] px-4">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-l-[6px] border-l-[#d54ab6] bg-[#191919]/95 px-5 py-4">
-            <div className="flex items-start gap-3">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#009988] text-xl text-white">
-                🌿
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-extrabold text-white">
-                    Halo{userName ? ` ${userName}` : ''}! Kak Nara Menyapa Dulu 👋
-                  </span>
-                  <span className="border border-[#303030] bg-[#252525] px-2 py-0.5 text-[10px] font-bold uppercase text-[#ffa500]">
-                    {activeRoleMeta.label} · {activeLevel.name}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#d4d4d4]">
-                  {voiceState.playing && voiceState.activeClause
-                    ? `“${voiceState.activeClause}”`
-                    : `Aku Kak Nara, teman belajarmu di Jarimatika 3D. Kita sapaan dulu dengan tenang sebelum masuk ke pelajaran atau latihan hari ini ya!`}
-                </p>
-              </div>
+          <div className="max-w-2xl">
+            {/* Soft Flowing Voice Whisper Pill */}
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-3.5 py-1.5 text-xs text-neutral-200 backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-[#009988]" />
+              <span>
+                Kak Nara · {activeRoleMeta.label.split(' / ')[0]} · {activeLevel.name}
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+
+            <h1 className="mt-4 text-3xl font-extrabold leading-[1.16] tracking-tight text-white sm:text-5xl">
+              Halo{userName ? `, ${userName}` : ''}.
+              <span className="mt-1 block text-2xl font-semibold text-[#ffa500] sm:text-3xl">
+                Siap berlatih pelan &amp; tenang hari ini?
+              </span>
+            </h1>
+
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-neutral-200 sm:text-base">
+              {voiceState.playing && voiceState.activeClause
+                ? `🌿 “${voiceState.activeClause}”`
+                : 'Aku Kak Nara, teman belajarmu di Jarimatika 3D. Mari nikmati gerakan tangan 3D langkah demi langkah bersama Kak Raka — dari berhitung dasar hingga kalkulus.'}
+            </p>
+
+            {/* Airy Rounded Pill CTAs */}
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link to="/learn" className="onetel-btn-magenta px-7 py-3">
+                Mulai Belajar →
+              </Link>
               <button
                 type="button"
                 onClick={playWelcomeVoice}
-                className="onetel-btn px-4 py-2"
+                className="onetel-btn px-6 py-3"
               >
-                {voiceState.playing ? '⏹️ Hentikan Sapaan' : '🎙️ Dengar Sapaan'}
+                {voiceState.playing ? '⏹️ Hentikan Sapaan' : '🎙️ Dengar Sapaan Kak Nara'}
               </button>
-              <Link to="/learn" className="onetel-btn-magenta px-4 py-2">
-                Mulai Belajar →
+              <Link
+                to="/practice"
+                className="px-4 py-2.5 text-xs font-semibold text-neutral-300 transition hover:text-[#ffa500]"
+              >
+                Mode Latihan →
               </Link>
             </div>
-          </div>
-
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#ffa500]">
-              Kurikulum Merdeka · Multi-Agen AI
-            </p>
-            <h1 className="mt-2 text-3xl font-extrabold leading-tight text-white sm:text-5xl">
-              Jarimatika 3D — Belajar Pelan, Tenang, &amp; Seru!
-            </h1>
-            <p className="mt-3 text-sm leading-relaxed text-[#e5e5e5]">
-              Dipandu <b>Kak Nara</b> &amp; <b>Kak Raka</b> dengan Tangan 3D interaktif dari berhitung
-              PAUD, perkalian 6–100, aljabar SMP, hingga trigonometri 5 jari &amp; kalkulus SMA.
-            </p>
           </div>
         </div>
       </section>
@@ -265,9 +260,9 @@ export function Home() {
       </section>
 
       <div className="mx-auto max-w-[1040px] px-4 py-12">
-        {/* ONETEL 50/50 #191919 STUDIO PREVIEW */}
-        <section className="grid overflow-hidden border-2 border-[#303030] bg-[#191919] md:grid-cols-2">
-          <div className="h-72 bg-[#0b0b0b] md:h-80">
+        {/* SLEEK 50/50 #171717 STUDIO PREVIEW */}
+        <section className="onetel-card grid overflow-hidden md:grid-cols-2">
+          <div className="h-72 bg-[#0d0d0d] md:h-80">
             <Scene3D
               left={multiplyToFingers(7)}
               right={multiplyToFingers(8)}
@@ -332,16 +327,16 @@ export function Home() {
           role="button"
           tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && setUpdaterOpen(true)}
-          className="card-hover glass cursor-pointer rounded-2xl border-cyan-400/35 bg-cyan-500/10 p-4"
+          className="onetel-card card-hover cursor-pointer border-[#009988]/30 bg-[#009988]/[0.07] p-5"
         >
           <div className="flex items-center justify-between">
             <span className="text-2xl">🔄</span>
-            <span className="rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-200">
+            <span className="rounded-full bg-[#009988]/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#5eead4]">
               Agen 5
             </span>
           </div>
-          <h3 className="mt-2 text-sm font-bold text-white">Update Kurikulum AI</h3>
-          <p className="mt-1 text-xs leading-relaxed text-cyan-100/80">
+          <h3 className="mt-2.5 text-sm font-bold text-white">Update Kurikulum AI</h3>
+          <p className="mt-1 text-xs leading-relaxed text-[#a8a8a8]">
             Tambahkan operasi terbaru seperti sudut radian, limit kalkulus, faktorial, &amp; barisan.
           </p>
         </div>
@@ -352,14 +347,14 @@ export function Home() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold text-white">Pilih Jenjang Belajarmu</h2>
-            <p className="mt-1 text-slate-400">
+            <p className="mt-1 text-sm text-[#9e9e9e]">
               Disesuaikan dengan Kurikulum Merdeka (Fase Fondasi hingga Fase F) dan Umum.
             </p>
           </div>
           {canUpdateCurriculum && (
             <button
               onClick={() => setUpdaterOpen(true)}
-              className="rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              className="rounded-full bg-[#009988]/15 px-4 py-2 text-xs font-semibold text-[#5eead4] transition hover:bg-[#009988]/25"
             >
               🔄 Tambah Materi Kurikulum Terbaru
             </button>
@@ -373,19 +368,21 @@ export function Home() {
               .map(moduleToOperationDef);
             const allOps = [...lvl.operations, ...extraOps];
             return (
-              <div key={lvl.id} className="card-hover glass rounded-2xl border-white/10 p-5">
+              <div key={lvl.id} className="onetel-card card-hover p-5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
-                    <span className="text-3xl">{lvl.emoji}</span>
+                    <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
+                      {lvl.emoji}
+                    </span>
                     <div>
                       <h3 className="font-bold text-white">{lvl.name}</h3>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-[#9e9e9e]">
                         {lvl.grade} · {lvl.fase}
                       </p>
                     </div>
                   </div>
                 </div>
-                <p className="mt-3 text-sm text-slate-300">{lvl.description}</p>
+                <p className="mt-3 text-xs leading-relaxed text-[#b8b8b8]">{lvl.description}</p>
                 <div className="mt-4 flex flex-wrap gap-1.5">
                   {allOps.map((op) => {
                     const meta = getOperationValidation(op.id, op.templateKind);
@@ -401,10 +398,10 @@ export function Home() {
                         to="/learn"
                         onClick={() => start(lvl.id, op.id)}
                         title={`${meta.badge} — ${meta.reference}`}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${
                           op.addedByAgent
-                            ? 'border border-cyan-400/30 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/30'
-                            : 'bg-white/5 text-slate-200 hover:bg-brand-500/30'
+                            ? 'bg-[#009988]/15 text-[#5eead4] hover:bg-[#009988]/30'
+                            : 'bg-white/[0.05] text-[#d4d4d4] hover:bg-[#d54ab6]/25 hover:text-white'
                         }`}
                       >
                         <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
@@ -423,13 +420,13 @@ export function Home() {
       <section className="mt-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="inline-block rounded-full bg-cyan-500/15 px-3 py-1 text-xs font-semibold text-cyan-200">
+            <span className="inline-block rounded-full bg-[#009988]/15 px-3 py-1 text-xs font-semibold text-[#5eead4]">
               Hak &amp; Peran Pengguna Aplikasi Belajar
             </span>
             <h2 className="mt-2 text-2xl font-bold text-white">
               Akun Sekolah vs User Personal &amp; Hak Akses Jenjang
             </h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-400">
+            <p className="mt-1 max-w-2xl text-sm text-[#9e9e9e]">
               Status akun Anda saat ini:{' '}
               <b className="text-white">
                 {profile?.account_type === 'school' ? '🏫 Akun Sekolah' : '👤 User Personal'}
@@ -440,7 +437,7 @@ export function Home() {
           </div>
           <Link
             to="/profile"
-            className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+            className="rounded-full bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#d4d4d4] transition hover:bg-white/[0.12] hover:text-white"
           >
             ⚙️ Atur Profil &amp; Sandi →
           </Link>
@@ -454,8 +451,8 @@ export function Home() {
             return (
               <div
                 key={cat.type}
-                className={`glass rounded-2xl p-5 ${
-                  isCurrentCat ? 'border-cyan-400/50 bg-cyan-500/5 ring-1 ring-cyan-400/30' : ''
+                className={`onetel-card p-6 ${
+                  isCurrentCat ? 'border-[#009988]/50 ring-1 ring-[#009988]/25' : ''
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -463,20 +460,20 @@ export function Home() {
                     {cat.emoji} {cat.title}
                   </h3>
                   {isCurrentCat && (
-                    <span className="rounded-full bg-cyan-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-950">
+                    <span className="rounded-full bg-[#009988] px-3 py-0.5 text-[10px] font-bold text-white">
                       Akun Aktif Anda
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-slate-300">{cat.subtitle}</p>
+                <p className="mt-1 text-xs text-[#9e9e9e]">{cat.subtitle}</p>
                 <div className="mt-4 space-y-2.5">
                   {cat.roles.map((r) => (
                     <div
                       key={r.id}
-                      className={`rounded-xl border p-3 ${
+                      className={`rounded-xl p-3.5 ${
                         profile?.role === r.id && isCurrentCat
-                          ? 'border-brand-400/60 bg-brand-500/15'
-                          : 'border-white/10 bg-slate-900/50'
+                          ? 'border border-[#d54ab6]/40 bg-[#d54ab6]/10'
+                          : 'bg-white/[0.03]'
                       }`}
                     >
                       <div className="flex items-center justify-between text-sm font-bold text-white">
@@ -505,14 +502,14 @@ export function Home() {
         </div>
 
         {/* Matriks Hak Akses per Jenjang Pendidikan */}
-        <div className="glass mt-6 overflow-x-auto rounded-2xl">
-          <div className="border-b border-white/10 px-5 py-3.5">
+        <div className="onetel-card mt-6 overflow-x-auto">
+          <div className="border-b border-white/[0.06] px-5 py-3.5">
             <h3 className="text-sm font-bold text-white">
               Matriks Hak Akses Materi, Suara AI &amp; Keamanan Berdasarkan Jenjang Pendidikan
             </h3>
           </div>
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/10 text-slate-400">
+            <thead className="border-b border-white/[0.06] text-[#9e9e9e]">
               <tr>
                 <th className="px-4 py-3">Jenjang &amp; Fase</th>
                 <th className="px-4 py-3">Peran Utama</th>
@@ -522,30 +519,32 @@ export function Home() {
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-white/[0.04]">
               {EDUCATION_ACCESS_MATRIX.map((row) => (
                 <tr
                   key={row.levelId}
-                  className={activeLevelId === row.levelId ? 'bg-brand-500/10' : 'hover:bg-white/5'}
+                  className={
+                    activeLevelId === row.levelId ? 'bg-[#009988]/[0.08]' : 'hover:bg-white/[0.03]'
+                  }
                 >
                   <td className="px-4 py-3">
                     <div className="font-bold text-white">{row.levelName}</div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-[#9e9e9e]">
                       {row.fase} · {row.ageRange}
                     </div>
                   </td>
-                  <td className="px-4 py-3 font-medium text-cyan-200">{row.primaryRole}</td>
-                  <td className="px-4 py-3 text-slate-200">{row.unlockedOps}</td>
-                  <td className="px-4 py-3 text-slate-300">{row.voiceStyle}</td>
+                  <td className="px-4 py-3 font-medium text-[#5eead4]">{row.primaryRole}</td>
+                  <td className="px-4 py-3 text-[#d4d4d4]">{row.unlockedOps}</td>
+                  <td className="px-4 py-3 text-[#b8b8b8]">{row.voiceStyle}</td>
                   <td className="px-4 py-3">
-                    <div className="text-slate-200">{row.accessScope}</div>
-                    <div className="text-[11px] text-emerald-300">{row.canUseCloudAI}</div>
+                    <div className="text-[#d4d4d4]">{row.accessScope}</div>
+                    <div className="text-[11px] text-[#5eead4]">{row.canUseCloudAI}</div>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Link
                       to="/learn"
                       onClick={() => setLevel(row.levelId)}
-                      className="inline-block rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-500"
+                      className="inline-block rounded-full bg-white/[0.07] px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-[#009988]"
                     >
                       Masuk Jenjang
                     </Link>
@@ -561,20 +560,20 @@ export function Home() {
       <section className="mt-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="inline-block rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200">
+            <span className="inline-block rounded-full bg-[#ffa500]/15 px-3 py-1 text-xs font-semibold text-[#ffd166]">
               Paket Berlangganan Resmi · PPN 11% Transparan
             </span>
             <h2 className="mt-2 text-2xl font-bold text-white">
               Harga Sesuai Jenjang Pendidikan (Personal &amp; Sekolah)
             </h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-400">
+            <p className="mt-1 max-w-2xl text-sm text-[#9e9e9e]">
               Dukung pembayaran fleksibel via Bank BCA, SeaBank, GoPay/QRIS Merchant, serta termin
               DP 50% (dana BOS) khusus sekolah.
             </p>
           </div>
           <button
             onClick={() => setCheckoutOpen(true)}
-            className="rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 px-5 py-2.5 text-sm font-black text-slate-950 shadow-soft transition hover:brightness-110"
+            className="onetel-btn-magenta px-5 py-2.5"
           >
             💳 Pilih Paket &amp; Bayar →
           </button>
@@ -585,33 +584,30 @@ export function Home() {
             .filter((p) => p.monthly_idr > 0)
             .slice(0, 8)
             .map((plan) => (
-              <div
-                key={plan.code}
-                className="glass flex flex-col justify-between rounded-2xl border-white/10 p-4"
-              >
+              <div key={plan.code} className="onetel-card flex flex-col justify-between p-5">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-300">
+                    <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[#5eead4]">
                       {plan.account_type === 'school' ? '🏫 Sekolah' : '👤 Personal'} ·{' '}
                       {plan.education_level}
                     </span>
                   </div>
-                  <h3 className="mt-2 text-base font-bold text-white">{plan.name}</h3>
-                  <p className="mt-1 text-lg font-black text-emerald-400">
+                  <h3 className="mt-2.5 text-base font-bold text-white">{plan.name}</h3>
+                  <p className="mt-1 text-lg font-black text-[#ffa500]">
                     {plan.code === 'school_flat'
                       ? `Rp ${plan.per_seat_annual_idr.toLocaleString('id-ID')}/thn`
                       : plan.account_type === 'school'
                         ? `Rp ${plan.per_seat_annual_idr.toLocaleString('id-ID')}/kursi/thn`
                         : `Rp ${plan.monthly_idr.toLocaleString('id-ID')}/bln`}
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-[#9e9e9e]">
                     {plan.code === 'school_flat'
                       ? '150 Siswa + 10 Guru • Bisa DP 50%'
                       : plan.account_type === 'school'
                         ? `Min. ${plan.min_seats} kursi • Bisa DP 50%`
                         : `Tahunan: Rp ${plan.annual_idr.toLocaleString('id-ID')}`}
                   </p>
-                  <ul className="mt-3 space-y-1 text-xs text-slate-300">
+                  <ul className="mt-3 space-y-1 text-xs text-[#d4d4d4]">
                     {plan.features.slice(0, 2).map((f) => (
                       <li key={f}>✓ {f}</li>
                     ))}
@@ -619,7 +615,7 @@ export function Home() {
                 </div>
                 <button
                   onClick={() => setCheckoutOpen(true)}
-                  className="mt-4 w-full rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-bold text-white transition hover:bg-brand-500/30"
+                  className="onetel-btn mt-4 w-full py-2 text-center"
                 >
                   Pilih Paket Ini
                 </button>
@@ -656,15 +652,15 @@ function AgentCard({
   body: string;
 }) {
   return (
-    <div className="glass rounded-2xl border-white/10 p-4">
+    <div className="onetel-card p-5">
       <div className="flex items-center justify-between">
         <span className="text-2xl">{emoji}</span>
-        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+        <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#b8b8b8]">
           {badge}
         </span>
       </div>
-      <h3 className="mt-2 text-sm font-bold text-white">{title}</h3>
-      <p className="mt-1 text-xs leading-relaxed text-slate-300">{body}</p>
+      <h3 className="mt-2.5 text-sm font-bold text-white">{title}</h3>
+      <p className="mt-1 text-xs leading-relaxed text-[#a8a8a8]">{body}</p>
     </div>
   );
 }

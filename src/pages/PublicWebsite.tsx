@@ -337,8 +337,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               </span>
             </a>
 
-            {/* Clean Onetel Uppercase Links */}
-            <nav className="hidden items-center text-[12px] font-medium tracking-wider lg:flex">
+            {/* Clean Onetel Uppercase Links (Non-boxy airy spacing) */}
+            <nav className="hidden items-center gap-1 text-[12px] font-medium tracking-wider lg:flex">
               {navItems.map((item) => {
                 const isActive = activeNav === item.id;
                 return (
@@ -346,10 +346,10 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     key={item.id}
                     href={`#${item.id}`}
                     onClick={() => handleNavClick(item.id)}
-                    className={`px-3 py-3 transition ${
+                    className={`rounded-full px-3.5 py-2 transition ${
                       isActive
-                        ? 'bg-[#333333] text-[#ffa500]'
-                        : 'text-[#f2f2f2] hover:text-[#ffa500]'
+                        ? 'bg-white/[0.08] text-[#ffa500]'
+                        : 'text-[#f2f2f2] hover:bg-white/[0.04] hover:text-[#ffa500]'
                     }`}
                   >
                     {item.label}
@@ -358,13 +358,13 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               })}
               <a
                 href={`${baseUrl}school/`}
-                className="px-3 py-3 font-bold text-[#5eead4] transition hover:text-[#ffa500]"
+                className="rounded-full px-3.5 py-2 font-semibold text-[#5eead4] transition hover:bg-white/[0.05] hover:text-white"
               >
                 SIM SEKOLAH
               </a>
               <Link
                 to="/auth"
-                className="ml-1 border border-white/60 px-3.5 py-1.5 font-bold text-white transition hover:border-transparent hover:bg-[#009988]"
+                className="ml-2 rounded-full bg-white/[0.08] px-4 py-2 font-semibold text-white transition hover:bg-[#009988]"
               >
                 MASUK
               </Link>
@@ -521,40 +521,40 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* ONETEL #about 50/50 SPLIT STUDIO BLOCK (#191919): Interactive Live 3D Hands + Editorial Story & Progress Bars */}
+      {/* ONETEL #about 50/50 SPLIT STUDIO BLOCK (#171717): Interactive Live 3D Hands + Editorial Story & Progress Bars */}
       <section id="studio3d" className="mx-auto max-w-[1040px] px-4 pt-12 pb-12">
-        <div className="grid overflow-hidden bg-[#191919] lg:grid-cols-2">
-          {/* Left 50%: Zero-Padding Interactive 3D Stage / Studio Photo Switch */}
-          <div className="flex flex-col bg-[#141414]">
-            <div className="flex items-center justify-between border-b border-[#2a2a2a] px-4 py-2.5 text-[11px]">
-              <div className="flex gap-2 font-bold uppercase tracking-wider">
+        <div className="onetel-card grid overflow-hidden lg:grid-cols-2">
+          {/* Left 50%: Interactive 3D Stage / Studio Photo Switch */}
+          <div className="flex flex-col bg-[#121212]">
+            <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3 text-[11px]">
+              <div className="flex gap-1.5 font-semibold">
                 <button
                   type="button"
                   onClick={() => setStudioTab('3d')}
-                  className={`px-2.5 py-1 transition ${
+                  className={`rounded-full px-3 py-1 transition ${
                     studioTab === '3d' ? 'bg-[#009988] text-white' : 'text-[#9e9e9e] hover:text-white'
                   }`}
                 >
-                  🖐️ Simulasi 3D Live
+                  Simulasi 3D
                 </button>
                 <button
                   type="button"
                   onClick={() => setStudioTab('photo')}
-                  className={`px-2.5 py-1 transition ${
+                  className={`rounded-full px-3 py-1 transition ${
                     studioTab === 'photo'
                       ? 'bg-[#d54ab6] text-white'
                       : 'text-[#9e9e9e] hover:text-white'
                   }`}
                 >
-                  📷 Foto Studio
+                  Foto Studio
                 </button>
               </div>
-              <span className="font-bold text-[#ffa500]">{demo.title}</span>
+              <span className="font-semibold text-[#ffa500]">{demo.title}</span>
             </div>
 
             {studioTab === '3d' ? (
-              <div className="flex flex-1 flex-col justify-between p-4">
-                <div className="h-72 overflow-hidden border border-[#2c2c2c] bg-[#0b0b0b]">
+              <div className="flex flex-1 flex-col justify-between p-5">
+                <div className="h-72 overflow-hidden rounded-xl bg-[#0a0a0a]">
                   <Scene3D
                     left={demo.customLeft ?? activeStep.left}
                     right={demo.customRight ?? activeStep.right}
@@ -566,7 +566,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     rightHighlight={activeStep.highlight === 'right' || activeStep.highlight === 'both'}
                   />
                 </div>
-                <p className="mt-3 border-l-4 border-[#ffa500] bg-[#1c1c1c] px-3 py-2 text-xs text-white">
+                <p className="mt-3 rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-xs text-white">
                   💡{' '}
                   {activeStepIdx === demoSolution.steps.length - 1
                     ? demo.caption
@@ -581,17 +581,17 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                         setActiveDemoIdx(idx);
                         setStepIdx(null);
                       }}
-                      className={`px-2.5 py-1 text-[11px] font-bold transition ${
+                      className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
                         idx === activeDemoIdx
                           ? 'bg-[#009988] text-white'
-                          : 'border border-[#303030] bg-[#202020] text-[#b8b8b8] hover:text-white'
+                          : 'bg-white/[0.05] text-[#b8b8b8] hover:bg-white/[0.1] hover:text-white'
                       }`}
                     >
                       {item.title}
                     </button>
                   ))}
                 </div>
-                <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#9e9e9e]">
+                <div className="mt-3 flex items-center justify-between text-[11px] text-[#9e9e9e]">
                   <span>
                     Langkah {activeStepIdx + 1}/{demoSolution.steps.length}
                   </span>
@@ -600,7 +600,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                       type="button"
                       onClick={() => setStepIdx(Math.max(0, activeStepIdx - 1))}
                       disabled={activeStepIdx === 0}
-                      className="border border-[#303030] bg-[#202020] px-2.5 py-1 font-bold text-white hover:bg-[#009988] disabled:opacity-40"
+                      className="rounded-full bg-white/[0.07] px-3 py-1 font-medium text-white hover:bg-[#009988] disabled:opacity-40"
                     >
                       ← Langkah
                     </button>
@@ -610,7 +610,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                         setStepIdx(Math.min(demoSolution.steps.length - 1, activeStepIdx + 1))
                       }
                       disabled={activeStepIdx >= demoSolution.steps.length - 1}
-                      className="border border-[#303030] bg-[#202020] px-2.5 py-1 font-bold text-white hover:bg-[#009988] disabled:opacity-40"
+                      className="rounded-full bg-white/[0.07] px-3 py-1 font-medium text-white hover:bg-[#009988] disabled:opacity-40"
                     >
                       Langkah →
                     </button>
@@ -708,66 +708,65 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           </p>
         </div>
 
-        {/* Row 1: 3 Cards (col-md-4 zero-gap) */}
-        <div className="mt-8 grid gap-[2px] bg-[#101010] md:grid-cols-3">
-          {GALLERY_SHOWCASE.filter((g) => g.row === 'top').map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setLightboxItem(item)}
-              className="group flex min-h-[210px] flex-col justify-between bg-[#191919] p-6 text-left transition hover:bg-[#242424]"
-            >
-              <div className="flex items-center justify-between">
-                <span
-                  className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white"
-                  style={{ backgroundColor: item.accent }}
-                >
-                  {item.tag}
-                </span>
-                <span className="text-[11px] font-bold text-[#8e8e8e] group-hover:text-[#ffa500]">
-                  LIGHTBOX 3D ↗
-                </span>
-              </div>
-              <div className="my-4">
-                <h3 className="text-lg font-extrabold text-white group-hover:text-[#ffa500]">
-                  {item.title}
-                </h3>
-                <p className="mt-1 text-xs text-[#9e9e9e]">{item.subtitle}</p>
-              </div>
-              <p className="border-t border-[#2c2c2c] pt-3 font-mono text-xs text-[#5eead4]">
-                {item.formula}
-              </p>
-            </button>
-          ))}
-        </div>
+        {/* Sleek Tonal Asymmetric Gallery Container */}
+        <div className="mt-8 overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414]">
+          <div className="grid gap-px bg-white/[0.05] md:grid-cols-3">
+            {GALLERY_SHOWCASE.filter((g) => g.row === 'top').map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setLightboxItem(item)}
+                className="group flex min-h-[205px] flex-col justify-between bg-[#171717] p-6 text-left transition hover:bg-[#1f1f1f]"
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className="rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                    style={{ backgroundColor: item.accent }}
+                  >
+                    {item.tag}
+                  </span>
+                  <span className="text-[11px] font-medium text-[#8e8e8e] group-hover:text-[#ffa500]">
+                    Pratinjau 3D ↗
+                  </span>
+                </div>
+                <div className="my-4">
+                  <h3 className="text-lg font-bold text-white group-hover:text-[#ffa500]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-[#9e9e9e]">{item.subtitle}</p>
+                </div>
+                <p className="font-mono text-xs text-[#5eead4]">{item.formula}</p>
+              </button>
+            ))}
+          </div>
 
-        {/* Row 2: 4 Cards (col-md-3 zero-gap) */}
-        <div className="mt-[2px] grid gap-[2px] bg-[#101010] sm:grid-cols-2 lg:grid-cols-4">
-          {GALLERY_SHOWCASE.filter((g) => g.row === 'bottom').map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setLightboxItem(item)}
-              className="group flex min-h-[180px] flex-col justify-between bg-[#161616] p-5 text-left transition hover:bg-[#242424]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white"
-                  style={{ backgroundColor: item.accent }}
-                >
-                  {item.tag}
-                </span>
-                <span className="text-xs font-bold text-[#777] group-hover:text-white">+</span>
-              </div>
-              <div className="my-3">
-                <h3 className="text-sm font-extrabold text-white group-hover:text-[#ffa500]">
-                  {item.title}
-                </h3>
-                <p className="mt-1 text-[11px] text-[#9e9e9e]">{item.subtitle}</p>
-              </div>
-              <p className="font-mono text-[11px] text-[#ffa500]">{item.formula}</p>
-            </button>
-          ))}
+          <div className="grid gap-px border-t border-white/[0.05] bg-white/[0.05] sm:grid-cols-2 lg:grid-cols-4">
+            {GALLERY_SHOWCASE.filter((g) => g.row === 'bottom').map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setLightboxItem(item)}
+                className="group flex min-h-[175px] flex-col justify-between bg-[#151515] p-5 text-left transition hover:bg-[#1e1e1e]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                    style={{ backgroundColor: item.accent }}
+                  >
+                    {item.tag}
+                  </span>
+                  <span className="text-xs font-medium text-[#777] group-hover:text-white">+</span>
+                </div>
+                <div className="my-3">
+                  <h3 className="text-sm font-bold text-white group-hover:text-[#ffa500]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1 text-[11px] text-[#9e9e9e]">{item.subtitle}</p>
+                </div>
+                <p className="font-mono text-[11px] text-[#ffa500]">{item.formula}</p>
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="mt-8 text-center">
@@ -789,11 +788,11 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         <div className="mt-8 grid gap-6 md:grid-cols-3">
           <div className="onetel-card flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 grid h-14 w-14 place-items-center border border-[#303030] bg-[#121212] text-3xl">
+              <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
                 🌿
               </div>
-              <h3 className="text-xl font-extrabold text-white">KAK NARA</h3>
-              <h4 className="mt-0.5 text-xs font-bold uppercase tracking-wider text-[#d54ab6]">
+              <h3 className="text-xl font-bold text-white">Kak Nara</h3>
+              <h4 className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-[#d54ab6]">
                 Pendamping Lembut &amp; Sapaan
               </h4>
               <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
@@ -812,11 +811,11 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
 
           <div className="onetel-card flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 grid h-14 w-14 place-items-center border border-[#303030] bg-[#121212] text-3xl">
+              <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
                 🖐️
               </div>
-              <h3 className="text-xl font-extrabold text-white">KAK RAKA</h3>
-              <h4 className="mt-0.5 text-xs font-bold uppercase tracking-wider text-[#d54ab6]">
+              <h3 className="text-xl font-bold text-white">Kak Raka</h3>
+              <h4 className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-[#d54ab6]">
                 Pemandu Pose Jari 3D
               </h4>
               <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
@@ -835,11 +834,11 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
 
           <div className="onetel-card flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 grid h-14 w-14 place-items-center border border-[#303030] bg-[#121212] text-3xl">
+              <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
                 🏫
               </div>
-              <h3 className="text-xl font-extrabold text-white">SIM SEKOLAH</h3>
-              <h4 className="mt-0.5 text-xs font-bold uppercase tracking-wider text-[#d54ab6]">
+              <h3 className="text-xl font-bold text-white">SIM Sekolah</h3>
+              <h4 className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-[#d54ab6]">
                 Operator, Guru &amp; Wali Murid
               </h4>
               <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
@@ -857,9 +856,9 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
       {/* KURIKULUM PAUD - UMUM */}
       {showAllCurriculum && (
         <section id="kurikulum" className="mx-auto max-w-[1040px] px-4 py-12">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#303030] pb-5">
+          <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
             <div>
-              <span className="bg-[#009988] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+              <span className="inline-block rounded-full bg-[#009988]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5eead4]">
                 Kurikulum Merdeka · Fase Fondasi s.d. Fase F
               </span>
               <h2 className="mt-3 text-3xl font-extrabold text-white">
@@ -867,27 +866,27 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               </h2>
             </div>
             <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
-              <span className="border border-[#009988]/50 bg-[#009988]/15 px-2.5 py-1 text-[#5eead4]">
+              <span className="rounded-full bg-[#009988]/15 px-3 py-1 text-[#5eead4]">
                 ✋ Jarimatika Kanonik
               </span>
-              <span className="border border-[#ffa500]/50 bg-[#ffa500]/15 px-2.5 py-1 text-[#ffd166]">
+              <span className="rounded-full bg-[#ffa500]/15 px-3 py-1 text-[#ffd166]">
                 🌏 Metode Jari Teruji
               </span>
-              <span className="border border-[#d54ab6]/50 bg-[#d54ab6]/15 px-2.5 py-1 text-[#f3a6e1]">
+              <span className="rounded-full bg-[#d54ab6]/15 px-3 py-1 text-[#f3a6e1]">
                 📐 Visualisasi Kurikulum
               </span>
             </div>
           </div>
 
-          <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {LEVELS.map((lvl) => (
-              <div key={lvl.id} className="onetel-card p-6 transition hover:border-[#009988]">
+              <div key={lvl.id} className="onetel-card p-6 transition hover:border-[#009988]/50">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-12 w-12 place-items-center border border-[#303030] bg-[#121212] text-2xl">
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
                     {lvl.emoji}
                   </span>
                   <div>
-                    <h3 className="text-base font-extrabold text-white">{lvl.name}</h3>
+                    <h3 className="text-base font-bold text-white">{lvl.name}</h3>
                     <p className="text-xs text-[#9e9e9e]">
                       {lvl.grade} · {lvl.fase}
                     </p>
@@ -900,15 +899,15 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     return (
                       <div
                         key={op.id}
-                        className="flex items-center justify-between gap-2 border border-[#2a2a2a] bg-[#141414] px-3 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-3 py-2 text-xs"
                       >
-                        <span className="font-semibold text-white">
+                        <span className="font-medium text-white">
                           {op.symbol} {op.label}
                         </span>
                         <span
-                          className={`shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                             val.tag === 'jarimatika_kanonik'
-                              ? 'bg-[#009988]/25 text-[#5eead4]'
+                              ? 'bg-[#009988]/20 text-[#5eead4]'
                               : val.tag === 'metode_jari_teruji'
                                 ? 'bg-[#ffa500]/20 text-[#ffd166]'
                                 : 'bg-[#d54ab6]/20 text-[#f3a6e1]'
@@ -932,10 +931,10 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
 
       {/* 28 BRANKAS PAKAR */}
       <section id="brankas" className="mx-auto max-w-[1040px] px-4 py-10">
-        <div className="border-2 border-[#303030] border-l-[6px] border-l-[#ffa500] bg-[#191919] p-6 sm:p-8">
+        <div className="onetel-card border-l-4 border-l-[#ffa500] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="bg-[#c14000] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+              <span className="inline-block rounded-full bg-[#c14000]/25 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ffb38a]">
                 💎 28 Brankas Pengetahuan Pakar &amp; Parser KABATAKU
               </span>
               <h2 className="mt-3 text-2xl font-extrabold text-white">
@@ -954,8 +953,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {TREASURE_VAULT_KNOWLEDGE.slice(0, 8).map((v) => (
-              <div key={v.slug} className="border border-[#303030] bg-[#121212] p-3.5 text-xs">
-                <p className="font-bold text-[#ffa500]">{v.title}</p>
+              <div key={v.slug} className="rounded-xl bg-white/[0.03] p-3.5 text-xs">
+                <p className="font-semibold text-[#ffa500]">{v.title}</p>
                 <p className="mt-1.5 font-mono text-[11px] text-[#5eead4]">
                   {v.formula_notation || v.sample_question}
                 </p>
@@ -967,20 +966,20 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
 
       {/* PAKET HARGA */}
       <section id="harga" className="mx-auto max-w-[1040px] px-4 py-12">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#303030] pb-5">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
           <div>
-            <span className="bg-[#d54ab6] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+            <span className="inline-block rounded-full bg-[#d54ab6]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#f3a6e1]">
               Paket Berlangganan Transparan
             </span>
             <h2 className="mt-3 text-3xl font-extrabold text-white">
               Pilih Paket Sekolah / Yayasan atau Akun Personal
             </h2>
           </div>
-          <div className="flex border-2 border-[#303030] bg-[#191919] p-1 text-xs font-bold uppercase tracking-wider">
+          <div className="flex rounded-full bg-white/[0.05] p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setPricingTab('school')}
-              className={`px-4 py-2 transition ${
+              className={`rounded-full px-4 py-2 transition ${
                 pricingTab === 'school'
                   ? 'bg-[#009988] text-white'
                   : 'text-[#b8b8b8] hover:text-white'
@@ -991,7 +990,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             <button
               type="button"
               onClick={() => setPricingTab('personal')}
-              className={`px-4 py-2 transition ${
+              className={`rounded-full px-4 py-2 transition ${
                 pricingTab === 'personal'
                   ? 'bg-[#d54ab6] text-white'
                   : 'text-[#b8b8b8] hover:text-white'
@@ -1020,8 +1019,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               <div key={p.id} className="onetel-card flex flex-col justify-between p-6">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-lg font-extrabold text-white">{p.name}</h3>
-                    <span className="border border-[#303030] bg-[#252525] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#5eead4]">
+                    <h3 className="text-lg font-bold text-white">{p.name}</h3>
+                    <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[#5eead4]">
                       {p.education_level === 'all' ? 'PAUD–Umum' : p.education_level}
                     </span>
                   </div>
@@ -1031,7 +1030,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                       Kapasitas {p.min_seats}–{p.max_seats} akun siswa &amp; guru
                     </p>
                   )}
-                  <ul className="mt-4 space-y-2 border-t border-[#2a2a2a] pt-4 text-xs text-[#d4d4d4]">
+                  <ul className="mt-4 space-y-2 border-t border-white/[0.06] pt-4 text-xs text-[#d4d4d4]">
                     {p.features.map((f) => (
                       <li key={f} className="flex items-start gap-2">
                         <span className="font-bold text-[#009988]">✓</span>
@@ -1084,7 +1083,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                       </span>
                     </button>
                     {isOpen && (
-                      <div className="border-t border-[#303030] bg-[#141414] px-5 py-4 text-xs leading-relaxed text-[#a8a8a8]">
+                      <div className="border-t border-white/[0.06] bg-white/[0.02] px-5 py-4 text-xs leading-relaxed text-[#b8b8b8]">
                         {item.a}
                       </div>
                     )}
@@ -1105,30 +1104,30 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 required
                 value={inquiryName}
                 onChange={(e) => setInquiryName(e.target.value)}
-                placeholder="NAME / SEKOLAH"
-                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#404040]"
+                placeholder="Nama lengkap / sekolah"
+                className="w-full rounded-xl bg-white/[0.06] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-white/[0.11]"
               />
               <input
                 type="email"
                 required
                 value={inquiryEmail}
                 onChange={(e) => setInquiryEmail(e.target.value)}
-                placeholder="EMAIL"
-                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#404040]"
+                placeholder="Email aktif"
+                className="w-full rounded-xl bg-white/[0.06] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-white/[0.11]"
               />
               <textarea
                 rows={4}
                 required
                 value={inquiryMsg}
                 onChange={(e) => setInquiryMsg(e.target.value)}
-                placeholder="MESSAGE / JUMLAH KURSI"
-                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#404040]"
+                placeholder="Pesan atau kebutuhan jumlah kursi"
+                className="w-full rounded-xl bg-white/[0.06] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-white/[0.11]"
               />
               <button type="submit" className="onetel-btn w-full py-3.5">
-                SEND
+                Kirim Pesan
               </button>
               {inquiryStatus && (
-                <p className="border-l-4 border-[#009988] bg-[#141414] p-3 text-xs text-[#5eead4]">
+                <p className="rounded-xl border-l-4 border-[#009988] bg-white/[0.04] p-3 text-xs text-[#5eead4]">
                   {inquiryStatus}
                 </p>
               )}
@@ -1207,8 +1206,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   required
                   value={newsletterEmail}
                   onChange={(e) => setNewsletterEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  className="w-full border-2 border-white bg-transparent px-3.5 py-2.5 text-xs text-white placeholder-[#999999] outline-none transition hover:border-transparent hover:bg-[#806040] focus:border-transparent focus:bg-[#806040]"
+                  placeholder="Masukkan email Anda"
+                  className="w-full rounded-full border border-white/30 bg-transparent px-4 py-2.5 text-xs text-white placeholder-[#999999] outline-none transition hover:border-[#009988] focus:border-[#009988] focus:bg-white/[0.05]"
                 />
                 <button type="submit" className="onetel-btn px-5 py-2">
                   Submit
@@ -1294,27 +1293,27 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             className="onetel-card w-full max-w-2xl p-6 shadow-onetel"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-[#303030] pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
               <div>
                 <span
-                  className="px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white"
+                  className="inline-block rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
                   style={{ backgroundColor: lightboxItem.accent }}
                 >
                   {lightboxItem.tag}
                 </span>
-                <h3 className="mt-2 text-xl font-extrabold text-white">{lightboxItem.title}</h3>
+                <h3 className="mt-2 text-xl font-bold text-white">{lightboxItem.title}</h3>
                 <p className="mt-0.5 text-xs text-[#9e9e9e]">{lightboxItem.subtitle}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setLightboxItem(null)}
-                className="grid h-8 w-8 place-items-center bg-[#303030] text-sm font-bold text-white hover:bg-[#d54ab6]"
+                className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.08] text-sm font-bold text-white transition hover:bg-[#d54ab6]"
               >
                 ✕
               </button>
             </div>
 
-            <div className="mt-4 h-64 overflow-hidden border border-[#303030] bg-[#0b0b0b]">
+            <div className="mt-4 h-64 overflow-hidden rounded-xl bg-[#0b0b0b]">
               <Scene3D
                 left={
                   lightboxDemo.customLeft ??
@@ -1347,7 +1346,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               />
             </div>
 
-            <div className="mt-4 border-l-4 border-[#009988] bg-[#141414] p-4 text-xs">
+            <div className="mt-4 rounded-xl border-l-4 border-[#009988] bg-white/[0.04] p-4 text-xs">
               <p className="font-mono font-bold text-[#ffa500]">{lightboxItem.formula}</p>
               <p className="mt-1.5 leading-relaxed text-[#d4d4d4]">{lightboxItem.description}</p>
             </div>

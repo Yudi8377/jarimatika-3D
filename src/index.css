@@ -26,83 +26,94 @@ body {
   backdrop-filter: blur(12px);
 }
 
-/* TemplateMo 468 Onetel Architectural Design Tokens */
+/* TemplateMo 468 Onetel Refined Architectural Tokens (Sleek & Non-Boxy) */
 .onetel-navbar {
-  background: #202020;
-  border-left: 6px solid #d54ab6;
-  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.8);
+  background: rgba(26, 26, 26, 0.88);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 4px solid #d54ab6;
+  border-radius: 1rem;
+  box-shadow: 0 20px 45px -18px rgba(0, 0, 0, 0.75);
 }
 
 .onetel-btn {
-  background: transparent;
-  border: 2px solid #ffffff;
-  border-radius: 0px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
   color: #ffffff;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transition: all 0.35s ease;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition: all 0.28s ease;
 }
 
 .onetel-btn:hover {
   background: #009988;
-  border-color: transparent;
+  border-color: #009988;
   color: #ffffff;
+  transform: translateY(-1px);
 }
 
 .onetel-btn-magenta {
   background: #d54ab6;
-  border: 2px solid #d54ab6;
-  border-radius: 0px;
+  border: 1px solid #d54ab6;
+  border-radius: 9999px;
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transition: all 0.35s ease;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 24px -8px rgba(213, 74, 182, 0.55);
+  transition: all 0.28s ease;
 }
 
 .onetel-btn-magenta:hover {
   background: #009988;
   border-color: #009988;
+  box-shadow: 0 10px 26px -8px rgba(0, 153, 136, 0.55);
   color: #ffffff;
+  transform: translateY(-1px);
 }
 
 .onetel-divider-card {
   position: relative;
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.65);
+  transition: transform 0.32s ease, box-shadow 0.32s ease;
 }
 
 .onetel-divider-card:hover {
-  transform: translateY(-16px);
-  box-shadow: 0 22px 45px -12px rgba(0, 0, 0, 0.75);
+  transform: translateY(-10px);
+  box-shadow: 0 24px 48px -14px rgba(0, 0, 0, 0.8);
 }
 
 .onetel-icon-ring {
-  width: 76px;
-  height: 76px;
-  border: 2px solid #ffffff;
+  width: 68px;
+  height: 68px;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
   border-radius: 9999px;
   display: grid;
   place-items: center;
-  margin: 0 auto 18px;
+  margin: 0 auto 16px;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .onetel-card {
-  background: #191919;
-  border: 2px solid #303030;
+  background: #171717;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 1.25rem;
 }
 
 .onetel-social-tile {
-  background: #303030;
-  color: #a3a3a3;
-  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 9999px;
+  color: #b8b8b8;
+  transition: all 0.28s ease;
 }
 
 .onetel-social-tile:hover {
   background: #d54ab6;
   color: #ffffff;
+  transform: translateY(-2px);
 }
 
 .card-hover {

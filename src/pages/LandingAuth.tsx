@@ -318,8 +318,8 @@ export function LandingAuth({
               <span className="text-xl font-black tracking-tight text-white">
                 JARIMATIKA<span className="text-[#ffa500]">3D</span>
               </span>
-              <span className="border border-[#303030] bg-[#191919] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#5eead4]">
-                Aplikasi Belajar APK
+              <span className="rounded-full bg-[#009988]/20 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#5eead4]">
+                Aplikasi Belajar
               </span>
             </div>
             <p className="text-xs text-[#9e9e9e]">
@@ -331,7 +331,7 @@ export function LandingAuth({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Link
             to="/"
-            className="border border-[#444] bg-[#191919] px-3.5 py-2 font-bold uppercase tracking-wider text-[#d4d4d4] transition hover:border-white hover:text-white"
+            className="rounded-full bg-white/[0.06] px-4 py-2 font-semibold text-[#d4d4d4] transition hover:bg-white/[0.12] hover:text-white"
           >
             ← Beranda
           </Link>
@@ -341,10 +341,10 @@ export function LandingAuth({
               setMode('signin');
               setError(null);
             }}
-            className={`px-4 py-2 font-bold uppercase tracking-wider transition ${
+            className={`rounded-full px-4 py-2 font-semibold transition ${
               mode === 'signin'
                 ? 'bg-[#009988] text-white'
-                : 'border border-white/50 text-white hover:bg-[#333]'
+                : 'bg-white/[0.06] text-white hover:bg-white/[0.12]'
             }`}
           >
             Masuk
@@ -355,10 +355,10 @@ export function LandingAuth({
               setMode('signup');
               setError(null);
             }}
-            className={`px-4 py-2 font-bold uppercase tracking-wider transition ${
+            className={`rounded-full px-4 py-2 font-semibold transition ${
               mode === 'signup'
                 ? 'bg-[#d54ab6] text-white'
-                : 'border border-[#d54ab6] text-[#f3a6e1] hover:bg-[#d54ab6] hover:text-white'
+                : 'bg-[#d54ab6]/20 text-[#f3a6e1] hover:bg-[#d54ab6] hover:text-white'
             }`}
           >
             Daftar Akun
@@ -388,11 +388,11 @@ export function LandingAuth({
           <div className="onetel-card p-4 shadow-onetel">
             <div className="mb-2 flex items-center justify-between text-xs text-[#d4d4d4]">
               <span>🖐️ Pratinjau Tangan 3D Jarimatika</span>
-              <span className="bg-[#009988] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
+              <span className="rounded-full bg-[#009988]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#5eead4]">
                 7 × 8 = 56
               </span>
             </div>
-            <div className="h-56 overflow-hidden border border-[#303030] bg-[#0b0b0b]">
+            <div className="h-56 overflow-hidden rounded-xl bg-[#0b0b0b]">
               <Scene3D
                 left={heroLeft}
                 right={heroRight}
