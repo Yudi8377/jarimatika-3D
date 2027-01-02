@@ -14,16 +14,95 @@ body,
 }
 
 body {
-  font-family: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
-  background: radial-gradient(1200px 800px at 70% -10%, #1e3a8a 0%, #0b1220 55%, #070b14 100%);
-  color: #e2e8f0;
+  font-family: 'Montserrat', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  background: #101010;
+  color: #b8b8b8;
   -webkit-font-smoothing: antialiased;
 }
 
 .glass {
-  background: rgba(15, 23, 42, 0.55);
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(25, 25, 25, 0.88);
+  border: 1px solid #303030;
   backdrop-filter: blur(12px);
+}
+
+/* TemplateMo 468 Onetel Architectural Design Tokens */
+.onetel-navbar {
+  background: #202020;
+  border-left: 6px solid #d54ab6;
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.8);
+}
+
+.onetel-btn {
+  background: transparent;
+  border: 2px solid #ffffff;
+  border-radius: 0px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: all 0.35s ease;
+}
+
+.onetel-btn:hover {
+  background: #009988;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.onetel-btn-magenta {
+  background: #d54ab6;
+  border: 2px solid #d54ab6;
+  border-radius: 0px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: all 0.35s ease;
+}
+
+.onetel-btn-magenta:hover {
+  background: #009988;
+  border-color: #009988;
+  color: #ffffff;
+}
+
+.onetel-divider-card {
+  position: relative;
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+
+.onetel-divider-card:hover {
+  transform: translateY(-16px);
+  box-shadow: 0 22px 45px -12px rgba(0, 0, 0, 0.75);
+}
+
+.onetel-icon-ring {
+  width: 76px;
+  height: 76px;
+  border: 2px solid #ffffff;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 18px;
+}
+
+.onetel-card {
+  background: #191919;
+  border: 2px solid #303030;
+}
+
+.onetel-social-tile {
+  background: #303030;
+  color: #a3a3a3;
+  transition: all 0.3s ease;
+}
+
+.onetel-social-tile:hover {
+  background: #d54ab6;
+  color: #ffffff;
 }
 
 .card-hover {

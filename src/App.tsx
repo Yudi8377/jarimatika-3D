@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from 'react';
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { NavBar } from './components/NavBar';
 import { LandingAuth } from './pages/LandingAuth';
 import { PublicWebsite } from './pages/PublicWebsite';
@@ -52,17 +52,54 @@ export default function App() {
 
   return (
     <BrowserRouter basename={routerBase}>
-      <div className="flex min-h-screen flex-col">
+      <AppShell
+        loading={loading}
+        isRecoveryMode={isRecoveryMode}
+        isAuthenticated={isAuthenticated}
+        clearRecoveryMode={clearRecoveryMode}
+        legalModal={legalModal}
+        setLegalModal={setLegalModal}
+        latestVersion={latest?.version ?? 'v2.4.0'}
+      />
+    </BrowserRouter>
+  );
+}
+
+interface AppShellProps {
+  loading: boolean;
+  isRecoveryMode: boolean;
+  isAuthenticated: boolean;
+  clearRecoveryMode: () => void;
+  legalModal: 'privacy' | 'terms' | 'license' | null;
+  setLegalModal: (tab: 'privacy' | 'terms' | 'license' | null) => void;
+  latestVersion: string;
+}
+
+function AppShell({
+  loading,
+  isRecoveryMode,
+  isAuthenticated,
+  clearRecoveryMode,
+  legalModal,
+  setLegalModal,
+  latestVersion,
+}: AppShellProps) {
+  const location = useLocation();
+  const isAuthPage = location.pathname === '/auth' || location.pathname === '/login';
+  const showPublicOnetelFooter = !loading && !isRecoveryMode && !isAuthenticated && !isAuthPage;
+
+  return (
+      <div className="flex min-h-screen flex-col bg-[#101010]">
         {isAuthenticated && <NavBar />}
 
         <main className="flex-1">
           {loading ? (
             <div className="grid min-h-[75vh] place-items-center">
               <div className="text-center">
-                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-3xl shadow-soft">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#d54ab6] text-3xl shadow-onetel">
                   ✋
                 </div>
-                <p className="mt-3 text-sm font-medium text-slate-300">
+                <p className="mt-3 text-sm font-medium text-[#b8b8b8]">
                   Menyiapkan Jarimatika 3D…
                 </p>
               </div>
@@ -76,7 +113,7 @@ export default function App() {
           ) : !isAuthenticated ? (
             <Suspense
               fallback={
-                <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-slate-400">
+                <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-[#9e9e9e]">
                   Memuat halaman…
                 </div>
               }
@@ -111,7 +148,7 @@ export default function App() {
           ) : (
             <Suspense
               fallback={
-                <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-slate-400">
+                <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-[#9e9e9e]">
                   Memuat halaman…
                 </div>
               }
@@ -129,22 +166,23 @@ export default function App() {
           )}
         </main>
 
-        <footer className="no-print border-t border-white/10 py-6 text-center text-xs text-slate-400">
+        {!showPublicOnetelFooter && (
+        <footer className="no-print border-t border-[#282828] bg-[#1c1c1c] py-6 text-center text-xs text-[#999999]">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4">
             <p>
-              Jarimatika 3D {latest?.version ?? 'v2.4.0'} · Website Produk &amp; Aplikasi Belajar Kurikulum Merdeka
+              Jarimatika 3D {latestVersion} · Website Produk &amp; Aplikasi Belajar Kurikulum Merdeka
             </p>
             <div className="flex flex-wrap items-center gap-4">
               {isAuthenticated ? (
-                <Link to="/learn" className="text-brand-300 hover:underline">
+                <Link to="/learn" className="text-[#ffa500] hover:underline">
                   Belajar 3D
                 </Link>
               ) : (
-                <Link to="/auth" className="text-brand-300 hover:underline">
+                <Link to="/auth" className="text-[#ffa500] hover:underline">
                   Masuk / Daftar
                 </Link>
               )}
-              <a href={`${import.meta.env.BASE_URL || '/'}school/`} className="text-cyan-300 hover:underline">
+              <a href={`${import.meta.env.BASE_URL || '/'}school/`} className="text-[#5eead4] hover:underline">
                 Portal SIM Sekolah
               </a>
               <button
@@ -171,14 +209,15 @@ export default function App() {
             </div>
           </div>
         </footer>
+        )}
 
         {legalModal && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
             onClick={() => setLegalModal(null)}
           >
             <div
-              className="glass w-full max-w-lg rounded-2xl p-6 text-sm text-slate-200"
+              className="onetel-card w-full max-w-lg p-6 text-sm text-[#d4d4d4] shadow-onetel"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
@@ -243,6 +282,5 @@ export default function App() {
           </div>
         )}
       </div>
-    </BrowserRouter>
   );
 }

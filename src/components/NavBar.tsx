@@ -61,74 +61,76 @@ export function NavBar() {
   }
 
   const linkClass = (path: string) =>
-    `px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap ${
+    `px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold transition whitespace-nowrap ${
       location.pathname === path
-        ? 'bg-brand-500/20 text-white'
-        : 'text-slate-300 hover:text-white hover:bg-white/5'
+        ? 'bg-[#333333] text-[#ffa500]'
+        : 'text-[#f2f2f2] hover:text-[#ffa500]'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1220]/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-        <Link to="/" className="flex items-center gap-2">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-500 text-lg font-black text-white">
-            ✋
-          </span>
-          <div className="leading-tight">
-            <span className="text-base font-extrabold tracking-tight text-white sm:text-lg">
-              Jarimatika<span className="text-brand-300">3D</span>
+    <div className="no-print sticky top-0 z-40 px-3 pt-2.5 sm:px-4">
+      <header className="onetel-navbar mx-auto max-w-6xl">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d54ab6] text-base font-black text-white">
+              ✋
             </span>
-            {activeRelease && (
-              <span className="ml-1.5 hidden rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200 md:inline">
-                {activeRelease.version}
+            <div className="leading-tight">
+              <span className="text-base font-extrabold tracking-tight text-white sm:text-lg">
+                JARIMATIKA<span className="text-[#ffa500]">3D</span>
               </span>
+              {activeRelease && (
+                <span className="ml-1.5 hidden border border-[#303030] bg-[#191919] px-1.5 py-0.5 text-[10px] font-semibold text-[#5eead4] md:inline">
+                  {activeRelease.version}
+                </span>
+              )}
+            </div>
+          </Link>
+
+          <nav className="flex items-center gap-1 overflow-x-auto">
+            {visibleMenus.map((m) =>
+              m.path === '/school' || m.path === '/school-portal' ? (
+                <a
+                  key={m.slug}
+                  href={`${import.meta.env.BASE_URL || '/'}school/`}
+                  className={linkClass('/school')}
+                >
+                  <span className="mr-1 hidden sm:inline">{m.icon}</span>
+                  {m.label}
+                </a>
+              ) : (
+                <Link key={m.slug} to={m.path} className={linkClass(m.path)}>
+                  <span className="mr-1 hidden sm:inline">{m.icon}</span>
+                  {m.label}
+                </Link>
+              ),
+            )}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <span
+              className={`hidden rounded-full border px-2.5 py-0.5 text-[11px] font-semibold lg:inline-flex ${roleMeta.accentClass}`}
+              title="Tipe Akun & Peran"
+            >
+              {accountType === 'school' ? '🏫 Sekolah' : '👤 Personal'} · {roleMeta.label.split(' ')[0]}
+            </span>
+
+            {user && (
+              <>
+                <Link to="/profile" className="hidden text-sm font-medium text-white sm:block">
+                  👤 {profile?.display_name ?? user.email ?? 'Pengguna'}
+                </Link>
+                <button
+                  onClick={logout}
+                  className="onetel-btn px-3 py-1.5 text-[11px]"
+                >
+                  Keluar
+                </button>
+              </>
             )}
           </div>
-        </Link>
-
-        <nav className="flex items-center gap-1 overflow-x-auto">
-          {visibleMenus.map((m) =>
-            m.path === '/school' || m.path === '/school-portal' ? (
-              <a
-                key={m.slug}
-                href={`${import.meta.env.BASE_URL || '/'}school/`}
-                className={linkClass('/school')}
-              >
-                <span className="mr-1 hidden sm:inline">{m.icon}</span>
-                {m.label}
-              </a>
-            ) : (
-              <Link key={m.slug} to={m.path} className={linkClass(m.path)}>
-                <span className="mr-1 hidden sm:inline">{m.icon}</span>
-                {m.label}
-              </Link>
-            ),
-          )}
-        </nav>
-
-        <div className="flex items-center gap-2">
-          <span
-            className={`hidden rounded-full border px-2.5 py-0.5 text-[11px] font-semibold lg:inline-flex ${roleMeta.accentClass}`}
-            title="Tipe Akun & Peran"
-          >
-            {accountType === 'school' ? '🏫 Sekolah' : '👤 Personal'} · {roleMeta.label.split(' ')[0]}
-          </span>
-
-          {user && (
-            <>
-              <Link to="/profile" className="hidden text-sm font-medium text-slate-200 sm:block">
-                👤 {profile?.display_name ?? user.email ?? 'Pengguna'}
-              </Link>
-              <button
-                onClick={logout}
-                className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/5 sm:text-sm"
-              >
-                Keluar
-              </button>
-            </>
-          )}
         </div>
-      </div>
-    </header>
+      </header>
+    </div>
   );
 }

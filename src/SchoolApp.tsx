@@ -275,46 +275,50 @@ export default function SchoolApp() {
   // 1. UNAUTHENTICATED GATE: STRICTLY SCHOOL SIM LOGIN (NEVER FALLS BACK TO PUBLIC WEBSITE)
   if (!session || !user) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-100">
-        <header className="no-print border-b border-white/10 bg-slate-950/90 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-brand-500 text-lg font-extrabold text-slate-950 shadow">
-                🏫
+      <div className="min-h-screen bg-[#101010] text-[#d4d4d4]">
+        <div className="no-print px-3 pt-4 sm:px-4">
+          <header className="onetel-navbar mx-auto max-w-6xl">
+            <div className="flex items-center justify-between px-5 py-3.5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#d54ab6] text-lg font-extrabold text-white">
+                  🏫
+                </div>
+                <div>
+                  <p className="text-sm font-extrabold uppercase tracking-wide text-white">
+                    SIM Pembelajaran <span className="text-[#ffa500]">Jarimatika 3D</span>
+                  </p>
+                  <p className="text-[11px] text-[#5eead4]">
+                    Aplikasi Portal Khusus Sekolah Berlangganan
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm font-extrabold text-white">
-                  SIM Pembelajaran Jarimatika 3D
-                </p>
-                <p className="text-[11px] text-cyan-300">
-                  Aplikasi Portal Khusus Sekolah Berlangganan
-                </p>
-              </div>
+              <a
+                href={publicWebsiteUrl}
+                className="onetel-btn px-4 py-2"
+              >
+                ← Website Umum
+              </a>
             </div>
-            <a
-              href={publicWebsiteUrl}
-              className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
-            >
-              ← Website Umum
-            </a>
-          </div>
-        </header>
+          </header>
+        </div>
 
         <main className="mx-auto grid max-w-5xl gap-8 px-4 py-12 lg:grid-cols-5 lg:items-start">
           <div className="space-y-5 lg:col-span-2">
-            <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 text-xs font-bold text-cyan-200">
+            <span className="inline-flex items-center gap-2 bg-[#009988] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
               🔐 Portal Sekolah Terpisah · Langganan Institusi
             </span>
             <h1 className="text-3xl font-extrabold leading-tight text-white">
               Sistem Informasi Manajemen Pembelajaran Sekolah
             </h1>
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-sm leading-relaxed text-[#b8b8b8]">
               Aplikasi khusus untuk sekolah mitra berlangganan Jarimatika 3D. Terpisah sepenuhnya
               dari website publik agar data guru, siswa, wali murid, kop surat sekolah, dan rapor
               digital terjaga aman.
             </p>
-            <div className="space-y-2.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs text-slate-300">
-              <p className="font-bold text-white">Modul Tersedia untuk Sekolah Berlangganan:</p>
+            <div className="onetel-card space-y-2.5 p-5 text-xs text-[#d4d4d4]">
+              <p className="font-bold uppercase tracking-wider text-[#ffa500]">
+                Modul Tersedia untuk Sekolah Berlangganan:
+              </p>
               <p>🏛️ Pengaturan Kop Surat, Logo, NPSN, Kepala Sekolah &amp; KKM</p>
               <p>🗺️ Kurikulum Terstruktur per Jenjang (PAUD, SD, SMP, SMA) &amp; Alur Belajar</p>
               <p>🗂️ Master Data Guru, Siswa, Wali Murid &amp; Kode Undangan Kelas</p>
@@ -323,8 +327,8 @@ export default function SchoolApp() {
             </div>
           </div>
 
-          <div className="glass rounded-3xl border-cyan-400/30 p-6 sm:p-8 lg:col-span-3">
-            <div className="mb-5 flex gap-2 rounded-xl bg-slate-900/80 p-1">
+          <div className="onetel-card border-t-4 border-t-[#009988] p-6 sm:p-8 lg:col-span-3">
+            <div className="mb-5 flex gap-2 border border-[#303030] bg-[#141414] p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -332,8 +336,8 @@ export default function SchoolApp() {
                   setErr(null);
                   setMsg(null);
                 }}
-                className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
-                  authTab === 'login' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
+                className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition ${
+                  authTab === 'login' ? 'bg-[#009988] text-white' : 'text-[#9e9e9e] hover:text-white'
                 }`}
               >
                 Masuk Operator / Guru Sekolah
@@ -345,8 +349,8 @@ export default function SchoolApp() {
                   setErr(null);
                   setMsg(null);
                 }}
-                className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
-                  authTab === 'register' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
+                className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition ${
+                  authTab === 'register' ? 'bg-[#d54ab6] text-white' : 'text-[#9e9e9e] hover:text-white'
                 }`}
               >
                 Aktivasi Akun + Lisensi Sekolah

@@ -82,7 +82,7 @@ jobs:
             exit 0
           fi
           for i in $(seq 1 36); do
-            DYN_STATUS=$(gh run list --commit "${{ github.sha }}" --json displayTitle,workflowName,status --jq '[.[] | select(.displayTitle == "pages build and deployment" or .workflowName == "pages-build-deployment")][0].status // "none"' 2>/dev/null || echo "unknown")
+            DYN_STATUS=$(gh run list --branch "${{ github.ref_name }}" --limit 10 --json headSha,displayTitle,workflowName,status --jq '[.[] | select(.headSha == "${{ github.sha }}" and (.displayTitle == "pages build and deployment" or .workflowName == "pages-build-deployment"))][0].status // "none"' 2>/dev/null || echo "unknown")
             API_STATUS=$(gh api "/repos/${{ github.repository }}/pages/builds/latest" --jq '.status' 2>/dev/null || echo "unknown")
             API_COMMIT=$(gh api "/repos/${{ github.repository }}/pages/builds/latest" --jq '.commit' 2>/dev/null || echo "")
             echo "Poll $i: dyn_run=$DYN_STATUS api_status=$API_STATUS api_commit=$API_COMMIT"

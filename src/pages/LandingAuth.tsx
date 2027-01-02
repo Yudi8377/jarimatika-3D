@@ -307,22 +307,22 @@ export function LandingAuth({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      {/* Top APK Header */}
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+      {/* Top Onetel APK Header */}
+      <div className="onetel-navbar mb-8 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
         <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-500 text-2xl font-black text-white shadow-soft">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-[#d54ab6] text-xl font-black text-white">
             ✋
           </span>
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xl font-black tracking-tight text-white">
-                Jarimatika<span className="text-brand-300">3D</span>
+                JARIMATIKA<span className="text-[#ffa500]">3D</span>
               </span>
-              <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+              <span className="border border-[#303030] bg-[#191919] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#5eead4]">
                 Aplikasi Belajar APK
               </span>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#9e9e9e]">
               Kurikulum Merdeka PAUD, SD, SMP, SMA &amp; Umum · AI Companion Kak Nara &amp; Kak Raka
             </p>
           </div>
@@ -331,9 +331,9 @@ export function LandingAuth({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Link
             to="/"
-            className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 font-semibold text-slate-200 transition hover:bg-white/10"
+            className="border border-[#444] bg-[#191919] px-3.5 py-2 font-bold uppercase tracking-wider text-[#d4d4d4] transition hover:border-white hover:text-white"
           >
-            ← Beranda Website
+            ← Beranda
           </Link>
           <button
             type="button"
@@ -341,13 +341,13 @@ export function LandingAuth({
               setMode('signin');
               setError(null);
             }}
-            className={`rounded-xl px-4 py-2 font-semibold transition ${
+            className={`px-4 py-2 font-bold uppercase tracking-wider transition ${
               mode === 'signin'
-                ? 'bg-brand-500 text-white'
-                : 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                ? 'bg-[#009988] text-white'
+                : 'border border-white/50 text-white hover:bg-[#333]'
             }`}
           >
-            Masuk (Sign In)
+            Masuk
           </button>
           <button
             type="button"
@@ -355,13 +355,13 @@ export function LandingAuth({
               setMode('signup');
               setError(null);
             }}
-            className={`rounded-xl px-4 py-2 font-semibold transition ${
+            className={`px-4 py-2 font-bold uppercase tracking-wider transition ${
               mode === 'signup'
-                ? 'bg-cyan-500 text-slate-950'
-                : 'border border-cyan-400/35 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20'
+                ? 'bg-[#d54ab6] text-white'
+                : 'border border-[#d54ab6] text-[#f3a6e1] hover:bg-[#d54ab6] hover:text-white'
             }`}
           >
-            Daftar Akun (Sign Up)
+            Daftar Akun
           </button>
         </div>
       </div>

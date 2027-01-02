@@ -3,7 +3,22 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Montserrat', 'Inter', 'system-ui', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['Montserrat', 'Inter', 'system-ui', 'sans-serif'],
+      },
       colors: {
+        onetel: {
+          bg: '#101010',
+          card: '#191919',
+          footer: '#1c1c1c',
+          nav: '#202020',
+          border: '#303030',
+          magenta: '#d54ab6',
+          terra: '#c14000',
+          teal: '#009988',
+          amber: '#ffa500',
+        },
         brand: {
           50: '#eef6ff',
           100: '#d9eaff',
@@ -18,11 +33,9 @@ export default {
         },
         ink: '#0f172a',
       },
-      fontFamily: {
-        sans: ['Inter', 'system-ui', 'Segoe UI', 'Roboto', 'sans-serif'],
-      },
       boxShadow: {
         soft: '0 10px 40px -12px rgba(30, 58, 138, 0.35)',
+        onetel: '0 18px 45px -16px rgba(0, 0, 0, 0.75)',
       },
     },
   },
