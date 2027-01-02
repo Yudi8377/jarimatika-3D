@@ -385,14 +385,14 @@ export function LandingAuth({
           </div>
 
           {/* 3D Teaser */}
-          <div className="glass rounded-3xl p-4 shadow-soft">
-            <div className="mb-2 flex items-center justify-between text-xs text-slate-300">
+          <div className="onetel-card p-4 shadow-onetel">
+            <div className="mb-2 flex items-center justify-between text-xs text-[#d4d4d4]">
               <span>🖐️ Pratinjau Tangan 3D Jarimatika</span>
-              <span className="rounded-full bg-brand-500/20 px-2.5 py-0.5 font-semibold text-brand-200">
+              <span className="bg-[#009988] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
                 7 × 8 = 56
               </span>
             </div>
-            <div className="h-56 overflow-hidden rounded-2xl border border-white/10">
+            <div className="h-56 overflow-hidden border border-[#303030] bg-[#0b0b0b]">
               <Scene3D
                 left={heroLeft}
                 right={heroRight}
@@ -405,7 +405,7 @@ export function LandingAuth({
           </div>
 
           {/* Interactive Comparison: Sekolah vs User Personal */}
-          <div className="glass rounded-2xl p-4">
+          <div className="onetel-card p-4">
             <h2 className="text-sm font-bold text-white">
               Pilih Jalur Akun: Sekolah vs User Personal
             </h2>
@@ -420,10 +420,10 @@ export function LandingAuth({
                       handleAccountTypeChange(cat.type);
                       setMode('signup');
                     }}
-                    className={`rounded-xl border p-3.5 text-left transition ${
+                    className={`border p-3.5 text-left transition ${
                       selected
-                        ? 'border-cyan-400 bg-cyan-500/10 ring-1 ring-cyan-400/40'
-                        : 'border-white/10 bg-white/5 hover:border-white/25'
+                        ? 'border-[#009988] bg-[#009988]/15'
+                        : 'border-[#303030] bg-[#141414] hover:border-[#666]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -431,18 +431,18 @@ export function LandingAuth({
                         {cat.emoji} {cat.title}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          selected ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-slate-300'
+                        className={`px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          selected ? 'bg-[#009988] text-white' : 'bg-[#252525] text-[#b8b8b8]'
                         }`}
                       >
                         {selected ? 'Dipilih' : 'Pilih'}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-300">{cat.subtitle}</p>
-                    <ul className="mt-2.5 space-y-1 text-[11px] text-slate-300">
+                    <p className="mt-1 text-[11px] text-[#b8b8b8]">{cat.subtitle}</p>
+                    <ul className="mt-2.5 space-y-1 text-[11px] text-[#d4d4d4]">
                       {cat.highlights.map((h) => (
                         <li key={h} className="flex items-center gap-1.5">
-                          <span className="text-emerald-400">✓</span>
+                          <span className="text-[#009988]">✓</span>
                           <span>{h}</span>
                         </li>
                       ))}
@@ -455,10 +455,10 @@ export function LandingAuth({
         </div>
 
         {/* Right: Auth Card (Sign In / Sign Up / Lupa Password / Recovery) */}
-        <div className="glass rounded-3xl border border-white/15 p-6 shadow-soft">
+        <div className="onetel-card border-t-4 border-t-[#d54ab6] p-6 shadow-onetel">
           {/* Mode Tabs */}
           {mode !== 'recovery' && (
-            <div className="mb-5 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-900/70 p-1 text-xs font-semibold">
+            <div className="mb-5 grid grid-cols-3 gap-1.5 border border-[#303030] bg-[#141414] p-1 text-xs font-bold uppercase tracking-wider">
               <button
                 type="button"
                 onClick={() => {
@@ -466,8 +466,8 @@ export function LandingAuth({
                   setError(null);
                   setMessage(null);
                 }}
-                className={`rounded-lg py-2 transition ${
-                  mode === 'signin' ? 'bg-brand-500 text-white' : 'text-slate-300 hover:text-white'
+                className={`py-2 transition ${
+                  mode === 'signin' ? 'bg-[#009988] text-white' : 'text-[#9e9e9e] hover:text-white'
                 }`}
               >
                 Masuk
@@ -479,11 +479,11 @@ export function LandingAuth({
                   setError(null);
                   setMessage(null);
                 }}
-                className={`rounded-lg py-2 transition ${
-                  mode === 'signup' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                className={`py-2 transition ${
+                  mode === 'signup' ? 'bg-[#d54ab6] text-white' : 'text-[#9e9e9e] hover:text-white'
                 }`}
               >
-                Daftar Baru
+                Daftar
               </button>
               <button
                 type="button"
@@ -492,11 +492,11 @@ export function LandingAuth({
                   setError(null);
                   setMessage(null);
                 }}
-                className={`rounded-lg py-2 transition ${
-                  mode === 'forgot' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                className={`py-2 transition ${
+                  mode === 'forgot' ? 'bg-[#ffa500] text-[#101010]' : 'text-[#9e9e9e] hover:text-white'
                 }`}
               >
-                Lupa Password
+                Reset
               </button>
             </div>
           )}

@@ -148,115 +148,161 @@ export function Home() {
     });
   }
 
+  const baseUrl = import.meta.env.BASE_URL || '/';
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      {/* Kak Nara Personalized First-Open Greeting Card */}
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-400/35 bg-gradient-to-r from-emerald-500/15 via-brand-500/10 to-cyan-500/10 px-5 py-4">
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-2xl ring-1 ring-emerald-400/40">
-            🌿
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-extrabold text-emerald-200">
-                Halo{userName ? ` ${userName}` : ''}! Kak Nara Menyapa Dulu 👋
-              </span>
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-slate-200">
-                {activeRoleMeta.label} · {activeLevel.name}
-              </span>
+    <div className="min-h-screen bg-[#101010] text-[#b8b8b8]">
+      {/* ONETEL ATMOSPHERIC LOGGED-IN HERO BANNER */}
+      <section
+        className="relative flex min-h-[380px] items-center py-16 md:min-h-[420px] md:pb-24"
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(16, 16, 16, 0.58) 0%, rgba(16, 16, 16, 0.50) 50%, rgba(16, 16, 16, 0.90) 100%), url('${baseUrl}images/onetel-hero-bg.jpg')`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      >
+        <div className="mx-auto w-full max-w-[1040px] px-4">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-l-[6px] border-l-[#d54ab6] bg-[#191919]/95 px-5 py-4">
+            <div className="flex items-start gap-3">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#009988] text-xl text-white">
+                🌿
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-extrabold text-white">
+                    Halo{userName ? ` ${userName}` : ''}! Kak Nara Menyapa Dulu 👋
+                  </span>
+                  <span className="border border-[#303030] bg-[#252525] px-2 py-0.5 text-[10px] font-bold uppercase text-[#ffa500]">
+                    {activeRoleMeta.label} · {activeLevel.name}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[#d4d4d4]">
+                  {voiceState.playing && voiceState.activeClause
+                    ? `“${voiceState.activeClause}”`
+                    : `Aku Kak Nara, teman belajarmu di Jarimatika 3D. Kita sapaan dulu dengan tenang sebelum masuk ke pelajaran atau latihan hari ini ya!`}
+                </p>
+              </div>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-slate-200 sm:text-sm">
-              {voiceState.playing && voiceState.activeClause
-                ? `“${voiceState.activeClause}”`
-                : `Aku Kak Nara, teman belajarmu di Jarimatika 3D. Kita sapaan dulu dengan tenang sebelum masuk ke pelajaran atau latihan hari ini ya!`}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={playWelcomeVoice}
+                className="onetel-btn px-4 py-2"
+              >
+                {voiceState.playing ? '⏹️ Hentikan Sapaan' : '🎙️ Dengar Sapaan'}
+              </button>
+              <Link to="/learn" className="onetel-btn-magenta px-4 py-2">
+                Mulai Belajar →
+              </Link>
+            </div>
+          </div>
+
+          <div className="max-w-2xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#ffa500]">
+              Kurikulum Merdeka · Multi-Agen AI
+            </p>
+            <h1 className="mt-2 text-3xl font-extrabold leading-tight text-white sm:text-5xl">
+              Jarimatika 3D — Belajar Pelan, Tenang, &amp; Seru!
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-[#e5e5e5]">
+              Dipandu <b>Kak Nara</b> &amp; <b>Kak Raka</b> dengan Tangan 3D interaktif dari berhitung
+              PAUD, perkalian 6–100, aljabar SMP, hingga trigonometri 5 jari &amp; kalkulus SMA.
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={playWelcomeVoice}
-            className="rounded-xl border border-emerald-400/45 bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-100 transition hover:bg-emerald-500/30"
-          >
-            {voiceState.playing ? '⏹️ Hentikan Sapaan' : '🎙️ Dengar Sapaan Kak Nara'}
-          </button>
+      </section>
+
+      {/* ONETEL OVERLAPPING TRICOLOR ACTION CARDS (#c14000 / #009988 / #ffa500) */}
+      <section className="relative z-20 mx-auto -mt-12 max-w-[1040px] px-4">
+        <div className="grid gap-6 md:grid-cols-3">
           <Link
             to="/learn"
-            className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-400"
+            className="onetel-divider-card block bg-[#c14000] px-6 py-8 text-center text-white"
           >
-            Mulai Belajar →
+            <div className="onetel-icon-ring text-3xl">🖐️</div>
+            <h2 className="text-xl font-bold text-white">Mulai Belajar 3D</h2>
+            <p className="mt-2 text-xs text-white/95">
+              Lihat pose jari kiri &amp; kanan langkah demi langkah dengan suara lembut Kak Raka.
+            </p>
           </Link>
-        </div>
-      </div>
 
-      {/* Hero */}
-      <section className="grid items-center gap-8 md:grid-cols-2">
-        <div>
-          <span className="inline-block rounded-full bg-brand-500/15 px-3 py-1 text-sm font-medium text-brand-200">
-            Kurikulum Merdeka · Multi-Agen AI &amp; AI Companion Alami
-          </span>
-          <h1 className="mt-4 text-4xl font-extrabold leading-tight text-white md:text-5xl">
-            Jarimatika <span className="text-brand-300">3D</span>
-            <br />
-            Belajar Pelan, Tenang, &amp; Seru!
-          </h1>
-          <p className="mt-4 max-w-md text-slate-300">
-            Dipandu <b>Kak Nara</b> (AI Companion lembut &amp; kalem) dan <b>Kak Raka</b> (Tutor
-            Jarimatika 3D) dengan materi Kurikulum Merdeka lengkap — mulai dari berhitung PAUD,
-            KPK/FPB &amp; sudut SD, aljabar SMP, hingga trigonometri 5 jari &amp; kalkulus SMA!
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              to="/learn"
-              className="rounded-xl bg-brand-500 px-6 py-3 font-semibold text-white shadow-soft transition hover:bg-brand-400"
+          <Link
+            to="/practice"
+            className="onetel-divider-card block bg-[#009988] px-6 py-8 text-center text-white"
+          >
+            <div className="onetel-icon-ring text-3xl">🎯</div>
+            <h2 className="text-xl font-bold text-white">Mode Latihan Soal</h2>
+            <p className="mt-2 text-xs text-white/95">
+              Uji kecepatan &amp; ketepatan berhitung dengan bimbingan koreksi otomatis AI.
+            </p>
+          </Link>
+
+          {(profile?.role === 'teacher' || profile?.role === 'school_admin') ? (
+            <a
+              href={`${baseUrl}school/`}
+              className="onetel-divider-card block bg-[#ffa500] px-6 py-8 text-center text-white"
             >
-              Mulai Belajar
-            </Link>
-            <Link
-              to="/practice"
-              className="rounded-xl border border-slate-600 px-6 py-3 font-semibold text-slate-200 transition hover:bg-white/5"
-            >
-              Mode Latihan
-            </Link>
+              <div className="onetel-icon-ring text-3xl">🏫</div>
+              <h2 className="text-xl font-bold text-white drop-shadow-sm">Portal SIM Sekolah</h2>
+              <p className="mt-2 text-xs font-medium text-white drop-shadow-sm">
+                Kelola Kop Surat, Kurikulum Terstruktur, Master Data, &amp; Rapor A4 sekolah Anda.
+              </p>
+            </a>
+          ) : (
             <button
-              onClick={playWelcomeVoice}
-              className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-5 py-3 font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
-            >
-              {voiceState.playing ? '⏹️ Hentikan Suara' : '🎙️ Sapaan Kak Nara'}
-            </button>
-            <button
+              type="button"
               onClick={() => setCheckoutOpen(true)}
-              className="rounded-xl border border-amber-400/45 bg-amber-500/15 px-5 py-3 font-semibold text-amber-200 transition hover:bg-amber-500/25"
+              className="onetel-divider-card block w-full bg-[#ffa500] px-6 py-8 text-center text-white"
             >
-              💎 Paket &amp; Upgrade
+              <div className="onetel-icon-ring text-3xl">💎</div>
+              <h2 className="text-xl font-bold text-white drop-shadow-sm">Paket &amp; Upgrade</h2>
+              <p className="mt-2 text-xs font-medium text-white drop-shadow-sm">
+                Buka Cloud AI, Brankas Pakar 28 metode, atau aktifkan lisensi sekolah berlangganan.
+              </p>
             </button>
-            {(profile?.role === 'teacher' || profile?.role === 'school_admin') && (
-              <Link
-                to="/school"
-                className="rounded-xl border border-cyan-400/50 bg-cyan-500/15 px-5 py-3 font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
-              >
-                🏫 Panel Guru / Sekolah
-              </Link>
-            )}
-          </div>
-        </div>
-
-        <div className="glass relative h-72 overflow-hidden rounded-3xl md:h-80">
-          <Scene3D
-            left={multiplyToFingers(7)}
-            right={multiplyToFingers(8)}
-            leftLabel="7"
-            rightLabel="8"
-            leftTitle="7 × 8 = 56"
-            rightTitle="Geser untuk putar"
-            leftHighlight
-            rightHighlight
-          />
+          )}
         </div>
       </section>
 
+      <div className="mx-auto max-w-[1040px] px-4 py-12">
+        {/* ONETEL 50/50 #191919 STUDIO PREVIEW */}
+        <section className="grid overflow-hidden border-2 border-[#303030] bg-[#191919] md:grid-cols-2">
+          <div className="h-72 bg-[#0b0b0b] md:h-80">
+            <Scene3D
+              left={multiplyToFingers(7)}
+              right={multiplyToFingers(8)}
+              leftLabel="7"
+              rightLabel="8"
+              leftTitle="7 × 8 = 56"
+              rightTitle="Geser untuk putar"
+              leftHighlight
+              rightHighlight
+            />
+          </div>
+          <div className="flex flex-col justify-between p-7">
+            <div>
+              <h2 className="text-2xl font-extrabold text-white">Pratinjau Studio 3D</h2>
+              <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8] sm:text-sm">
+                Putar model tangan kiri &amp; kanan untuk mengamati cara Jarimatika membentuk angka
+                hingga puluhan dan perkalian 6–100.
+              </p>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <Link to="/learn" className="onetel-btn-magenta px-5 py-2.5">
+                Buka Ruang Belajar
+              </Link>
+              <button onClick={playWelcomeVoice} className="onetel-btn px-4 py-2.5">
+                {voiceState.playing ? '⏹️ Hentikan Suara' : '🎙️ Sapaan Kak Nara'}
+              </button>
+              <button onClick={() => setCheckoutOpen(true)} className="onetel-btn px-4 py-2.5">
+                💎 Paket &amp; Upgrade
+              </button>
+            </div>
+          </div>
+        </section>
+
       {/* Multi-Agent AI Architecture */}
-      <section className="mt-12 grid gap-4 md:grid-cols-5">
+      <section className="mt-10 grid gap-4 md:grid-cols-5">
         <AgentCard
           badge="Agen 1"
           emoji="🌿"
@@ -593,6 +639,7 @@ export function Home() {
         profile={profile}
         userEmail={user?.email}
       />
+      </div>
     </div>
   );
 }

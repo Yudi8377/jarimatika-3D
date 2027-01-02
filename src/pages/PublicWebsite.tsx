@@ -124,7 +124,7 @@ const GALLERY_SHOWCASE: GalleryItem[] = [
     id: 'gal-trig',
     row: 'top',
     tag: 'SMA · JARI TERUJI',
-    accent: '#e08900',
+    accent: '#ffa500',
     title: 'Trik 5 Jari Trigonometri',
     subtitle: 'Sudut istimewa 0°, 30°, 45°, 60°, 90°',
     demoIndex: 2,
@@ -172,7 +172,7 @@ const GALLERY_SHOWCASE: GalleryItem[] = [
     id: 'gal-sim',
     row: 'bottom',
     tag: 'PORTAL SEKOLAH',
-    accent: '#e08900',
+    accent: '#ffa500',
     title: 'Kop Surat & Rapor Resmi A4',
     subtitle: 'SIM Sekolah terpisah di /school/',
     demoIndex: 1,
@@ -214,6 +214,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
   const baseUrl = import.meta.env.BASE_URL || '/';
   const [activeDemoIdx, setActiveDemoIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState<number | null>(null);
+  const [studioTab, setStudioTab] = useState<'3d' | 'photo'>('3d');
   const [pricingTab, setPricingTab] = useState<'school' | 'personal'>('school');
   const [plans, setPlans] = useState<PricingPlan[]>(DEFAULT_PRICING_PLANS);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -309,39 +310,35 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
 
   const navItems = [
     { id: 'top', label: 'BERANDA' },
-    { id: 'tentang', label: 'TENTANG' },
-    { id: 'galeri', label: 'GALERI 3D' },
+    { id: 'studio3d', label: 'STUDIO 3D' },
+    { id: 'galeri', label: 'GALERI' },
     { id: 'kurikulum', label: 'KURIKULUM' },
     { id: 'harga', label: 'HARGA' },
-    { id: 'faq', label: 'FAQ' },
+    { id: 'kontak', label: 'KONTAK' },
   ];
 
   return (
     <div className="min-h-screen bg-[#101010] text-[#b8b8b8]">
-      {/* ONETEL FLOATING TOP NAVBAR (#202020 + 6px solid #d54ab6 left accent) */}
-      <div className="sticky top-0 z-40 px-3 pt-3 sm:px-4 sm:pt-4">
-        <header className="onetel-navbar mx-auto max-w-6xl">
-          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      {/* ONETEL FLOATING NAVBAR (#202020 + 6px solid #d54ab6 left bar) */}
+      <div className="sticky top-0 z-40 px-3 pt-4 sm:px-6">
+        <header className="onetel-navbar mx-auto max-w-[1040px]">
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
+            {/* Onetel Iconic Pink Circle + Bold Wordmark */}
             <a
               href="#top"
               onClick={() => handleNavClick('top')}
-              className="flex items-center gap-2.5 group"
+              className="group flex items-center gap-1.5 py-1"
             >
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d54ab6] text-base text-white transition group-hover:scale-105">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d54ab6] text-base font-black text-white transition group-hover:scale-105">
                 ✋
               </span>
-              <div className="leading-none">
-                <span className="text-lg font-extrabold tracking-wide text-white sm:text-xl">
-                  JARIMATIKA<span className="text-[#ffa500]">3D</span>
-                </span>
-                <span className="ml-2 hidden border border-[#303030] bg-[#191919] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#009988] sm:inline-block">
-                  Kurikulum Merdeka
-                </span>
-              </div>
+              <span className="text-xl font-extrabold tracking-wide text-white sm:text-2xl">
+                JARIMATIKA<span className="text-[#ffa500]">3D</span>
+              </span>
             </a>
 
-            {/* Desktop Onetel Links */}
-            <nav className="hidden items-center text-[12px] font-semibold tracking-wider lg:flex">
+            {/* Clean Onetel Uppercase Links */}
+            <nav className="hidden items-center text-[12px] font-medium tracking-wider lg:flex">
               {navItems.map((item) => {
                 const isActive = activeNav === item.id;
                 return (
@@ -349,7 +346,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     key={item.id}
                     href={`#${item.id}`}
                     onClick={() => handleNavClick(item.id)}
-                    className={`px-3.5 py-2.5 transition ${
+                    className={`px-3 py-3 transition ${
                       isActive
                         ? 'bg-[#333333] text-[#ffa500]'
                         : 'text-[#f2f2f2] hover:text-[#ffa500]'
@@ -359,40 +356,39 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   </a>
                 );
               })}
-            </nav>
-
-            {/* Right Action Controls + Mobile Magenta Toggle */}
-            <div className="flex items-center gap-2 text-[11px]">
               <a
                 href={`${baseUrl}school/`}
-                className="hidden border border-[#009988] bg-[#009988]/15 px-3 py-2 font-bold uppercase tracking-wider text-[#5eead4] transition hover:bg-[#009988] hover:text-white sm:inline-block"
+                className="px-3 py-3 font-bold text-[#5eead4] transition hover:text-[#ffa500]"
               >
-                🏫 SIM Sekolah
+                SIM SEKOLAH
               </a>
               <Link
                 to="/auth"
-                className="hidden border border-white/60 px-3.5 py-2 font-bold uppercase tracking-wider text-white transition hover:border-transparent hover:bg-[#009988] sm:inline-block"
+                className="ml-1 border border-white/60 px-3.5 py-1.5 font-bold text-white transition hover:border-transparent hover:bg-[#009988]"
+              >
+                MASUK
+              </Link>
+            </nav>
+
+            {/* Mobile Controls + Onetel Magenta Toggle */}
+            <div className="flex items-center gap-2 lg:hidden">
+              <Link
+                to="/auth"
+                className="border border-white/70 px-3 py-1.5 text-[11px] font-bold uppercase text-white"
               >
                 Masuk
-              </Link>
-              <Link
-                to="/auth?mode=signup"
-                className="bg-[#d54ab6] px-3.5 py-2 font-bold uppercase tracking-wider text-white transition hover:bg-[#009988]"
-              >
-                Daftar
               </Link>
               <button
                 type="button"
                 aria-label="Toggle Menu"
                 onClick={() => setMobileMenuOpen((v) => !v)}
-                className="grid h-9 w-9 place-items-center bg-[#d54ab6] text-white transition hover:bg-[#009988] lg:hidden"
+                className="grid h-10 w-10 place-items-center bg-[#d54ab6] text-white transition hover:bg-[#009988]"
               >
-                <span className="text-base font-bold">{mobileMenuOpen ? '✕' : '☰'}</span>
+                <span className="text-lg font-bold">{mobileMenuOpen ? '✕' : '☰'}</span>
               </button>
             </div>
           </div>
 
-          {/* Mobile Drawer */}
           {mobileMenuOpen && (
             <div className="border-t border-[#303030] bg-[#191919] px-4 py-3 lg:hidden">
               <div className="flex flex-col gap-1 text-xs font-bold tracking-wider">
@@ -408,18 +404,18 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     {item.label}
                   </a>
                 ))}
-                <div className="mt-2 flex flex-wrap gap-2 border-t border-[#303030] pt-3">
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#303030] pt-3">
                   <a
                     href={`${baseUrl}school/`}
-                    className="flex-1 border border-[#009988] bg-[#009988]/15 px-3 py-2 text-center uppercase text-[#5eead4]"
+                    className="bg-[#009988] px-3 py-2.5 text-center uppercase text-white"
                   >
                     🏫 SIM Sekolah
                   </a>
                   <Link
-                    to="/auth"
-                    className="flex-1 border border-white/60 px-3 py-2 text-center uppercase text-white"
+                    to="/auth?mode=signup"
+                    className="bg-[#d54ab6] px-3 py-2.5 text-center uppercase text-white"
                   >
-                    Masuk Akun
+                    Daftar Gratis
                   </Link>
                 </div>
               </div>
@@ -428,159 +424,71 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </header>
       </div>
 
-      {/* HERO SECTION (#home): Atmospheric Photo Backdrop + Interactive 3D Stage */}
+      {/* ONETEL #home HERO BANNER: Full-Bleed Atmospheric Photo + Clean Editorial Focus so the 3 Overlapping Cards Sit Prominently Above the Fold */}
       <section
         id="top"
-        className="relative -mt-16 overflow-hidden border-b border-[#252525] pt-24 pb-24 md:pt-28 md:pb-28"
+        className="relative -mt-20 flex min-h-[470px] items-center pt-28 pb-24 md:min-h-[520px] md:pt-32 md:pb-28"
         style={{
-          backgroundImage: `linear-gradient(105deg, rgba(16, 16, 16, 0.92) 0%, rgba(16, 16, 16, 0.80) 52%, rgba(16, 16, 16, 0.88) 100%), url('${baseUrl}images/onetel-hero-bg.jpg')`,
+          backgroundImage: `linear-gradient(180deg, rgba(16, 16, 16, 0.56) 0%, rgba(16, 16, 16, 0.44) 48%, rgba(16, 16, 16, 0.88) 100%), url('${baseUrl}images/onetel-hero-bg.jpg')`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
         }}
       >
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 lg:grid-cols-[1.08fr_1fr]">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ffa500]">
-              Selamat Datang di Studio Belajar Jarimatika 3D
+        <div className="mx-auto w-full max-w-[1040px] px-4">
+          <div className="mx-auto max-w-2xl md:ml-[28%] md:mr-0">
+            <p className="text-base font-medium tracking-wide text-white/90 sm:text-xl">
+              selamat datang di
             </p>
-            <h1 className="mt-3 text-3xl font-extrabold leading-[1.15] tracking-tight text-white sm:text-5xl">
-              Matematika Jadi Nyata Lewat{' '}
-              <span className="text-[#ffa500]">Tangan 3D</span> &amp;{' '}
-              <span className="text-[#009988]">Kak Nara AI</span>
+            <h1 className="mt-1.5 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+              Jarimatika 3D &amp; Kak Nara AI
             </h1>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#d4d4d4] sm:text-base">
-              Anak-anak tidak sekadar menghafal angka — mereka <b>melihat gerakan tiap jari 3D</b>{' '}
-              yang sinkron dengan penjelasan ramah <b>Kak Nara</b> dan <b>Kak Raka</b>, mulai dari
-              berhitung 1–100, perkalian Jarimatika 6–100, hingga trigonometri 5 jari &amp; kalkulus.
+            <p className="mt-4 text-sm leading-relaxed text-[#e5e5e5] sm:text-base">
+              Studio edukasi hitung jari interaktif untuk <b>PAUD, SD, SMP, SMA &amp; Umum</b> —
+              menyelaraskan gerakan tangan 3D presisi, suara tenang Kak Nara, dan 28 Brankas Pakar.
             </p>
 
-            {/* Signature Sharp Rectangular Onetel Buttons */}
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link to="/auth?mode=signup" className="onetel-btn-magenta px-6 py-3.5">
-                🚀 Mulai Belajar Gratis
+              <Link to="/auth?mode=signup" className="onetel-btn-magenta px-6 py-3">
+                Mulai Belajar Gratis
               </Link>
-              <Link to="/auth" className="onetel-btn px-6 py-3.5">
-                🔐 Masuk ke Aplikasi
-              </Link>
+              <a
+                href="#studio3d"
+                onClick={() => handleNavClick('studio3d')}
+                className="onetel-btn px-6 py-3"
+              >
+                Coba Tangan 3D ↓
+              </a>
               <button
                 type="button"
                 onClick={() => playPersonaDemo('nara')}
-                className="border-2 border-[#009988] bg-[#009988]/20 px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#009988]"
+                className="onetel-btn px-5 py-3"
               >
-                {voiceState.playing ? '⏹️ Hentikan Suara' : '🎙️ Sapaan Kak Nara'}
+                {voiceState.playing ? '⏹️ Stop Suara' : '🎙️ Sapaan Kak Nara'}
               </button>
             </div>
 
             {voiceState.playing && voiceState.activeClause && (
               <div className="mt-4 border-l-4 border-[#009988] bg-[#191919]/95 px-4 py-2.5 text-xs text-white">
-                🌿 <b className="text-[#5eead4]">Suara Aktif:</b> “{voiceState.activeClause}”
+                🌿 <b className="text-[#5eead4]">Kak Nara:</b> “{voiceState.activeClause}”
               </div>
             )}
-
-            <div className="mt-8 grid grid-cols-3 gap-3 text-xs">
-              <div className="border border-[#303030] bg-[#191919]/90 p-3.5">
-                <p className="text-lg font-extrabold text-white">5 Jenjang</p>
-                <p className="text-[#9e9e9e]">PAUD s.d. SMA &amp; Umum</p>
-              </div>
-              <div className="border border-[#303030] bg-[#191919]/90 p-3.5">
-                <p className="text-lg font-extrabold text-[#ffa500]">28 Teknik</p>
-                <p className="text-[#9e9e9e]">Brankas Pakar Teruji</p>
-              </div>
-              <div className="border border-[#303030] bg-[#191919]/90 p-3.5">
-                <p className="text-lg font-extrabold text-[#5eead4]">SIM Sekolah</p>
-                <p className="text-[#9e9e9e]">Kop Surat &amp; PDF A4</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Interactive 3D Showcase Frame (Onetel Charcoal Container) */}
-          <div className="onetel-card p-4 shadow-onetel">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#303030] pb-2.5">
-              <span className="bg-[#252525] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5eead4]">
-                {demo.badge}
-              </span>
-              <span className="text-xs font-bold text-[#ffa500]">{demo.title}</span>
-            </div>
-
-            <div className="h-72 overflow-hidden border border-[#303030] bg-[#0b0b0b]">
-              <Scene3D
-                left={demo.customLeft ?? activeStep.left}
-                right={demo.customRight ?? activeStep.right}
-                leftLabel={labels.leftLabel}
-                rightLabel={labels.rightLabel}
-                leftTitle={demo.title}
-                rightTitle="Putar 3D dengan mouse / sentuh"
-                leftHighlight={activeStep.highlight === 'left' || activeStep.highlight === 'both'}
-                rightHighlight={activeStep.highlight === 'right' || activeStep.highlight === 'both'}
-              />
-            </div>
-
-            <p className="mt-3 border-l-4 border-[#ffa500] bg-[#141414] px-3.5 py-2.5 text-xs text-[#e5e5e5]">
-              💡 {activeStepIdx === demoSolution.steps.length - 1 ? demo.caption : activeStep.text}
-            </p>
-
-            {/* Demo Preset Switcher + Step scrubber */}
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {HERO_DEMOS.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveDemoIdx(idx);
-                    setStepIdx(null);
-                  }}
-                  className={`px-2.5 py-1.5 text-[11px] font-bold transition ${
-                    idx === activeDemoIdx
-                      ? 'bg-[#009988] text-white'
-                      : 'border border-[#303030] bg-[#202020] text-[#b8b8b8] hover:border-[#ffa500] hover:text-white'
-                  }`}
-                >
-                  {item.title}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 flex items-center justify-between text-[11px] text-[#9e9e9e]">
-              <span>
-                Langkah {activeStepIdx + 1}/{demoSolution.steps.length}
-              </span>
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setStepIdx(Math.max(0, activeStepIdx - 1))}
-                  disabled={activeStepIdx === 0}
-                  className="border border-[#303030] bg-[#202020] px-2.5 py-1 font-bold text-white transition hover:bg-[#009988] disabled:opacity-40"
-                >
-                  ← Langkah
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStepIdx(Math.min(demoSolution.steps.length - 1, activeStepIdx + 1))
-                  }
-                  disabled={activeStepIdx >= demoSolution.steps.length - 1}
-                  className="border border-[#303030] bg-[#202020] px-2.5 py-1 font-bold text-white transition hover:bg-[#009988] disabled:opacity-40"
-                >
-                  Langkah →
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* SIGNATURE ONETEL OVERLAPPING TRICOLOR DIVIDER TRIO (#c14000 / #009988 / #e08900) */}
-      <section className="relative z-20 mx-auto -mt-12 max-w-6xl px-4">
+      {/* SIGNATURE ONETEL OVERLAPPING TRICOLOR DIVIDER TRIO (#c14000 / #009988 / #ffa500) */}
+      <section className="relative z-20 mx-auto -mt-14 max-w-[1040px] px-4">
         <div className="grid gap-6 md:grid-cols-3">
           <a
-            href="#galeri"
-            onClick={() => handleNavClick('galeri')}
+            href="#studio3d"
+            onClick={() => handleNavClick('studio3d')}
             className="onetel-divider-card block bg-[#c14000] px-6 py-10 text-center text-white"
           >
             <div className="onetel-icon-ring text-3xl">🖐️</div>
-            <h2 className="text-xl font-bold tracking-tight text-white">Tangan 3D Responsif</h2>
-            <p className="mt-2.5 text-xs leading-relaxed text-white/90">
-              Model tangan kiri &amp; kanan proporsional lintas perangkat (HP, tablet, laptop)
-              lengkap dengan kontrol langkah &amp; jeda seketika.
+            <h2 className="text-2xl font-bold tracking-tight text-white">Tangan 3D Responsif</h2>
+            <p className="mt-3 text-xs leading-relaxed text-white/95">
+              Model tangan kanan &amp; kiri proporsional di HP, tablet, &amp; laptop — lengkap
+              dengan kontrol langkah &amp; jeda instan.
             </p>
           </a>
 
@@ -590,121 +498,224 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             className="onetel-divider-card block bg-[#009988] px-6 py-10 text-center text-white"
           >
             <div className="onetel-icon-ring text-3xl">🧭</div>
-            <h2 className="text-xl font-bold tracking-tight text-white">Mudah &amp; Tervalidasi</h2>
-            <p className="mt-2.5 text-xs leading-relaxed text-white/90">
-              Klasifikasi jujur antara Jarimatika Kanonik, metode jari teruji, dan alat peraga
-              Kurikulum Merdeka serta 28 Brankas AI.
+            <h2 className="text-2xl font-bold tracking-tight text-white">Mudah &amp; Tervalidasi</h2>
+            <p className="mt-3 text-xs leading-relaxed text-white/95">
+              Klasifikasi jujur antara Jarimatika Kanonik, metode jari teruji, peraga Kurikulum
+              Merdeka, dan 28 Brankas AI.
             </p>
           </a>
 
           <a
             href={`${baseUrl}school/`}
-            className="onetel-divider-card block bg-[#e08900] px-6 py-10 text-center text-white"
+            className="onetel-divider-card block bg-[#ffa500] px-6 py-10 text-center text-white"
           >
             <div className="onetel-icon-ring text-3xl">🏫</div>
-            <h2 className="text-xl font-bold tracking-tight text-white">SIM Sekolah Terpadu</h2>
-            <p className="mt-2.5 text-xs leading-relaxed text-white/95">
-              Aplikasi khusus sekolah mitra (`/school/`): Kop Surat &amp; NPSN, Kurikulum
-              Terstruktur, Master Data, KKM, &amp; Cetak PDF A4.
+            <h2 className="text-2xl font-bold tracking-tight text-white drop-shadow-sm">
+              SIM Sekolah Terpadu
+            </h2>
+            <p className="mt-3 text-xs font-medium leading-relaxed text-white drop-shadow-sm">
+              Portal terpisah <code>/school/</code> untuk sekolah mitra: Kop Surat &amp; NPSN,
+              Kurikulum berjenjang, Master Data, KKM, &amp; Rapor A4.
             </p>
           </a>
         </div>
       </section>
 
-      {/* ONETEL SPLIT 50/50 #about SECTION (#191919 flush image + editorial + skill bars) */}
-      <section id="tentang" className="mx-auto max-w-6xl px-4 pt-16 pb-12">
-        <div className="grid overflow-hidden border-2 border-[#303030] bg-[#191919] lg:grid-cols-2">
-          <div className="relative min-h-[300px]">
-            <img
-              src={`${baseUrl}images/onetel-studio-about.jpg`}
-              alt="Studio pembelajaran hitung jari 3D bersama guru dan siswa"
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-5">
-              <span className="bg-[#d54ab6] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white">
-                Studio Pembelajaran Interaktif
-              </span>
+      {/* ONETEL #about 50/50 SPLIT STUDIO BLOCK (#191919): Interactive Live 3D Hands + Editorial Story & Progress Bars */}
+      <section id="studio3d" className="mx-auto max-w-[1040px] px-4 pt-12 pb-12">
+        <div className="grid overflow-hidden bg-[#191919] lg:grid-cols-2">
+          {/* Left 50%: Zero-Padding Interactive 3D Stage / Studio Photo Switch */}
+          <div className="flex flex-col bg-[#141414]">
+            <div className="flex items-center justify-between border-b border-[#2a2a2a] px-4 py-2.5 text-[11px]">
+              <div className="flex gap-2 font-bold uppercase tracking-wider">
+                <button
+                  type="button"
+                  onClick={() => setStudioTab('3d')}
+                  className={`px-2.5 py-1 transition ${
+                    studioTab === '3d' ? 'bg-[#009988] text-white' : 'text-[#9e9e9e] hover:text-white'
+                  }`}
+                >
+                  🖐️ Simulasi 3D Live
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudioTab('photo')}
+                  className={`px-2.5 py-1 transition ${
+                    studioTab === 'photo'
+                      ? 'bg-[#d54ab6] text-white'
+                      : 'text-[#9e9e9e] hover:text-white'
+                  }`}
+                >
+                  📷 Foto Studio
+                </button>
+              </div>
+              <span className="font-bold text-[#ffa500]">{demo.title}</span>
             </div>
+
+            {studioTab === '3d' ? (
+              <div className="flex flex-1 flex-col justify-between p-4">
+                <div className="h-72 overflow-hidden border border-[#2c2c2c] bg-[#0b0b0b]">
+                  <Scene3D
+                    left={demo.customLeft ?? activeStep.left}
+                    right={demo.customRight ?? activeStep.right}
+                    leftLabel={labels.leftLabel}
+                    rightLabel={labels.rightLabel}
+                    leftTitle={demo.badge}
+                    rightTitle="Putar 3D dengan mouse / sentuh"
+                    leftHighlight={activeStep.highlight === 'left' || activeStep.highlight === 'both'}
+                    rightHighlight={activeStep.highlight === 'right' || activeStep.highlight === 'both'}
+                  />
+                </div>
+                <p className="mt-3 border-l-4 border-[#ffa500] bg-[#1c1c1c] px-3 py-2 text-xs text-white">
+                  💡{' '}
+                  {activeStepIdx === demoSolution.steps.length - 1
+                    ? demo.caption
+                    : activeStep.text}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {HERO_DEMOS.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveDemoIdx(idx);
+                        setStepIdx(null);
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-bold transition ${
+                        idx === activeDemoIdx
+                          ? 'bg-[#009988] text-white'
+                          : 'border border-[#303030] bg-[#202020] text-[#b8b8b8] hover:text-white'
+                      }`}
+                    >
+                      {item.title}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#9e9e9e]">
+                  <span>
+                    Langkah {activeStepIdx + 1}/{demoSolution.steps.length}
+                  </span>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setStepIdx(Math.max(0, activeStepIdx - 1))}
+                      disabled={activeStepIdx === 0}
+                      className="border border-[#303030] bg-[#202020] px-2.5 py-1 font-bold text-white hover:bg-[#009988] disabled:opacity-40"
+                    >
+                      ← Langkah
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStepIdx(Math.min(demoSolution.steps.length - 1, activeStepIdx + 1))
+                      }
+                      disabled={activeStepIdx >= demoSolution.steps.length - 1}
+                      className="border border-[#303030] bg-[#202020] px-2.5 py-1 font-bold text-white hover:bg-[#009988] disabled:opacity-40"
+                    >
+                      Langkah →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="relative flex-1 min-h-[360px]">
+                <img
+                  src={`${baseUrl}images/onetel-studio-about.jpg`}
+                  alt="Guru dan siswa belajar hitung jari 3D"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-5">
+                  <span className="bg-[#d54ab6] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white">
+                    Pendampingan Kelas &amp; Keluarga
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-col justify-between p-7 sm:p-10">
+          {/* Right 50%: Onetel #about-des Editorial Narrative + Progress Bars */}
+          <div className="flex flex-col justify-between p-7 sm:p-9">
             <div>
               <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
-                Pendekatan Pendidikan Cerdas &amp; Jujur
+                Studio Belajar &amp; Metode Jujur
               </h2>
-              <p className="mt-4 text-sm leading-relaxed text-[#b8b8b8]">
-                Jarimatika 3D menggabungkan keakuratan teknik hitung jari Indonesia bersama
-                bimbingan AI yang tenang dan terstruktur. Anak disambut hangat oleh Kak Nara
-                terlebih dahulu sebelum Kak Raka memandu pergerakan tiap ruas jari.
+              <p className="mt-4 text-sm leading-relaxed text-[#a8a8a8]">
+                Saat anak masuk ke Jarimatika 3D, Kak Nara terlebih dahulu menyapa namanya secara
+                tenang sebelum Kak Raka memperagakan gerakan ruas jari kiri dan kanan langkah demi
+                langkah.
               </p>
-              <p className="mt-3 text-sm leading-relaxed text-[#b8b8b8]">
-                Setiap modul diberi label metode secara transparan agar guru, orang tua, dan
-                sekolah tahu persis mana teknik Jarimatika kanonik, metode jari teruji, maupun
-                visualisasi alat peraga Kurikulum Merdeka.
+              <p className="mt-3 text-sm leading-relaxed text-[#a8a8a8]">
+                Semua topik diberi klasifikasi jujur agar siswa, orang tua, dan guru mengetahui mana
+                Jarimatika kanonik Indonesia, metode jari teruji internasional, maupun alat peraga
+                visual Kurikulum Merdeka.
               </p>
 
-              {/* Onetel About Progress Bars */}
+              {/* Onetel Flat 4px Progress Bars */}
               <div className="mt-6 space-y-3 text-xs">
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
                     <span>Jarimatika Kanonik (PAUD–SD)</span>
                     <span className="text-[#009988]">100%</span>
                   </div>
-                  <div className="h-1.5 w-full bg-[#303030]">
-                    <div className="h-1.5 w-full bg-[#009988]" />
+                  <div className="h-1 w-full bg-[#303030]">
+                    <div className="h-1 w-full bg-[#009988]" />
                   </div>
                 </div>
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
-                    <span>Metode Jari Teruji Internasional (Trigonometri &amp; Biner)</span>
+                    <span>Metode Jari Teruji (Trigonometri &amp; Biner)</span>
                     <span className="text-[#ffa500]">100%</span>
                   </div>
-                  <div className="h-1.5 w-full bg-[#303030]">
-                    <div className="h-1.5 w-full bg-[#ffa500]" />
+                  <div className="h-1 w-full bg-[#303030]">
+                    <div className="h-1 w-full bg-[#ffa500]" />
                   </div>
                 </div>
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
-                    <span>SIM Sekolah Kop Surat, KKM &amp; Rapor Resmi A4</span>
+                    <span>SIM Sekolah Kop Surat, KKM &amp; Cetak A4</span>
                     <span className="text-[#d54ab6]">100%</span>
                   </div>
-                  <div className="h-1.5 w-full bg-[#303030]">
-                    <div className="h-1.5 w-full bg-[#d54ab6]" />
+                  <div className="h-1 w-full bg-[#303030]">
+                    <div className="h-1 w-full bg-[#d54ab6]" />
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <a href="#kurikulum" onClick={() => handleNavClick('kurikulum')} className="onetel-btn inline-block px-6 py-3">
+              <a
+                href="#kurikulum"
+                onClick={() => handleNavClick('kurikulum')}
+                className="onetel-btn inline-block px-6 py-3"
+              >
                 Pelajari Lebih Lanjut
               </a>
               <a href={`${baseUrl}school/`} className="onetel-btn inline-block px-6 py-3">
-                Buka Portal Sekolah →
+                Portal SIM Sekolah
               </a>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ONETEL ASYMMETRIC 3 + 4 PORTFOLIO MOSAIC WITH LIVE 3D LIGHTBOX */}
-      <section id="galeri" className="mx-auto max-w-6xl px-4 py-12">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-extrabold text-white">Galeri Simulasi &amp; Modul 3D</h2>
-          <p className="mt-3 text-xs leading-relaxed text-[#9e9e9e] sm:text-sm">
-            Klik kartu mana pun untuk membuka Lightbox interaktif 3D dan melihat rumus di balik
-            gerakan jari per jenjang.
+      {/* ONETEL #portfolio ASYMMETRIC 3 + 4 MOSAIC + LIVE LIGHTBOX */}
+      <section id="galeri" className="mx-auto max-w-[1040px] px-4 py-12">
+        <div className="mx-auto max-w-xl text-center">
+          <h2 className="text-3xl font-extrabold text-white">Galeri Modul &amp; Pose 3D</h2>
+          <p className="mt-3 text-xs leading-relaxed text-[#9a9a9a] sm:text-sm">
+            Pilih kartu di bawah untuk membuka pratinjau tangan 3D interaktif beserta notasi rumus
+            tiap jenjang pendidikan.
           </p>
         </div>
 
-        {/* Row 1: 3 Cards (Onetel col-md-4 zero-gap row) */}
-        <div className="mt-8 grid gap-[2px] border-2 border-[#303030] bg-[#101010] md:grid-cols-3">
+        {/* Row 1: 3 Cards (col-md-4 zero-gap) */}
+        <div className="mt-8 grid gap-[2px] bg-[#101010] md:grid-cols-3">
           {GALLERY_SHOWCASE.filter((g) => g.row === 'top').map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setLightboxItem(item)}
-              className="group relative flex min-h-[210px] flex-col justify-between bg-[#191919] p-6 text-left transition hover:bg-[#222222]"
+              className="group flex min-h-[210px] flex-col justify-between bg-[#191919] p-6 text-left transition hover:bg-[#242424]"
             >
               <div className="flex items-center justify-between">
                 <span
@@ -713,8 +724,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 >
                   {item.tag}
                 </span>
-                <span className="text-xs font-bold text-[#9e9e9e] transition group-hover:text-[#ffa500]">
-                  PRATINJAU 3D ↗
+                <span className="text-[11px] font-bold text-[#8e8e8e] group-hover:text-[#ffa500]">
+                  LIGHTBOX 3D ↗
                 </span>
               </div>
               <div className="my-4">
@@ -723,21 +734,21 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 </h3>
                 <p className="mt-1 text-xs text-[#9e9e9e]">{item.subtitle}</p>
               </div>
-              <p className="border-t border-[#2a2a2a] pt-3 font-mono text-xs text-[#5eead4]">
+              <p className="border-t border-[#2c2c2c] pt-3 font-mono text-xs text-[#5eead4]">
                 {item.formula}
               </p>
             </button>
           ))}
         </div>
 
-        {/* Row 2: 4 Cards (Onetel col-md-3 zero-gap row) */}
-        <div className="grid gap-[2px] border-x-2 border-b-2 border-[#303030] bg-[#101010] sm:grid-cols-2 lg:grid-cols-4">
+        {/* Row 2: 4 Cards (col-md-3 zero-gap) */}
+        <div className="mt-[2px] grid gap-[2px] bg-[#101010] sm:grid-cols-2 lg:grid-cols-4">
           {GALLERY_SHOWCASE.filter((g) => g.row === 'bottom').map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setLightboxItem(item)}
-              className="group flex min-h-[180px] flex-col justify-between bg-[#161616] p-5 text-left transition hover:bg-[#222222]"
+              className="group flex min-h-[180px] flex-col justify-between bg-[#161616] p-5 text-left transition hover:bg-[#242424]"
             >
               <div className="flex items-center justify-between gap-2">
                 <span
@@ -746,7 +757,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 >
                   {item.tag}
                 </span>
-                <span className="text-[11px] font-bold text-[#777] group-hover:text-white">+</span>
+                <span className="text-xs font-bold text-[#777] group-hover:text-white">+</span>
               </div>
               <div className="my-3">
                 <h3 className="text-sm font-extrabold text-white group-hover:text-[#ffa500]">
@@ -765,29 +776,29 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             onClick={() => setShowAllCurriculum((v) => !v)}
             className="onetel-btn px-7 py-3"
           >
-            {showAllCurriculum ? 'Sembunyikan Detail Jenjang' : 'Lihat Semua Kurikulum'}
+            {showAllCurriculum ? 'Tutup Detail Kurikulum' : 'View More'}
           </button>
         </div>
       </section>
 
-      {/* ONETEL #team INSPIRED PERSONA SPOTLIGHT (2px solid #303030 + #d54ab6 role text) */}
-      <section className="mx-auto max-w-6xl px-4 py-10">
+      {/* ONETEL #team PERSONA CARDS (border: 2px solid #303030, #d54ab6 titles) */}
+      <section className="mx-auto max-w-[1040px] px-4 py-10">
         <h2 className="text-center text-3xl font-extrabold text-white">
-          Tim Pendamping AI &amp; Ekosistem Belajar
+          Tim AI &amp; Ekosistem Belajar
         </h2>
         <div className="mt-8 grid gap-6 md:grid-cols-3">
           <div className="onetel-card flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 flex h-14 w-14 items-center justify-center border-2 border-[#303030] bg-[#141414] text-3xl">
+              <div className="mb-4 grid h-14 w-14 place-items-center border border-[#303030] bg-[#121212] text-3xl">
                 🌿
               </div>
               <h3 className="text-xl font-extrabold text-white">KAK NARA</h3>
               <h4 className="mt-0.5 text-xs font-bold uppercase tracking-wider text-[#d54ab6]">
-                Pendamping Lembut &amp; Sapaan Personal
+                Pendamping Lembut &amp; Sapaan
               </h4>
-              <p className="mt-3 text-xs leading-relaxed text-[#b8b8b8]">
-                Menyambut anak dengan namanya secara tenang saat aplikasi dibuka, menjaga rasa
-                aman, dan memberikan dorongan positif tanpa tekanan.
+              <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
+                Menyambut anak dengan namanya secara hangat saat aplikasi dibuka tanpa membombardir
+                soal terlebih dahulu.
               </p>
             </div>
             <button
@@ -801,16 +812,16 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
 
           <div className="onetel-card flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 flex h-14 w-14 items-center justify-center border-2 border-[#303030] bg-[#141414] text-3xl">
+              <div className="mb-4 grid h-14 w-14 place-items-center border border-[#303030] bg-[#121212] text-3xl">
                 🖐️
               </div>
               <h3 className="text-xl font-extrabold text-white">KAK RAKA</h3>
               <h4 className="mt-0.5 text-xs font-bold uppercase tracking-wider text-[#d54ab6]">
-                Pemandu Pose Jari 3D Step-by-Step
+                Pemandu Pose Jari 3D
               </h4>
-              <p className="mt-3 text-xs leading-relaxed text-[#b8b8b8]">
-                Menyelaraskan narasi suara dengan tiap lipatan dan angkatan jari 3D pada tangan
-                kiri dan kanan sehingga konsep angka langsung terlihat nyata.
+              <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
+                Membimbing urutan lipatan jari tangan kiri dan kanan selaras dengan narasi suara
+                untuk berbagai metode berhitung.
               </p>
             </div>
             <button
@@ -824,16 +835,16 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
 
           <div className="onetel-card flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 flex h-14 w-14 items-center justify-center border-2 border-[#303030] bg-[#141414] text-3xl">
+              <div className="mb-4 grid h-14 w-14 place-items-center border border-[#303030] bg-[#121212] text-3xl">
                 🏫
               </div>
               <h3 className="text-xl font-extrabold text-white">SIM SEKOLAH</h3>
               <h4 className="mt-0.5 text-xs font-bold uppercase tracking-wider text-[#d54ab6]">
-                Operator Sekolah, Guru &amp; Wali Murid
+                Operator, Guru &amp; Wali Murid
               </h4>
-              <p className="mt-3 text-xs leading-relaxed text-[#b8b8b8]">
-                Portal berlangganan institusi di <code>/school/</code> untuk pengaturan Kop Surat,
-                NPSN, Kepala Sekolah, KKM, Kurikulum Terstruktur, dan Cetak Rapor A4.
+              <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
+                Portal sekolah berlangganan di <code>/school/</code>: pengaturan Kop Surat, NPSN,
+                KKM, alur kurikulum, dan cetak PDF A4.
               </p>
             </div>
             <a href={`${baseUrl}school/`} className="onetel-btn mt-5 block w-full py-2.5 text-center">
@@ -843,9 +854,9 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* KURIKULUM PAUD - UMUM + HONEST VALIDATION LABELS */}
+      {/* KURIKULUM PAUD - UMUM */}
       {showAllCurriculum && (
-        <section id="kurikulum" className="mx-auto max-w-6xl px-4 py-12">
+        <section id="kurikulum" className="mx-auto max-w-[1040px] px-4 py-12">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#303030] pb-5">
             <div>
               <span className="bg-[#009988] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
@@ -882,7 +893,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     </p>
                   </div>
                 </div>
-                <p className="mt-3 text-xs leading-relaxed text-[#b8b8b8]">{lvl.description}</p>
+                <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">{lvl.description}</p>
                 <div className="mt-4 space-y-1.5">
                   {lvl.operations.map((op) => {
                     const val = getOperationValidation(op.id, op.templateKind);
@@ -919,8 +930,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </section>
       )}
 
-      {/* BRANKAS PAKAR HIGHLIGHT */}
-      <section id="brankas" className="mx-auto max-w-6xl px-4 py-10">
+      {/* 28 BRANKAS PAKAR */}
+      <section id="brankas" className="mx-auto max-w-[1040px] px-4 py-10">
         <div className="border-2 border-[#303030] border-l-[6px] border-l-[#ffa500] bg-[#191919] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -930,7 +941,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               <h2 className="mt-3 text-2xl font-extrabold text-white">
                 Dari Perkalian 21–100, Chisanbop, Trachtenberg, hingga Akar Kubik
               </h2>
-              <p className="mt-1.5 max-w-2xl text-xs text-[#b8b8b8] sm:text-sm">
+              <p className="mt-1.5 max-w-2xl text-xs text-[#a8a8a8] sm:text-sm">
                 Seluruh rumus diaudit secara matematis. Siswa bisa mengetik soal campuran apa pun
                 (misalnya <code className="text-[#ffa500]">-74 + 23 × 4/5</code> atau{' '}
                 <code className="text-[#ffa500]">456 × 258</code>) dan AI Tutor menjelaskan langkah
@@ -938,7 +949,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               </p>
             </div>
             <Link to="/auth?mode=signup" className="onetel-btn-magenta px-5 py-3">
-              Coba Tanya AI Sekarang →
+              Coba Tanya AI →
             </Link>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -954,8 +965,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* HARGA SEKOLAH & PERSONAL */}
-      <section id="harga" className="mx-auto max-w-6xl px-4 py-12">
+      {/* PAKET HARGA */}
+      <section id="harga" className="mx-auto max-w-[1040px] px-4 py-12">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#303030] pb-5">
           <div>
             <span className="bg-[#d54ab6] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
@@ -1052,8 +1063,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* FAQ + ONETEL CONTACT QUICK INQUIRY SECTION */}
-      <section id="faq" className="mx-auto max-w-6xl px-4 py-12">
+      {/* FAQ + ONETEL CONTACT FORM (#202020 flat inputs) */}
+      <section id="kontak" className="mx-auto max-w-[1040px] px-4 py-12">
         <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
             <h2 className="text-3xl font-extrabold text-white">Pertanyaan yang Sering Diajukan</h2>
@@ -1073,7 +1084,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                       </span>
                     </button>
                     {isOpen && (
-                      <div className="border-t border-[#303030] bg-[#141414] px-5 py-4 text-xs leading-relaxed text-[#b8b8b8]">
+                      <div className="border-t border-[#303030] bg-[#141414] px-5 py-4 text-xs leading-relaxed text-[#a8a8a8]">
                         {item.a}
                       </div>
                     )}
@@ -1083,9 +1094,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             </div>
           </div>
 
-          {/* Onetel #contact dark flat input style (#202020 inputs) */}
           <div className="onetel-card p-6 sm:p-7">
-            <h2 className="text-2xl font-extrabold text-white">Hubungi &amp; Permintaan Demo</h2>
+            <h2 className="text-2xl font-extrabold text-white">Get in touch</h2>
             <p className="mt-1.5 text-xs text-[#9e9e9e]">
               Kirim pertanyaan untuk demo sekolah, faktur BOS, atau konsultasi aktivasi lisensi.
             </p>
@@ -1095,27 +1105,27 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 required
                 value={inquiryName}
                 onChange={(e) => setInquiryName(e.target.value)}
-                placeholder="NAMA LENGKAP / SEKOLAH"
-                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#333333]"
+                placeholder="NAME / SEKOLAH"
+                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#404040]"
               />
               <input
                 type="email"
                 required
                 value={inquiryEmail}
                 onChange={(e) => setInquiryEmail(e.target.value)}
-                placeholder="EMAIL AKTIF"
-                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#333333]"
+                placeholder="EMAIL"
+                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#404040]"
               />
               <textarea
                 rows={4}
                 required
                 value={inquiryMsg}
                 onChange={(e) => setInquiryMsg(e.target.value)}
-                placeholder="PESAN / KEBUTUHAN JUMLAH KURSI"
-                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#333333]"
+                placeholder="MESSAGE / JUMLAH KURSI"
+                className="w-full bg-[#202020] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-[#404040]"
               />
               <button type="submit" className="onetel-btn w-full py-3.5">
-                KIRIM PESAN
+                SEND
               </button>
               {inquiryStatus && (
                 <p className="border-l-4 border-[#009988] bg-[#141414] p-3 text-xs text-[#5eead4]">
@@ -1127,11 +1137,10 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* ONETEL 3-COLUMN DARK #1c1c1c FOOTER + #303030 SQUARE TILE BAR */}
+      {/* ONETEL 3-COLUMN #1c1c1c FOOTER + #303030 SQUARE TILE BAR */}
       <footer className="mt-8 border-t border-[#282828] bg-[#1c1c1c] pt-14 pb-10">
-        <div className="mx-auto max-w-6xl px-4">
+        <div className="mx-auto max-w-[1040px] px-4">
           <div className="grid gap-10 md:grid-cols-3">
-            {/* Column 1: Brand & Contact Info */}
             <div>
               <div className="flex items-center gap-2">
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-[#d54ab6] text-sm text-white">
@@ -1146,15 +1155,14 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 Umum, serta Portal SIM Sekolah terintegrasi.
               </p>
               <div className="mt-4 space-y-1.5 text-xs text-[#b8b8b8]">
-                <p>🏫 Portal SIM Sekolah: /school/</p>
+                <p>🏫 /school/ — Portal SIM Sekolah</p>
                 <p>📧 hello@jarimatika3d.id</p>
                 <p>🌐 jarimatika-3D · Kurikulum Merdeka</p>
               </div>
             </div>
 
-            {/* Column 2: Useful Links */}
             <div>
-              <h3 className="text-base font-bold text-white">Tautan Penting</h3>
+              <h3 className="text-base font-bold text-white">Useful Links</h3>
               <ul className="mt-4 space-y-2 text-xs">
                 <li>
                   <a href="#top" className="text-[#999999] transition hover:text-white">
@@ -1187,9 +1195,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               </ul>
             </div>
 
-            {/* Column 3: Newsletter (Onetel transparent border-2 white input + SUBMIT) */}
             <div>
-              <h3 className="text-base font-bold text-white">Buletin &amp; Update Modul</h3>
+              <h3 className="text-base font-bold text-white">Newsletter</h3>
               <p className="mt-4 text-xs leading-relaxed text-[#999999]">
                 Dapatkan pembaruan rilis modul Kurikulum Merdeka 3D serta informasi lisensi Trial
                 Sekolah.
@@ -1200,7 +1207,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   required
                   value={newsletterEmail}
                   onChange={(e) => setNewsletterEmail(e.target.value)}
-                  placeholder="Masukkan email Anda"
+                  placeholder="Enter your email"
                   className="w-full border-2 border-white bg-transparent px-3.5 py-2.5 text-xs text-white placeholder-[#999999] outline-none transition hover:border-transparent hover:bg-[#806040] focus:border-transparent focus:bg-[#806040]"
                 />
                 <button type="submit" className="onetel-btn px-5 py-2">
@@ -1213,10 +1220,9 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             </div>
           </div>
 
-          {/* Bottom Copyright + Onetel Square Social/Quick Tiles */}
           <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#2a2a2a] pt-6 text-xs text-[#8e8e8e]">
             <div className="flex flex-wrap items-center gap-4">
-              <p>Copyright © 2026 Jarimatika 3D · Studio Matematika Jari Indonesia</p>
+              <p>Copyright © 2026 Jarimatika 3D</p>
               {onOpenLegalModal && (
                 <div className="flex flex-wrap gap-3 text-[11px]">
                   <button
@@ -1278,7 +1284,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </footer>
 
-      {/* INTERACTIVE 3D LIGHTBOX MODAL (Onetel Nivo-Lightbox Modernization) */}
+      {/* INTERACTIVE 3D LIGHTBOX MODAL */}
       {lightboxItem && lightboxDemo && lightboxSolution && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
