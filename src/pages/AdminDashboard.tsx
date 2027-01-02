@@ -15,6 +15,9 @@ import {
   type CMSMenu,
   type CRMAccount,
   type ERPOperation,
+  type EnterpriseEscalation,
+  type EnterpriseHostSession,
+  type EnterpriseProposal,
   type EnterpriseSnapshot,
   type HREmployee,
   type LicenseRecord,
@@ -30,6 +33,8 @@ import {
   upsertWebsiteSection,
 } from '../lib/websiteCms';
 import { AdminOverview, type AdminTabId } from '../components/admin/AdminOverview';
+import { AdminLiveHost, type HostProposalPrefill } from '../components/admin/AdminLiveHost';
+import { AdminProposalRAB } from '../components/admin/AdminProposalRAB';
 import { AdminUsers } from '../components/admin/AdminUsers';
 import { AdminBilling } from '../components/admin/AdminBilling';
 import { AdminCRM } from '../components/admin/AdminCRM';
@@ -47,6 +52,8 @@ import type { DynamicTemplateKind } from '../lib/jarimatika';
 
 const NAV_ITEMS: Array<{ id: AdminTabId; icon: string; label: string }> = [
   { id: 'overview', icon: '📊', label: 'Overview & Audit' },
+  { id: 'live_host', icon: '🎙️', label: 'Live Host AI & Eskalasi' },
+  { id: 'proposal_rab', icon: '📄', label: 'Proposal & RAB' },
   { id: 'users', icon: '🛡️', label: 'Pengguna & Peran APK' },
   { id: 'billing', icon: '💳', label: 'Harga, Billing & Rekening' },
   { id: 'crm', icon: '🤝', label: 'CRM & Sekolah' },
@@ -64,6 +71,7 @@ export function AdminDashboard() {
   const { user } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [tab, setTab] = useState<AdminTabId>('overview');
+  const [proposalPrefill, setProposalPrefill] = useState<HostProposalPrefill | null>(null);
   const [knowledgeFilter, setKnowledgeFilter] = useState<KnowledgeFilterTab>('vault_treasure');
   const [snapshot, setSnapshot] = useState<EnterpriseSnapshot>(() => loadSandboxSnapshot());
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -607,10 +615,267 @@ export function AdminDashboard() {
     notify(`Harga paket "${plan.name}" diperbarui.`);
   }
 
+  const isValidUuid = (v?: string | null) =>
+    Boolean(v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v));
+
+  async function handleSaveHostSession(session: EnterpriseHostSession) {
+    let saved = session;
+    if (isLivePostgres) {
+      const payload = {
+        ...(isValidUuid(session.id) ? { id: session.id } : {}),
+        client_name: session.client_name,
+        client_org: session.client_org,
+        client_email: session.client_email,
+        client_phone: session.client_phone,
+        client_type: session.client_type,
+        inquiry_id: isValidUuid(session.inquiry_id) ? session.inquiry_id : null,
+        status: session.status,
+        recommended_plan_code: session.recommended_plan_code || '',
+        messages: session.messages,
+        last_agent_summary: session.last_agent_summary,
+        updated_at: new Date().toISOString(),
+      };
+      const { data } = await supabase
+        .from('enterprise_host_sessions')
+        .upsert(payload)
+        .select()
+        .single();
+      if (data) saved = data as EnterpriseHostSession;
+    }
+    mutateSandbox((prev) => {
+      const exists = prev.hostSessions.some((s) => s.id === saved.id || s.id === session.id);
+      return {
+        ...prev,
+        hostSessions: exists
+          ? prev.hostSessions.map((s) => (s.id === saved.id || s.id === session.id ? saved : s))
+          : [saved, ...prev.hostSessions],
+      };
+    });
+  }
+
+  async function handleCreateEscalation(
+    esc: Omit<EnterpriseEscalation, 'id' | 'created_at'>,
+  ): Promise<EnterpriseEscalation> {
+    let row: EnterpriseEscalation = {
+      ...esc,
+      id: `esc-${Date.now()}`,
+      created_at: new Date().toISOString(),
+    };
+    if (isLivePostgres) {
+      const payload = {
+        session_id: isValidUuid(esc.session_id) ? esc.session_id : null,
+        inquiry_id: isValidUuid(esc.inquiry_id) ? esc.inquiry_id : null,
+        client_name: esc.client_name,
+        client_org: esc.client_org,
+        client_contact: esc.client_contact,
+        category: esc.category,
+        client_question: esc.client_question,
+        ai_reason: esc.ai_reason,
+        ai_draft_reply: esc.ai_draft_reply,
+        human_decision: esc.human_decision,
+        human_reply: esc.human_reply,
+        priority: esc.priority,
+        status: esc.status,
+        assigned_to: esc.assigned_to,
+        resolved_by: esc.resolved_by,
+      };
+      const { data } = await supabase
+        .from('enterprise_escalations')
+        .insert(payload)
+        .select()
+        .single();
+      if (data) row = data as EnterpriseEscalation;
+    }
+    mutateSandbox((prev) => ({ ...prev, escalations: [row, ...prev.escalations] }));
+    await recordAudit('HITL Escalation', 'ESCALATE_TO_HUMAN', `${esc.client_org}: ${esc.category}`);
+    return row;
+  }
+
+  async function handleResolveEscalation(
+    id: string,
+    patch: {
+      status: EnterpriseEscalation['status'];
+      human_decision: string;
+      human_reply: string;
+      resolved_by: string;
+    },
+  ) {
+    const resolvedAt = new Date().toISOString();
+    if (isLivePostgres && isValidUuid(id)) {
+      await supabase
+        .from('enterprise_escalations')
+        .update({ ...patch, resolved_at: resolvedAt })
+        .eq('id', id);
+    }
+
+    const targetEsc = snapshot.escalations.find((e) => e.id === id);
+    const linkedSession = targetEsc?.session_id
+      ? snapshot.hostSessions.find((s) => s.id === targetEsc.session_id)
+      : undefined;
+
+    if (linkedSession) {
+      const updatedSession: EnterpriseHostSession = {
+        ...linkedSession,
+        status: 'human_resolved',
+        last_agent_summary: `Keputusan Manusia dikirim oleh ${patch.resolved_by}: ${patch.human_decision}`,
+        updated_at: resolvedAt,
+        messages: [
+          ...linkedSession.messages,
+          {
+            id: `msg-human-${Date.now()}`,
+            role: 'human_admin',
+            senderLabel: `Manajemen Manusia (${patch.resolved_by || 'Admin'})`,
+            text: patch.human_reply,
+            traces: [
+              {
+                agent: 'Human-in-the-Loop Decision',
+                summary: patch.human_decision || 'Disetujui & dikirim resmi ke klien.',
+              },
+            ],
+            timestamp: resolvedAt,
+          },
+        ],
+      };
+      await handleSaveHostSession(updatedSession);
+    }
+
+    mutateSandbox((prev) => ({
+      ...prev,
+      escalations: prev.escalations.map((e) =>
+        e.id === id ? { ...e, ...patch, resolved_at: resolvedAt } : e,
+      ),
+    }));
+    await recordAudit('HITL Escalation', 'HUMAN_DECISION_SENT', `${id} -> ${patch.human_decision}`);
+    notify('Keputusan manusia disimpan & dikirim ke riwayat sesi klien.');
+  }
+
+  async function handleSaveProposal(
+    proposal: Omit<EnterpriseProposal, 'id' | 'created_at' | 'updated_at'> & { id?: string },
+  ) {
+    const now = new Date().toISOString();
+    let saved: EnterpriseProposal = {
+      ...proposal,
+      id: proposal.id || `prop-${Date.now()}`,
+      created_at: now,
+      updated_at: now,
+    };
+    if (isLivePostgres) {
+      const payload = {
+        ...(isValidUuid(proposal.id) ? { id: proposal.id } : {}),
+        proposal_no: proposal.proposal_no,
+        title: proposal.title,
+        client_name: proposal.client_name,
+        client_org: proposal.client_org,
+        client_email: proposal.client_email,
+        client_phone: proposal.client_phone,
+        client_npsn: proposal.client_npsn,
+        client_city: proposal.client_city,
+        account_type: proposal.account_type,
+        plan_code: proposal.plan_code,
+        selected_levels: proposal.selected_levels,
+        student_seats: proposal.student_seats,
+        teacher_seats: proposal.teacher_seats,
+        duration_years: proposal.duration_years,
+        payment_scheme: proposal.payment_scheme,
+        include_ppn: proposal.include_ppn,
+        discount_percent: proposal.discount_percent,
+        rab_items: proposal.rab_items,
+        dpp_idr: proposal.dpp_idr,
+        ppn_11_idr: proposal.ppn_11_idr,
+        total_idr: proposal.total_idr,
+        estimated_cost_idr: proposal.estimated_cost_idr,
+        net_margin_idr: proposal.net_margin_idr,
+        notes: proposal.notes,
+        status: proposal.status,
+        requires_human_approval: proposal.requires_human_approval,
+        valid_until: proposal.valid_until,
+        created_by: user?.id ?? null,
+        updated_at: now,
+      };
+      const { data } = await supabase
+        .from('enterprise_proposals')
+        .upsert(payload, { onConflict: 'proposal_no' })
+        .select()
+        .single();
+      if (data) saved = data as EnterpriseProposal;
+    }
+
+    mutateSandbox((prev) => {
+      const exists = prev.proposals.some(
+        (p) => p.id === saved.id || p.proposal_no === saved.proposal_no,
+      );
+      return {
+        ...prev,
+        proposals: exists
+          ? prev.proposals.map((p) =>
+              p.id === saved.id || p.proposal_no === saved.proposal_no ? saved : p,
+            )
+          : [saved, ...prev.proposals],
+      };
+    });
+    await recordAudit('Proposal & RAB', 'UPSERT_PROPOSAL', `${saved.proposal_no} (${saved.client_org})`);
+    notify(`Proposal "${saved.proposal_no}" berhasil disimpan.`);
+  }
+
+  async function handleUpdateProposalStatus(id: string, status: EnterpriseProposal['status']) {
+    if (isLivePostgres && isValidUuid(id)) {
+      await supabase
+        .from('enterprise_proposals')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', id);
+    }
+    mutateSandbox((prev) => ({
+      ...prev,
+      proposals: prev.proposals.map((p) => (p.id === id ? { ...p, status } : p)),
+    }));
+    await recordAudit('Proposal & RAB', 'UPDATE_STATUS', `${id} -> ${status}`);
+  }
+
+  async function handlePushProposalToCRM(p: EnterpriseProposal) {
+    await handleAddCRM({
+      name: p.client_org,
+      account_type: p.account_type === 'school' ? 'B2B_School' : 'B2C',
+      stage: 'Negosiasi',
+      education_level: (p.selected_levels[0] as CRMAccount['education_level']) || 'sd',
+      seats: p.student_seats + p.teacher_seats,
+      arr_idr: p.dpp_idr,
+      contact_name: p.client_name,
+      contact_email: p.client_email,
+      phone: p.client_phone,
+      notes: `Dari Proposal ${p.proposal_no} (berlaku s.d. ${p.valid_until})`,
+    });
+    setTab('crm');
+  }
+
+  async function handleCreateApprovalEscalationFromProposal(p: EnterpriseProposal, reason: string) {
+    await handleCreateEscalation({
+      session_id: null,
+      inquiry_id: null,
+      client_name: p.client_name,
+      client_org: p.client_org,
+      client_contact: [p.client_email, p.client_phone].filter(Boolean).join(' · '),
+      category: p.discount_percent > 10 ? 'custom_pricing' : 'payment_terms',
+      client_question: `Approval Proposal ${p.proposal_no} (${p.student_seats + p.teacher_seats} kursi, diskon ${p.discount_percent}%, skema ${p.payment_scheme}, total Rp ${p.total_idr.toLocaleString('id-ID')})`,
+      ai_reason: reason,
+      ai_draft_reply: `Persetujuan Proposal ${p.proposal_no} untuk ${p.client_org}: Disetujui / Direvisi oleh Manajemen.`,
+      human_decision: '',
+      human_reply: '',
+      priority: 'high',
+      status: 'pending_human',
+      assigned_to: 'Direktur / Finance Lead',
+      resolved_by: '',
+    });
+    notify('Tiket persetujuan proposal dikirim ke Antrean Keputusan Manusia (Live Host -> HITL).');
+  }
+
+  const pendingEscalationCount = snapshot.escalations.filter(
+    (e) => e.status === 'pending_human' || e.status === 'in_review',
+  ).length;
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       {/* Top Enterprise Header */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-cyan-400/25 bg-gradient-to-r from-slate-900/90 via-cyan-950/35 to-slate-900/90 p-5">
+      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-cyan-400/25 bg-gradient-to-r from-slate-900/90 via-cyan-950/35 to-slate-900/90 p-5">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-cyan-400/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-cyan-200">
@@ -632,7 +897,7 @@ export function AdminDashboard() {
             Jarimatika 3D · Command Center
           </h1>
           <p className="mt-0.5 text-xs text-slate-300">
-            12 Modul Terpadu: Pengguna &amp; Peran APK, Harga/Billing/Rekening, CRM, Panel Sekolah (/school), ERP, Accounting (PPN 11%), License Management, HRD &amp; Payroll, CMS Menu/Fitur/OTA, Kurikulum 3D, &amp; Brankas AI.
+            14 Modul Terpadu: Live Host Multi-Agen AI &amp; HITL, Proposal &amp; RAB BOS, Pengguna &amp; Peran APK, Harga/Billing/Rekening, CRM, Panel Sekolah (/school), ERP, Accounting (PPN 11%), License Management, HRD &amp; Payroll, CMS Website/OTA, Kurikulum 3D, &amp; Brankas AI.
           </p>
         </div>
 
@@ -657,21 +922,25 @@ export function AdminDashboard() {
       </div>
 
       {statusMsg && (
-        <div className="mb-4 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-xs font-semibold text-cyan-200">
+        <div className="no-print mb-4 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-xs font-semibold text-cyan-200">
           ✅ {statusMsg}
         </div>
       )}
 
       {/* Main Enterprise Layout */}
-      <div className="grid gap-6 lg:grid-cols-[245px_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[245px_1fr] print:block">
         {/* Sidebar */}
-        <aside className="glass h-fit rounded-2xl p-3">
+        <aside className="no-print glass h-fit rounded-2xl p-3">
           <nav className="flex gap-1.5 overflow-x-auto lg:flex-col">
             {NAV_ITEMS.map((item) => {
-              const vaultBadge =
+              const badgeCount =
                 item.id === 'knowledge'
                   ? knowledgeBase.filter((k) => k.release_status === 'vault_treasure').length
-                  : 0;
+                  : item.id === 'live_host'
+                    ? pendingEscalationCount
+                    : item.id === 'proposal_rab'
+                      ? snapshot.proposals.length
+                      : 0;
               return (
                 <button
                   key={item.id}
@@ -687,15 +956,17 @@ export function AdminDashboard() {
                     <span className="text-base">{item.icon}</span>
                     <span>{item.label}</span>
                   </span>
-                  {vaultBadge > 0 && (
+                  {badgeCount > 0 && (
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                         tab === item.id
                           ? 'bg-slate-950/20 text-slate-950'
-                          : 'bg-amber-400/20 text-amber-200'
+                          : item.id === 'live_host'
+                            ? 'bg-amber-400/30 text-amber-200'
+                            : 'bg-amber-400/20 text-amber-200'
                       }`}
                     >
-                      {vaultBadge}
+                      {badgeCount}
                     </span>
                   )}
                 </button>
@@ -716,6 +987,43 @@ export function AdminDashboard() {
                 setKnowledgeFilter(filter);
                 setTab('knowledge');
               }}
+            />
+          )}
+          {tab === 'live_host' && (
+            <AdminLiveHost
+              sessions={snapshot.hostSessions}
+              escalations={snapshot.escalations}
+              inquiries={snapshot.websiteInquiries}
+              pricingPlans={snapshot.pricingPlans}
+              paymentChannels={snapshot.paymentChannels}
+              websiteSections={snapshot.websiteSections}
+              dynamicModules={dynamicModules}
+              knowledgeBase={knowledgeBase}
+              adminEmail={user?.email ?? 'enterprise-admin@jarimatika3d.id'}
+              onSaveSession={handleSaveHostSession}
+              onCreateEscalation={handleCreateEscalation}
+              onResolveEscalation={handleResolveEscalation}
+              onCreateProposalFromHost={(prefill) => {
+                setProposalPrefill(prefill);
+                setTab('proposal_rab');
+              }}
+              onNotify={notify}
+            />
+          )}
+          {tab === 'proposal_rab' && (
+            <AdminProposalRAB
+              proposals={snapshot.proposals}
+              plans={snapshot.pricingPlans}
+              channels={snapshot.paymentChannels}
+              crmAccounts={snapshot.crm}
+              inquiries={snapshot.websiteInquiries}
+              prefill={proposalPrefill}
+              onClearPrefill={() => setProposalPrefill(null)}
+              onSaveProposal={handleSaveProposal}
+              onUpdateProposalStatus={handleUpdateProposalStatus}
+              onPushToCRM={handlePushProposalToCRM}
+              onCreateApprovalEscalation={handleCreateApprovalEscalationFromProposal}
+              onNotify={notify}
             />
           )}
           {tab === 'users' && (

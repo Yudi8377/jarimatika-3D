@@ -167,6 +167,112 @@ export interface AuditLog {
   created_at: string;
 }
 
+export interface HostMessageTrace {
+  agent: string;
+  summary: string;
+}
+
+export interface HostChatMessage {
+  id: string;
+  role: 'client' | 'ai_host' | 'human_admin';
+  senderLabel: string;
+  text: string;
+  requiresHuman?: boolean;
+  escalationId?: string;
+  recommendedPlanCode?: string;
+  traces?: HostMessageTrace[];
+  timestamp: string;
+}
+
+export interface EnterpriseHostSession {
+  id: string;
+  client_name: string;
+  client_org: string;
+  client_email: string;
+  client_phone: string;
+  client_type: 'school' | 'yayasan' | 'bimbel' | 'personal' | 'partner';
+  inquiry_id?: string | null;
+  status: 'ai_active' | 'needs_human' | 'human_resolved' | 'closed';
+  messages: HostChatMessage[];
+  recommended_plan_code: string;
+  last_agent_summary: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type EscalationCategory =
+  | 'custom_pricing'
+  | 'payment_terms'
+  | 'custom_feature'
+  | 'legal_mou'
+  | 'complaint_sla'
+  | 'strategic_partnership'
+  | 'other';
+
+export interface EnterpriseEscalation {
+  id: string;
+  session_id?: string | null;
+  inquiry_id?: string | null;
+  client_name: string;
+  client_org: string;
+  client_contact: string;
+  category: EscalationCategory;
+  client_question: string;
+  ai_reason: string;
+  ai_draft_reply: string;
+  human_decision: string;
+  human_reply: string;
+  priority: 'normal' | 'high' | 'urgent';
+  status: 'pending_human' | 'in_review' | 'answered' | 'dismissed';
+  assigned_to: string;
+  resolved_by: string;
+  resolved_at?: string | null;
+  created_at: string;
+}
+
+export interface RABLineItem {
+  id: string;
+  name: string;
+  spec: string;
+  qty: number;
+  unit: string;
+  unitPrice: number;
+  bosAccount: string;
+}
+
+export interface EnterpriseProposal {
+  id: string;
+  proposal_no: string;
+  title: string;
+  client_name: string;
+  client_org: string;
+  client_email: string;
+  client_phone: string;
+  client_npsn: string;
+  client_city: string;
+  account_type: 'school' | 'personal';
+  plan_code: string;
+  selected_levels: string[];
+  student_seats: number;
+  teacher_seats: number;
+  duration_years: number;
+  payment_scheme: string;
+  include_ppn: boolean;
+  discount_percent: number;
+  rab_items: RABLineItem[];
+  dpp_idr: number;
+  ppn_11_idr: number;
+  total_idr: number;
+  estimated_cost_idr: number;
+  net_margin_idr: number;
+  notes: string;
+  status: 'Draft' | 'Sent' | 'Negotiation' | 'Approved' | 'Converted';
+  requires_human_approval: boolean;
+  valid_until: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface EnterpriseSnapshot {
   mode: 'live_supabase' | 'sandbox_preview';
   crm: CRMAccount[];
@@ -184,6 +290,9 @@ export interface EnterpriseSnapshot {
   billingOrders: BillingOrder[];
   websiteSections: WebsiteSection[];
   websiteInquiries: WebsiteInquiry[];
+  hostSessions: EnterpriseHostSession[];
+  escalations: EnterpriseEscalation[];
+  proposals: EnterpriseProposal[];
   userAnalytics?: AdminUserAnalytics | null;
   auditLogs: AuditLog[];
 }
@@ -663,6 +772,138 @@ function createDefaultSandbox(): EnterpriseSnapshot {
     ],
     websiteSections: DEFAULT_WEBSITE_SECTIONS,
     websiteInquiries: [],
+    hostSessions: [
+      {
+        id: 'hs-seed-1',
+        client_name: 'Drs. H. Ahmad Fauzi, M.Pd',
+        client_org: 'Yayasan Pendidikan Al-Hikmah Jawa Timur',
+        client_email: 'pengadaan@alhikmah-jatim.sch.id',
+        client_phone: '0812-3400-8899',
+        client_type: 'yayasan',
+        status: 'needs_human',
+        recommended_plan_code: 'school_enterprise',
+        last_agent_summary:
+          'Eskalasi Human Approval: permintaan diskon multi-tahun 25% & termin pencairan BOS tahap 2 tanpa DP.',
+        created_at: '2026-12-29T07:30:00Z',
+        updated_at: '2026-12-29T07:35:08Z',
+        messages: [
+          {
+            id: 'msg-seed-1',
+            role: 'client',
+            senderLabel: 'Drs. H. Ahmad Fauzi, M.Pd',
+            text: 'Halo, kami dari Yayasan Al-Hikmah berencana berlangganan Jarimatika 3D untuk 650 kursi SD, SMP, dan SMA. Apakah tersedia rapor A4 ber-Kop Yayasan?',
+            timestamp: '2026-12-29T07:30:00Z',
+          },
+          {
+            id: 'msg-seed-2',
+            role: 'ai_host',
+            senderLabel: 'Sinta · Live Host Multi-Agen AI',
+            text: 'Selamat datang Bapak Ahmad Fauzi! Untuk 650 kursi SD–SMA, kami rekomendasikan paket Yayasan / Dinas Multi-Sekolah (Rp 72.000/kursi/tahun, min. 500 kursi). SIM Sekolah sudah memiliki pengaturan Kop Yayasan/Sekolah, Logo, NPSN, KKM, & Cetak Rapor PDF A4.',
+            recommendedPlanCode: 'school_enterprise',
+            traces: [
+              { agent: 'Agen Produk & Kurikulum', summary: 'Menjelaskan SIM Sekolah, Kop Yayasan, & Rapor PDF A4' },
+              { agent: 'Agen Harga & BOS', summary: '650 kursi x Rp 72.000 = DPP Rp 46.800.000 + PPN 11% = Rp 51.948.000/tahun' },
+            ],
+            timestamp: '2026-12-29T07:30:05Z',
+          },
+          {
+            id: 'msg-seed-3',
+            role: 'client',
+            senderLabel: 'Drs. H. Ahmad Fauzi, M.Pd',
+            text: 'Jika kami kontrak 2 tahun dan minta diskon khusus 25% serta bayar menunggu pencairan BOS tahap 2 tanpa DP dulu, apakah bisa?',
+            timestamp: '2026-12-29T07:35:00Z',
+          },
+          {
+            id: 'msg-seed-4',
+            role: 'ai_host',
+            senderLabel: 'Sinta · Gatekeeper Eskalasi Manusia',
+            text: 'Terima kasih atas rencana komitmen 2 tahun Yayasan Al-Hikmah. Permintaan diskon khusus 25% dan pembayaran tanpa DP menunggu BOS tahap 2 memerlukan otorisasi Tim Manajemen. Pertanyaan Anda telah kami teruskan ke pengambil keputusan manusia untuk balasan resmi.',
+            requiresHuman: true,
+            escalationId: 'esc-seed-1',
+            traces: [
+              { agent: 'Agen Eskalasi HITL', summary: 'Terdeteksi negosiasi diskon >10% & termin khusus -> eskalasi manusia' },
+            ],
+            timestamp: '2026-12-29T07:35:08Z',
+          },
+        ],
+      },
+    ],
+    escalations: [
+      {
+        id: 'esc-seed-1',
+        session_id: 'hs-seed-1',
+        client_name: 'Drs. H. Ahmad Fauzi, M.Pd',
+        client_org: 'Yayasan Pendidikan Al-Hikmah Jawa Timur',
+        client_contact: 'pengadaan@alhikmah-jatim.sch.id · 0812-3400-8899',
+        category: 'custom_pricing',
+        client_question:
+          'Jika kami kontrak 2 tahun dan minta diskon khusus 25% serta bayar menunggu pencairan BOS tahap 2 tanpa DP dulu, apakah bisa?',
+        ai_reason:
+          'Diskon 25% melebihi batas standar katalog (maks 10%) serta permintaan termin non-standar tanpa DP.',
+        ai_draft_reply:
+          'Yth. Bapak Ahmad Fauzi (Yayasan Al-Hikmah), terima kasih atas rencana kontrak 2 tahun untuk 650 kursi. Manajemen menyetujui diskon khusus multi-tahun 15% + fasilitas SPK resmi menunggu pencairan BOS Tahap 2 dengan surat komitmen yayasan. Apakah berkenan kami kirimkan Proposal & RAB final?',
+        human_decision: '',
+        human_reply: '',
+        priority: 'urgent',
+        status: 'pending_human',
+        assigned_to: 'Direktur & Finance Lead',
+        resolved_by: '',
+        created_at: '2026-12-29T07:35:08Z',
+      },
+    ],
+    proposals: [
+      {
+        id: 'prop-seed-1',
+        proposal_no: 'PROP/JRM/2026/001',
+        title: 'Proposal Implementasi Jarimatika 3D & SIM Pembelajaran Matematika (160 Kursi)',
+        client_name: 'Ibu Sari Wijayanti (Kepala Sekolah)',
+        client_org: 'SDN 01 Mojokerto',
+        client_email: 'kepsek@sdn01mojokerto.sch.id',
+        client_phone: '0813-5500-1122',
+        client_npsn: '20534101',
+        client_city: 'Kota Mojokerto, Jawa Timur',
+        account_type: 'school',
+        plan_code: 'school_flat',
+        selected_levels: ['paud', 'sd'],
+        student_seats: 150,
+        teacher_seats: 10,
+        duration_years: 1,
+        payment_scheme: 'school_dp50',
+        include_ppn: true,
+        discount_percent: 0,
+        rab_items: [
+          {
+            id: 'rab-1',
+            name: 'Lisensi Paket Sekolah Flat Jarimatika 3D (150 Siswa + 10 Guru)',
+            spec: 'Akses APK Tangan 3D, Audio Kak Nara/Raka, & Portal SIM Sekolah (/school/) 12 bulan',
+            qty: 1,
+            unit: 'Paket/Tahun',
+            unitPrice: 12000000,
+            bosAccount: '5.1.02.01 Belanja Jasa Pendidikan / Platform Digital BOS',
+          },
+          {
+            id: 'rab-2',
+            name: 'Setup Awal Kop Surat Sekolah, Master Roster & Pelatihan Guru Online (1x)',
+            spec: 'Konfigurasi NPSN, kelas, & bimbingan teknis guru Matematika',
+            qty: 1,
+            unit: 'Sesi',
+            unitPrice: 0,
+            bosAccount: 'Bundled Gratis',
+          },
+        ],
+        dpp_idr: 12000000,
+        ppn_11_idr: 1320000,
+        total_idr: 13320000,
+        estimated_cost_idr: 1920000,
+        net_margin_idr: 10080000,
+        notes: 'Faktur resmi BOS tersedia; skema DP 50% saat aktivasi lisensi dan pelunasan 50% NET-30.',
+        status: 'Sent',
+        requires_human_approval: false,
+        valid_until: '2027-01-28',
+        created_at: '2026-12-29T07:00:00Z',
+        updated_at: '2026-12-29T07:00:00Z',
+      },
+    ],
     userAnalytics: null,
   };
 }
@@ -686,6 +927,9 @@ export function loadSandboxSnapshot(): EnterpriseSnapshot {
       billingOrders: parsed.billingOrders?.length ? parsed.billingOrders : def.billingOrders,
       websiteSections: parsed.websiteSections?.length ? parsed.websiteSections : def.websiteSections,
       websiteInquiries: parsed.websiteInquiries ?? def.websiteInquiries,
+      hostSessions: parsed.hostSessions?.length ? parsed.hostSessions : def.hostSessions,
+      escalations: parsed.escalations?.length ? parsed.escalations : def.escalations,
+      proposals: parsed.proposals?.length ? parsed.proposals : def.proposals,
     };
   } catch {
     return createDefaultSandbox();
@@ -735,6 +979,9 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
       analyticsRes,
       webSections,
       webInquiries,
+      hostSessionsRes,
+      escalationsRes,
+      proposalsRes,
     ] = await Promise.all([
       supabase.from('crm_accounts').select('*').order('created_at', { ascending: false }),
       supabase.from('erp_operations').select('*').order('created_at', { ascending: false }),
@@ -753,6 +1000,9 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
       supabase.rpc('get_admin_user_analytics'),
       fetchAllWebsiteSectionsAdmin(),
       fetchWebsiteInquiriesAdmin(),
+      supabase.from('enterprise_host_sessions').select('*').order('updated_at', { ascending: false }).limit(50),
+      supabase.from('enterprise_escalations').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('enterprise_proposals').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
 
     const mappedUsers: AdminUserAccount[] = (profs.data ?? []).map((p: Record<string, unknown>) => ({
@@ -790,6 +1040,9 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
       billingOrders: (ordersRes.data as BillingOrder[]) ?? [],
       websiteSections: webSections.length ? webSections : DEFAULT_WEBSITE_SECTIONS,
       websiteInquiries: webInquiries,
+      hostSessions: (hostSessionsRes.data as EnterpriseHostSession[]) ?? [],
+      escalations: (escalationsRes.data as EnterpriseEscalation[]) ?? [],
+      proposals: (proposalsRes.data as EnterpriseProposal[]) ?? [],
       userAnalytics: (analyticsRes.data as AdminUserAnalytics | null) ?? null,
       auditLogs: (logs.data as AuditLog[]) ?? [],
     };

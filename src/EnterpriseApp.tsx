@@ -105,7 +105,7 @@ export default function EnterpriseApp() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#070b14]">
-      <header className="sticky top-0 z-40 border-b border-cyan-500/20 bg-[#0b1220]/90 backdrop-blur">
+      <header className="no-print sticky top-0 z-40 border-b border-cyan-500/20 bg-[#0b1220]/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2.5">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-500 text-lg font-black text-slate-950">

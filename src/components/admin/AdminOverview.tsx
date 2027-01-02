@@ -6,6 +6,8 @@ import { LEVELS } from '../../lib/levels';
 
 export type AdminTabId =
   | 'overview'
+  | 'live_host'
+  | 'proposal_rab'
   | 'users'
   | 'billing'
   | 'crm'
@@ -71,8 +73,37 @@ export function AdminOverview({
     }).length;
   const newLeadsCount = snapshot.websiteInquiries.filter((i) => i.status === 'New').length;
 
+  const pendingEscalationsCount = (snapshot.escalations ?? []).filter(
+    (e) => e.status === 'pending_human' || e.status === 'in_review',
+  ).length;
+  const hostSessionsCount = (snapshot.hostSessions ?? []).length;
+  const proposalsCount = (snapshot.proposals ?? []).length;
+
   return (
     <div className="space-y-6">
+      {pendingEscalationsCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-5 py-3.5 text-xs text-amber-100">
+          <div className="flex items-center gap-3">
+            <span className="text-xl">🙋</span>
+            <div>
+              <p className="font-extrabold text-white">
+                {pendingEscalationsCount} Pertanyaan Klien Menunggu Keputusan Manusia (Human-in-the-Loop)
+              </p>
+              <p className="text-[11px] text-amber-200">
+                Multi-Agen AI Live Host menahan pertanyaan khusus (diskon/termin/MoU/fitur custom)
+                agar disetujui Manajemen sebelum dijawab ke klien.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('live_host')}
+            className="rounded-xl bg-amber-400 px-4 py-2 font-extrabold text-slate-950 hover:bg-amber-300"
+          >
+            Tinjau &amp; Jawab Sekarang →
+          </button>
+        </div>
+      )}
       {/* Executive KPI Grid */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
@@ -263,6 +294,20 @@ export function AdminOverview({
         <div className="glass rounded-2xl p-5">
           <h3 className="text-base font-bold text-white">Ringkasan Modul Enterprise</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <ModuleTile
+              icon="🎙️"
+              title="Live Host AI & Eskalasi HITL"
+              stat={`${hostSessionsCount} Sesi · ${pendingEscalationsCount} Antrean Manusia`}
+              desc="Multi-Agen AI penjawab produk & routing keputusan manusia."
+              onClick={() => onNavigate('live_host')}
+            />
+            <ModuleTile
+              icon="📄"
+              title="Proposal & RAB Generator"
+              stat={`${proposalsCount} Dokumen Tersimpan`}
+              desc="Buat surat penawaran B2B, RAB BOS/PPN 11%, & cetak PDF A4."
+              onClick={() => onNavigate('proposal_rab')}
+            />
             <ModuleTile
               icon="🛡️"
               title="Pengguna APK & Hak Akses"
