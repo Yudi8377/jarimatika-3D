@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "build:school": "tsc --noEmit && vite build --config vite.school.config.ts",
     "build:enterprise": "tsc --noEmit && vite build --config vite.enterprise.config.ts",
+    "build:vercel": "VITE_BASE_PATH=/ npm run build && VITE_BASE_PATH=/school/ npm run build:school && VITE_BASE_PATH=/enterprise/ npm run build:enterprise && rm -rf dist-vercel && cp -r dist dist-vercel && cp -r dist-school dist-vercel/school && mv dist-vercel/school/school.html dist-vercel/school/index.html && cp -r dist-enterprise dist-vercel/enterprise && mv dist-vercel/enterprise/enterprise.html dist-vercel/enterprise/index.html",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },

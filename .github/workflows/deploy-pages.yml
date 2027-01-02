@@ -1,8 +1,8 @@
-name: Deploy APK & Enterprise Portal to GitHub Pages
+name: Deploy APK, School Portal & Enterprise Portal to GitHub Pages
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'arena/**']
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-custom-deploy
   cancel-in-progress: false
 
 jobs:
@@ -71,23 +71,28 @@ jobs:
         with:
           path: _site
 
-      - name: Wait if legacy branch pages build is running concurrently
-        if: github.ref_name != 'main'
+      - name: Wait for legacy branch pages build on this commit to finish first
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "Checking whether legacy branch Pages build is active for ${{ github.sha }}..."
-          for i in $(seq 1 30); do
-            STATUS=$(gh api "/repos/${{ github.repository }}/pages/builds/latest" --jq '.status' 2>/dev/null || echo "unknown")
-            COMMIT=$(gh api "/repos/${{ github.repository }}/pages/builds/latest" --jq '.commit' 2>/dev/null || echo "")
-            echo "Poll $i: status=$STATUS commit=$COMMIT"
-            if [ "$STATUS" = "built" ] && [ "$COMMIT" = "${{ github.sha }}" ]; then
-              echo "Legacy build finished for ${{ github.sha }}; waiting 15s for legacy deployment queue to settle..."
+          BUILD_TYPE=$(gh api "/repos/${{ github.repository }}/pages" --jq '.build_type' 2>/dev/null || echo "legacy")
+          echo "Repository Pages build_type=$BUILD_TYPE for sha=${{ github.sha }}"
+          if [ "$BUILD_TYPE" = "workflow" ]; then
+            echo "Workflow mode active; no legacy build to wait for."
+            exit 0
+          fi
+          for i in $(seq 1 36); do
+            DYN_STATUS=$(gh run list --commit "${{ github.sha }}" --json displayTitle,workflowName,status --jq '[.[] | select(.displayTitle == "pages build and deployment" or .workflowName == "pages-build-deployment")][0].status // "none"' 2>/dev/null || echo "unknown")
+            API_STATUS=$(gh api "/repos/${{ github.repository }}/pages/builds/latest" --jq '.status' 2>/dev/null || echo "unknown")
+            API_COMMIT=$(gh api "/repos/${{ github.repository }}/pages/builds/latest" --jq '.commit' 2>/dev/null || echo "")
+            echo "Poll $i: dyn_run=$DYN_STATUS api_status=$API_STATUS api_commit=$API_COMMIT"
+            if [ "$DYN_STATUS" = "completed" ] || { [ "$API_STATUS" = "built" ] && [ "$API_COMMIT" = "${{ github.sha }}" ]; }; then
+              echo "Legacy build completed for ${{ github.sha }}; waiting 15s for legacy deployment queue to settle..."
               sleep 15
               exit 0
             fi
-            if [ "$STATUS" = "unknown" ] && [ "$i" -ge 15 ]; then
-              echo "Pages build API unavailable; waited 75s safeguard."
+            if [ "$i" -ge 18 ] && [ "$DYN_STATUS" = "none" ]; then
+              echo "No legacy build triggered after 90s; proceeding."
               exit 0
             fi
             sleep 5

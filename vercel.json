@@ -1,0 +1,17 @@
+{
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "dist-vercel",
+  "cleanUrls": false,
+  "rewrites": [
+    { "source": "/school", "destination": "/school/index.html" },
+    { "source": "/school/", "destination": "/school/index.html" },
+    { "source": "/school/:path((?!assets/|audio/|models/|favicon\\.svg).*)", "destination": "/school/index.html" },
+    { "source": "/school-portal", "destination": "/school/index.html" },
+    { "source": "/school-portal/:path*", "destination": "/school/index.html" },
+    { "source": "/enterprise", "destination": "/enterprise/index.html" },
+    { "source": "/enterprise/", "destination": "/enterprise/index.html" },
+    { "source": "/enterprise/:path((?!assets/|audio/|models/|favicon\\.svg).*)", "destination": "/enterprise/index.html" },
+    { "source": "/(auth|login|learn|practice|profile)", "destination": "/index.html" },
+    { "source": "/(auth|login|learn|practice|profile)/:path*", "destination": "/index.html" }
+  ]
+}

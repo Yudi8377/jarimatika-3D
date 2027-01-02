@@ -7,6 +7,7 @@ node_modules
 dist
 dist-school
 dist-enterprise
+dist-vercel
 dist-ssr
 _site
 *.local
