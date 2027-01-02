@@ -309,15 +309,22 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
   );
 
   function playPersonaDemo(persona: 'nara' | 'raka') {
-    if (voiceState.playing) {
+    if (voiceState.playing && voiceState.speaker === persona) {
       voiceDirector.stop();
       return;
     }
     const text =
       persona === 'nara'
         ? 'Halo sahabat belajar! Aku Kak Nara dari Jarimatika 3D. Di dalam aplikasi nanti, kamu bisa berlatih matematika pelan dan tenang bersama gerakan tangan 3D nyata, mulai dari PAUD hingga SMA.'
-        : 'Hai! Aku Kak Raka. Ayo kita lihat contoh perkalian tujuh kali delapan di tangan 3D. Lipat dua jari kiri untuk puluhan dua puluh, lipat tiga jari kanan untuk tiga puluh, lalu kalikan jari yang berdiri!';
-    void voiceDirector.speakPlain(text, persona, { pace: 'calm', voiceMode: 'auto' });
+        : 'Hai! Aku Kak Raka. Ayo kita lihat contoh perkalian tujuh kali delapan di tangan 3D. Lipat dua jari kiri untuk puluhan dua puluh, lipat tiga jari kanan untuk tiga puluh, lalu kalikan jari yang berdiri menjadi lima puluh enam!';
+    const studioClip =
+      persona === 'nara' ? '/audio/nara-website-demo.mp3' : '/audio/raka-website-demo.mp3';
+    void voiceDirector.speakPlain(text, persona, {
+      pace: 'calm',
+      voiceMode: 'auto',
+      studioClip,
+      preferStudioClip: true,
+    });
   }
 
   function handleNavClick(id: string) {
@@ -592,13 +599,22 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 onClick={() => playPersonaDemo('nara')}
                 className="onetel-btn px-5 py-3"
               >
-                {voiceState.playing ? '⏹️ Stop Suara' : '🎙️ Sapaan Kak Nara'}
+                {voiceState.playing && voiceState.speaker === 'nara'
+                  ? '⏹️ Stop Kak Nara'
+                  : '🎙️ Sapaan Kak Nara'}
               </button>
             </div>
 
             {voiceState.playing && voiceState.activeClause && (
               <div className="mt-4 border-l-4 border-[#009988] bg-[#191919]/95 px-4 py-2.5 text-xs text-white">
-                🌿 <b className="text-[#5eead4]">Kak Nara:</b> “{voiceState.activeClause}”
+                {voiceState.speaker === 'raka' ? '🖐️' : '🌿'}{' '}
+                <b className="text-[#5eead4]">
+                  {voiceState.speaker === 'raka' ? 'Kak Raka' : 'Kak Nara'}
+                </b>{' '}
+                {voiceState.engineLabel ? (
+                  <span className="text-[10px] text-[#9e9e9e]">({voiceState.engineLabel})</span>
+                ) : null}
+                : “{voiceState.activeClause}”
               </div>
             )}
           </div>
@@ -879,7 +895,9 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               onClick={() => playPersonaDemo('nara')}
               className="onetel-btn mt-5 w-full py-2.5 text-center"
             >
-              {voiceState.playing ? '⏹️ Stop Suara' : '🎙️ Dengar Kak Nara'}
+              {voiceState.playing && voiceState.speaker === 'nara'
+                ? '⏹️ Stop Suara'
+                : '🎙️ Dengar Kak Nara'}
             </button>
           </div>
 
@@ -902,7 +920,9 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               onClick={() => playPersonaDemo('raka')}
               className="onetel-btn mt-5 w-full py-2.5 text-center"
             >
-              {voiceState.playing ? '⏹️ Stop Suara' : '🎙️ Dengar Kak Raka'}
+              {voiceState.playing && voiceState.speaker === 'raka'
+                ? '⏹️ Stop Suara'
+                : '🎙️ Dengar Kak Raka'}
             </button>
           </div>
 

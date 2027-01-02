@@ -146,7 +146,7 @@ export function Home() {
       voiceMode,
       pace: voicePace,
       cloudConfig,
-      preferStudioClip: !userName && voiceMode === 'studio-only',
+      preferStudioClip: !userName,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileReady, user]);
@@ -166,7 +166,7 @@ export function Home() {
       voiceMode,
       pace: voicePace,
       cloudConfig,
-      preferStudioClip: false,
+      preferStudioClip: !userName,
     });
   }
 

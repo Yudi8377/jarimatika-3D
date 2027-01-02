@@ -210,12 +210,15 @@ export function PublicInteractiveDemo3D() {
           </span>
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              const isDemo7x8 = mode === 'mult6_10' && stats.headline === '7 × 8 = 56';
               void voiceDirector.speakPlain(stats.speechText, 'raka', {
                 pace: 'normal',
                 voiceMode: 'auto',
-              })
-            }
+                studioClip: isDemo7x8 ? '/audio/raka-demo-7x8.mp3' : undefined,
+                preferStudioClip: isDemo7x8,
+              });
+            }}
             className="rounded-full bg-[#009988]/25 px-2.5 py-0.5 text-[10px] font-bold text-[#5eead4] hover:bg-[#009988] hover:text-white"
           >
             🔊 Suara Kak Raka

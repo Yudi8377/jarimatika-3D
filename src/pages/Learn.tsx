@@ -809,7 +809,7 @@ export function Learn() {
           voiceMode,
           pace: voicePace,
           cloudConfig,
-          preferStudioClip: !userName && voiceMode === 'studio-only',
+          preferStudioClip: !userName,
         });
       }
       if (!cancelled && voiceDirector.getStopSeq() === startStopSeq) {
@@ -1316,7 +1316,7 @@ export function Learn() {
                   onClick={() => {
                     voiceDirector.playNarration(
                       createPersonalizedIntroNarration(agentContext, voicePace, 'learn'),
-                      { voiceMode, pace: voicePace, cloudConfig, preferStudioClip: false },
+                      { voiceMode, pace: voicePace, cloudConfig, preferStudioClip: !userName },
                     );
                   }}
                   className="rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-100 hover:bg-emerald-500/30"

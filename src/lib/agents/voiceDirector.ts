@@ -82,34 +82,84 @@ class VoiceDirector {
     return onlyRobotic ? 'robotic' : 'basic';
   }
 
-  private pickIndonesianVoice(speaker: SpeakerId): SpeechSynthesisVoice | null {
+  private isFemaleVoiceName(name: string): boolean {
+    return /(gadis|damayanti|siska|putri|sari|citra|intan|mega|devi|female|woman|perempuan|wanita|id-id-x-idc|id-id-x-ide)/i.test(
+      name,
+    );
+  }
+
+  private isMaleVoiceName(name: string): boolean {
+    return /(ardi|andika|bima|dimas|wira|bagas|bayu|reza|male|man|laki|pria|id-id-x-idd|id-id-x-idf)/i.test(
+      name,
+    );
+  }
+
+  private scoreVoiceForSpeaker(v: SpeechSynthesisVoice, speaker: SpeakerId): number {
+    let score = 0;
+    const n = v.name.toLowerCase();
+    const isFemale = this.isFemaleVoiceName(n);
+    const isMale = this.isMaleVoiceName(n);
+
+    if (/(natural|neural|online)/i.test(n)) score += 120;
+    if (/google/i.test(n)) score += 100;
+    if (/(gadis|damayanti|siska|ardi|andika)/i.test(n)) score += 80;
+    if (!v.localService) score += 25;
+    if (/(espeak|mbrola|festival)/i.test(n)) score -= 90;
+
+    if (speaker === 'nara') {
+      if (isFemale) score += 300;
+      if (isMale) score -= 300;
+    } else {
+      if (isMale) score += 300;
+      if (isFemale) score -= 300;
+    }
+    return score;
+  }
+
+  private pickIndonesianVoicePair(speaker: SpeakerId): {
+    voice: SpeechSynthesisVoice | null;
+    isDistinctVoice: boolean;
+    hasNativeGenderMatch: boolean;
+  } {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const fresh = window.speechSynthesis.getVoices();
       if (fresh.length > 0) this.voices = fresh;
     }
     const idVoices = this.voices.filter((v) => this.isIndonesianVoice(v));
-    if (idVoices.length === 0) return null;
+    if (idVoices.length === 0) {
+      return { voice: null, isDistinctVoice: false, hasNativeGenderMatch: false };
+    }
 
-    const scored = idVoices
-      .map((v) => {
-        let score = 0;
-        const n = v.name.toLowerCase();
-        if (/(natural|neural|online)/i.test(n)) score += 120;
-        if (/google/i.test(n)) score += 100;
-        if (/(gadis|damayanti|siska|ardi|andika)/i.test(n)) score += 80;
-        if (speaker === 'nara' && /(gadis|damayanti|siska|female|woman|perempuan)/i.test(n)) {
-          score += 35;
-        }
-        if (speaker === 'raka' && /(ardi|andika|male|man|laki)/i.test(n)) {
-          score += 35;
-        }
-        if (/(espeak|mbrola|festival)/i.test(n)) score -= 90;
-        if (!v.localService) score += 20;
-        return { voice: v, score };
-      })
-      .sort((a, b) => b.score - a.score);
+    const naraRanked = [...idVoices].sort(
+      (a, b) => this.scoreVoiceForSpeaker(b, 'nara') - this.scoreVoiceForSpeaker(a, 'nara'),
+    );
+    const rakaRanked = [...idVoices].sort(
+      (a, b) => this.scoreVoiceForSpeaker(b, 'raka') - this.scoreVoiceForSpeaker(a, 'raka'),
+    );
 
-    return scored[0]?.voice ?? null;
+    const naraVoice = naraRanked[0] ?? null;
+    let rakaVoice = rakaRanked[0] ?? null;
+
+    // Guarantee distinct OS voices whenever >=2 non-robotic Indonesian voices exist
+    if (naraVoice && rakaVoice && naraVoice.name === rakaVoice.name && idVoices.length >= 2) {
+      const altRaka = rakaRanked.find(
+        (v) => v.name !== naraVoice.name && !/(espeak|mbrola|festival)/i.test(v.name),
+      );
+      if (altRaka) rakaVoice = altRaka;
+    }
+
+    const chosen = speaker === 'nara' ? naraVoice : rakaVoice;
+    const isDistinctVoice = Boolean(
+      naraVoice && rakaVoice && naraVoice.name !== rakaVoice.name,
+    );
+    const hasNativeGenderMatch = Boolean(
+      chosen &&
+        (speaker === 'nara'
+          ? this.isFemaleVoiceName(chosen.name)
+          : this.isMaleVoiceName(chosen.name)),
+    );
+
+    return { voice: chosen, isDistinctVoice, hasNativeGenderMatch };
   }
 
   public subscribe(fn: Listener): () => void {
@@ -217,10 +267,14 @@ class VoiceDirector {
   ): Promise<boolean> {
     this.stop();
     const myToken = this.token;
+    const studioLabel =
+      speaker === 'nara'
+        ? 'Kak Nara · Studio Neural (Feminin)'
+        : 'Kak Raka · Studio Neural (Maskulin)';
     return this.playAudioUrl(
       this.resolvePublicUrl(url),
       speaker,
-      'Suara Studio Neural (Alami)',
+      studioLabel,
       caption,
       myToken,
     );
@@ -318,7 +372,11 @@ class VoiceDirector {
 
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
-      return this.playAudioUrl(blobUrl, speaker, 'Cloud Neural TTS (Alami)', text, myToken, true);
+      const cloudLabel =
+        speaker === 'nara'
+          ? 'Kak Nara · Cloud Neural (Feminin)'
+          : 'Kak Raka · Cloud Neural (Maskulin)';
+      return this.playAudioUrl(blobUrl, speaker, cloudLabel, text, myToken, true);
     } catch {
       return false;
     }
@@ -368,14 +426,26 @@ class VoiceDirector {
       if (myToken !== this.token) return;
     }
 
-    const voice = this.pickIndonesianVoice(speaker);
+    const { voice, isDistinctVoice, hasNativeGenderMatch } = this.pickIndonesianVoicePair(speaker);
     const tier = this.detectBrowserVoiceTier();
+    const personaTag = speaker === 'nara' ? 'Kak Nara · Lembut' : 'Kak Raka · Tegas';
     const label =
       tier === 'natural'
-        ? `Suara Browser Alami (${voice?.name ?? 'Indonesia'})`
+        ? `${personaTag} (${voice?.name ?? 'Indonesia'})`
         : tier === 'basic'
-          ? `Suara Bahasa Indonesia (${voice?.name ?? 'Sistem'})`
+          ? `${personaTag} (${voice?.name ?? 'Sistem'})`
           : 'Suara Sistem + Teleprompter';
+
+    const useNativeOnlyModulation = isDistinctVoice && hasNativeGenderMatch;
+    const basePitch = useNativeOnlyModulation
+      ? speaker === 'nara'
+        ? 1.04
+        : 0.93
+      : speaker === 'nara'
+        ? 1.18
+        : 0.7;
+    const rateMultiplier = speaker === 'nara' ? 0.9 : 1.06;
+    const pauseFactor = speaker === 'nara' ? 1.15 : 0.85;
 
     for (let i = 0; i < segments.length; i++) {
       if (myToken !== this.token) return;
@@ -403,9 +473,8 @@ class VoiceDirector {
         this.activeUtterance = utter;
         utter.lang = voice?.lang || 'id-ID';
         if (voice) utter.voice = voice;
-        const basePitch = speaker === 'nara' ? 1.03 : 0.94;
-        utter.rate = Math.max(0.74, Math.min(1.16, seg.rateScale ?? 0.94));
-        utter.pitch = Math.max(0.75, Math.min(1.2, basePitch * (seg.pitchScale ?? 1)));
+        utter.rate = Math.max(0.72, Math.min(1.22, (seg.rateScale ?? 0.94) * rateMultiplier));
+        utter.pitch = Math.max(0.65, Math.min(1.38, basePitch * (seg.pitchScale ?? 1)));
 
         let settled = false;
         let started = false;
@@ -500,7 +569,7 @@ class VoiceDirector {
           this.pauseTimer = window.setTimeout(() => {
             this.pauseTimer = null;
             resolve();
-          }, Math.min(280, seg.pauseAfterMs));
+          }, Math.min(340, Math.round(seg.pauseAfterMs * pauseFactor)));
         });
       }
     }
@@ -555,10 +624,14 @@ class VoiceDirector {
 
     // 1. Play studio clip directly when requested or when studio-only mode has a clip
     if (narration.studioClip && (options?.preferStudioClip || mode === 'studio-only')) {
+      const studioLabel =
+        narration.speaker === 'nara'
+          ? 'Kak Nara · Studio Neural (Feminin)'
+          : 'Kak Raka · Studio Neural (Maskulin)';
       const ok = await this.playAudioUrl(
         narration.studioClip,
         narration.speaker,
-        'Suara Studio Neural (Alami)',
+        studioLabel,
         narration.displayText,
         myToken,
       );
@@ -628,13 +701,20 @@ class VoiceDirector {
   public async speakPlain(
     text: string,
     speaker: SpeakerId = 'raka',
-    options?: { voiceMode?: VoiceMode; pace?: VoicePace; cloudConfig?: CloudAIConfig },
+    options?: {
+      voiceMode?: VoiceMode;
+      pace?: VoicePace;
+      cloudConfig?: CloudAIConfig;
+      studioClip?: string;
+      preferStudioClip?: boolean;
+    },
   ): Promise<void> {
     const segments = buildProsodySegments(text, options?.pace ?? 'calm', 'steady');
     return this.playNarration(
       {
         speaker,
         displayText: text,
+        studioClip: options?.studioClip,
         segments,
         traces: [],
       },
