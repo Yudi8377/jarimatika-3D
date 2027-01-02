@@ -10,6 +10,12 @@ import {
   type Operation,
 } from '../lib/jarimatika';
 import { DEFAULT_PRICING_PLANS, fetchPricingPlans, type PricingPlan } from '../lib/pricing';
+import {
+  DEFAULT_WEBSITE_SECTIONS,
+  fetchPublishedWebsiteSections,
+  submitWebsiteInquiry,
+  type WebsiteSection,
+} from '../lib/websiteCms';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 
 interface Props {
@@ -237,6 +243,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
   const [studioTab, setStudioTab] = useState<'3d' | 'photo'>('3d');
   const [pricingTab, setPricingTab] = useState<'school' | 'personal'>('school');
   const [plans, setPlans] = useState<PricingPlan[]>(DEFAULT_PRICING_PLANS);
+  const [cmsSections, setCmsSections] = useState<WebsiteSection[]>(DEFAULT_WEBSITE_SECTIONS);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [voiceState, setVoiceState] = useState<VoicePlaybackState>(() => voiceDirector.getState());
 
@@ -250,15 +257,72 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
   const [inquiryEmail, setInquiryEmail] = useState('');
   const [inquiryMsg, setInquiryMsg] = useState('');
   const [inquiryStatus, setInquiryStatus] = useState<string | null>(null);
+  const [submittingLead, setSubmittingLead] = useState(false);
 
   useEffect(() => {
     void fetchPricingPlans().then(setPlans);
+    void fetchPublishedWebsiteSections().then(setCmsSections);
     const unsub = voiceDirector.subscribe(setVoiceState);
     return () => {
       unsub();
       voiceDirector.stop();
     };
   }, []);
+
+  const heroSection = useMemo(
+    () => cmsSections.find((s) => s.section_type === 'hero') ?? DEFAULT_WEBSITE_SECTIONS[0],
+    [cmsSections],
+  );
+  const spotlightSection = useMemo(
+    () =>
+      cmsSections.find((s) => s.section_type === 'spotlight') ??
+      DEFAULT_WEBSITE_SECTIONS.find((s) => s.section_type === 'spotlight')!,
+    [cmsSections],
+  );
+  const bannerSections = useMemo(
+    () => cmsSections.filter((s) => s.section_type === 'banner' && s.is_published),
+    [cmsSections],
+  );
+  const audienceCards = useMemo(() => {
+    const dbCards = cmsSections.filter((s) => s.section_type === 'audience_card');
+    if (!dbCards.length) return GENERAL_AUDIENCE_CARDS;
+    return dbCards.map((s) => ({
+      id: s.section_key,
+      emoji: typeof s.metadata?.emoji === 'string' ? s.metadata.emoji : '📘',
+      title: s.title,
+      badge: s.badge || s.subtitle,
+      summary: s.body,
+      ctaLabel: s.cta_label || 'Lihat Detail →',
+      ctaTo: s.cta_path || '/learn',
+    }));
+  }, [cmsSections]);
+  const galleryItems = useMemo(() => {
+    const dbGal = cmsSections.filter((s) => s.section_type === 'gallery_item');
+    if (!dbGal.length) return GALLERY_SHOWCASE;
+    return dbGal.map((s, idx) => ({
+      id: s.section_key,
+      row: s.metadata?.row === 'bottom' ? ('bottom' as const) : ('top' as const),
+      tag: s.badge || 'MODUL 3D',
+      accent: s.accent_color || '#009988',
+      title: s.title,
+      subtitle: s.subtitle,
+      demoIndex:
+        typeof s.metadata?.demoIndex === 'number'
+          ? Math.max(0, Math.min(HERO_DEMOS.length - 1, s.metadata.demoIndex))
+          : idx % HERO_DEMOS.length,
+      formula: typeof s.metadata?.formula === 'string' ? s.metadata.formula : s.badge,
+      description: s.body,
+    }));
+  }, [cmsSections]);
+  const faqItems = useMemo(() => {
+    const dbFaqs = cmsSections.filter((s) => s.section_type === 'faq');
+    if (!dbFaqs.length) return FAQ_ITEMS;
+    return dbFaqs.map((s) => ({ q: s.title, a: s.body }));
+  }, [cmsSections]);
+  const footerContactSection = useMemo(
+    () => cmsSections.find((s) => s.section_type === 'cta_footer'),
+    [cmsSections],
+  );
 
   const demo = HERO_DEMOS[activeDemoIdx];
   const demoSolution = useMemo(
@@ -307,24 +371,50 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
     setMobileMenuOpen(false);
   }
 
-  function handleNewsletterSubmit(e: React.FormEvent) {
+  async function handleNewsletterSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!newsletterEmail.trim()) return;
-    setNewsletterStatus(
-      `Terima kasih! Info pembaruan modul & panduan trial sekolah akan dikirim ke ${newsletterEmail.trim()}.`,
-    );
-    setNewsletterEmail('');
+    const em = newsletterEmail.trim();
+    if (!em) return;
+    setSubmittingLead(true);
+    try {
+      await submitWebsiteInquiry({
+        inquiryType: 'newsletter',
+        senderEmail: em,
+        message: 'Permintaan newsletter modul & info trial sekolah',
+      });
+      setNewsletterStatus(
+        `Terima kasih! Email ${em} telah tersimpan di database untuk pembaruan modul & panduan trial sekolah.`,
+      );
+      setNewsletterEmail('');
+    } catch {
+      setNewsletterStatus('Gagal mengirim email newsletter. Pastikan format email valid.');
+    } finally {
+      setSubmittingLead(false);
+    }
   }
 
-  function handleInquirySubmit(e: React.FormEvent) {
+  async function handleInquirySubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!inquiryName.trim() || !inquiryEmail.trim() || !inquiryMsg.trim()) return;
-    setInquiryStatus(
-      `Permintaan demo/konsultasi dari ${inquiryName.trim()} (${inquiryEmail.trim()}) dicatat. Anda juga dapat langsung mengaktifkan Trial di Portal SIM Sekolah.`,
-    );
-    setInquiryName('');
-    setInquiryEmail('');
-    setInquiryMsg('');
+    setSubmittingLead(true);
+    try {
+      await submitWebsiteInquiry({
+        inquiryType: 'school_demo',
+        senderName: inquiryName.trim(),
+        senderEmail: inquiryEmail.trim(),
+        message: inquiryMsg.trim(),
+      });
+      setInquiryStatus(
+        `Permintaan demo/konsultasi dari ${inquiryName.trim()} (${inquiryEmail.trim()}) tersimpan ke antrean Admin! Anda juga dapat langsung mengaktifkan Trial di Portal SIM Sekolah.`,
+      );
+      setInquiryName('');
+      setInquiryEmail('');
+      setInquiryMsg('');
+    } catch {
+      setInquiryStatus('Gagal menyimpan pesan. Periksa email Anda lalu coba kembali.');
+    } finally {
+      setSubmittingLead(false);
+    }
   }
 
   const navItems = [
@@ -517,7 +607,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </header>
       </div>
 
-      {/* ONETEL #home HERO BANNER: Full-Bleed Atmospheric Photo + Clean Editorial Focus so the 3 Overlapping Cards Sit Prominently Above the Fold */}
+      {/* ONETEL #home HERO BANNER: Full-Bleed Atmospheric Photo + Clean Editorial Focus */}
       <section
         id="top"
         className="relative -mt-20 flex min-h-[470px] items-center pt-28 pb-24 md:min-h-[520px] md:pt-32 md:pb-28"
@@ -529,21 +619,25 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
       >
         <div className="mx-auto w-full max-w-[1040px] px-4">
           <div className="mx-auto max-w-2xl md:ml-[28%] md:mr-0">
+            {bannerSections.length > 0 && (
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3.5 py-1 text-[11px] font-semibold text-[#ffa500] backdrop-blur">
+                <span>📢 {bannerSections[0].title}</span>
+                {bannerSections[0].body && <span className="text-neutral-200">— {bannerSections[0].body}</span>}
+              </div>
+            )}
             <p className="text-base font-medium tracking-wide text-white/90 sm:text-xl">
-              selamat datang di
+              {heroSection.subtitle || 'selamat datang di'}
             </p>
             <h1 className="mt-1.5 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
-              Jarimatika 3D &amp; Kak Nara AI
+              {heroSection.title}
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-[#e5e5e5] sm:text-base">
-              Studio edukasi hitung jari 3D interaktif — menyelaraskan gerakan tangan presisi dan
-              panduan suara hangat Kak Nara, mulai dari pengenalan dasar gratis untuk umum hingga
-              kurikulum lengkap akun &amp; sekolah.
+              {heroSection.body}
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link to="/learn" className="onetel-btn-magenta px-6 py-3">
-                Mulai Belajar Dasar Gratis
+              <Link to={heroSection.cta_path || '/learn'} className="onetel-btn-magenta px-6 py-3">
+                {heroSection.cta_label || 'Mulai Belajar Dasar Gratis'}
               </Link>
               <Link to="/practice" className="onetel-btn px-6 py-3">
                 Coba Latihan Dasar
@@ -727,12 +821,10 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           <div className="flex flex-col justify-between p-7 sm:p-9">
             <div>
               <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
-                Studio Belajar &amp; Metode Jujur
+                {spotlightSection.title}
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-[#a8a8a8]">
-                Saat anak masuk ke Jarimatika 3D, Kak Nara terlebih dahulu menyapa namanya secara
-                tenang sebelum Kak Raka memperagakan gerakan ruas jari kiri dan kanan langkah demi
-                langkah.
+                {spotlightSection.body}
               </p>
               <p className="mt-3 text-sm leading-relaxed text-[#a8a8a8]">
                 Semua topik diberi klasifikasi jujur agar siswa, orang tua, dan guru mengetahui mana
@@ -801,7 +893,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         {/* Sleek Tonal Asymmetric Gallery Container */}
         <div className="mt-8 overflow-hidden rounded-2xl border border-white/[0.06] bg-[#141414]">
           <div className="grid gap-px bg-white/[0.05] md:grid-cols-3">
-            {GALLERY_SHOWCASE.filter((g) => g.row === 'top').map((item) => (
+            {galleryItems.filter((g) => g.row === 'top').map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -831,7 +923,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           </div>
 
           <div className="grid gap-px border-t border-white/[0.05] bg-white/[0.05] sm:grid-cols-2 lg:grid-cols-4">
-            {GALLERY_SHOWCASE.filter((g) => g.row === 'bottom').map((item) => (
+            {galleryItems.filter((g) => g.row === 'bottom').map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -964,7 +1056,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
 
         <div className="mt-6 grid gap-5 md:grid-cols-3">
-          {GENERAL_AUDIENCE_CARDS.map((card) => (
+          {audienceCards.map((card) => (
             <div key={card.id} className="onetel-card flex flex-col justify-between p-6">
               <div>
                 <div className="flex items-center gap-3">
@@ -983,6 +1075,13 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   <a
                     href={card.ctaTo}
                     onClick={() => handleNavClick('harga')}
+                    className="text-xs font-semibold text-[#ffa500] hover:underline"
+                  >
+                    {card.ctaLabel}
+                  </a>
+                ) : card.ctaTo.includes('/school') ? (
+                  <a
+                    href={`${baseUrl}school/`}
                     className="text-xs font-semibold text-[#ffa500] hover:underline"
                   >
                     {card.ctaLabel}
@@ -1134,7 +1233,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           <div>
             <h2 className="text-3xl font-extrabold text-white">Pertanyaan yang Sering Diajukan</h2>
             <div className="mt-6 space-y-3">
-              {FAQ_ITEMS.map((item, idx) => {
+              {faqItems.map((item, idx) => {
                 const isOpen = openFaq === idx;
                 return (
                   <div key={item.q} className="onetel-card">
@@ -1189,8 +1288,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 placeholder="Pesan atau kebutuhan jumlah kursi"
                 className="w-full rounded-xl bg-white/[0.06] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-white/[0.11]"
               />
-              <button type="submit" className="onetel-btn w-full py-3.5">
-                Kirim Pesan
+              <button
+                type="submit"
+                disabled={submittingLead}
+                className="onetel-btn w-full py-3.5 disabled:opacity-60"
+              >
+                {submittingLead ? 'Mengirim…' : 'Kirim Pesan'}
               </button>
               {inquiryStatus && (
                 <p className="rounded-xl border-l-4 border-[#009988] bg-white/[0.04] p-3 text-xs text-[#5eead4]">
@@ -1212,16 +1315,16 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   ✋
                 </span>
                 <span className="text-lg font-extrabold tracking-wide text-white">
-                  JARIMATIKA 3D
+                  {footerContactSection?.title || 'JARIMATIKA 3D'}
                 </span>
               </div>
               <p className="mt-4 text-xs leading-relaxed text-[#999999]">
-                Platform pembelajaran matematika jari 3D Kurikulum Merdeka untuk PAUD, SD, SMP, SMA,
-                Umum, serta Portal SIM Sekolah terintegrasi.
+                {footerContactSection?.body ||
+                  'Platform pembelajaran matematika jari 3D Kurikulum Merdeka untuk PAUD, SD, SMP, SMA, Umum, serta Portal SIM Sekolah terintegrasi.'}
               </p>
               <div className="mt-4 space-y-1.5 text-xs text-[#b8b8b8]">
                 <p>🏫 /school/ — Portal SIM Sekolah</p>
-                <p>📧 hello@jarimatika3d.id</p>
+                <p>📧 {footerContactSection?.subtitle || 'hello@jarimatika3d.id'}</p>
                 <p>🌐 jarimatika-3D · Kurikulum Merdeka</p>
               </div>
             </div>
@@ -1254,7 +1357,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     href={`${baseUrl}enterprise/`}
                     className="text-[#999999] transition hover:text-white"
                   >
-                    Enterprise Web Portal
+                    Portal Pengembang (Admin Only)
                   </a>
                 </li>
               </ul>
@@ -1275,8 +1378,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   placeholder="Masukkan email Anda"
                   className="w-full rounded-full border border-white/30 bg-transparent px-4 py-2.5 text-xs text-white placeholder-[#999999] outline-none transition hover:border-[#009988] focus:border-[#009988] focus:bg-white/[0.05]"
                 />
-                <button type="submit" className="onetel-btn px-5 py-2">
-                  Submit
+                <button
+                  type="submit"
+                  disabled={submittingLead}
+                  className="onetel-btn px-5 py-2 disabled:opacity-60"
+                >
+                  {submittingLead ? 'Menyimpan…' : 'Submit'}
                 </button>
               </form>
               {newsletterStatus && (
@@ -1339,7 +1446,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               </a>
               <a
                 href={`${baseUrl}enterprise/`}
-                title="Enterprise Portal"
+                title="Portal Pengembang (Admin Only)"
                 className="onetel-social-tile grid h-9 w-9 place-items-center text-sm"
               >
                 🏢

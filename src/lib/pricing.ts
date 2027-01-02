@@ -46,6 +46,7 @@ export interface BillingOrder {
   organization?: string | null;
   account_type: AccountType;
   education_level: string;
+  selected_levels?: string[] | null;
   plan_code: string;
   billing_cycle: BillingCycle;
   seats: number;
@@ -137,34 +138,34 @@ export const DEFAULT_PRICING_PLANS: PricingPlan[] = [
   {
     id: 'plan-sch-sd',
     code: 'school_sd',
-    name: 'Sekolah Reguler / BOS-Friendly',
+    name: 'Sekolah BOS Reguler (PAUD & SD)',
     account_type: 'school',
     education_level: 'sd',
-    monthly_idr: 12500,
-    annual_idr: 150000,
-    per_seat_annual_idr: 150000,
+    monthly_idr: 7500,
+    annual_idr: 90000,
+    per_seat_annual_idr: 90000,
     min_seats: 100,
     max_seats: 1500,
-    cogs_ai_monthly_idr: 1500,
+    cogs_ai_monthly_idr: 1000,
     ppn_included: false,
-    features: ['Min. 100 kursi siswa + akun guru', 'Panel Kelas Guru & Panel Operator Sekolah', 'Faktur resmi BOS + opsi termin DP 50%'],
+    features: ['Rp 7.500/kursi/bln · Min. 100 kursi siswa + guru', 'SIM Sekolah, Rapor PDF A4 Kop Surat, & Panel Guru', 'Faktur resmi BOS + opsi termin DP 50%'],
     is_active: true,
     sort_order: 5,
   },
   {
     id: 'plan-sch-sma',
     code: 'school_sma',
-    name: 'Sekolah Unggulan & Bimbel Pro',
+    name: 'Sekolah Unggulan & Bimbel Pro (SMP/SMA/Umum)',
     account_type: 'school',
     education_level: 'sma',
-    monthly_idr: 20000,
-    annual_idr: 240000,
-    per_seat_annual_idr: 240000,
+    monthly_idr: 15000,
+    annual_idr: 180000,
+    per_seat_annual_idr: 180000,
     min_seats: 50,
     max_seats: 2000,
-    cogs_ai_monthly_idr: 3000,
+    cogs_ai_monthly_idr: 2500,
     ppn_included: false,
-    features: ['Min. 50 kursi siswa + guru (PAUD–SMA)', 'Trigonometri 5 Jari, Kalkulus, & Cloud AI Institusional', 'Gratis 1x pelatihan guru online & SLA prioritas'],
+    features: ['Rp 15.000/kursi/bln · Min. 50 kursi siswa + guru', 'Trigonometri 5 Jari, Kalkulus, & Cloud AI Institusional', 'Gratis 1x pelatihan guru online & SLA prioritas'],
     is_active: true,
     sort_order: 6,
   },
@@ -174,14 +175,14 @@ export const DEFAULT_PRICING_PLANS: PricingPlan[] = [
     name: 'Paket Sekolah Flat (150 Siswa + 10 Guru)',
     account_type: 'school',
     education_level: 'all',
-    monthly_idr: 1500000,
-    annual_idr: 18000000,
-    per_seat_annual_idr: 18000000,
+    monthly_idr: 1000000,
+    annual_idr: 12000000,
+    per_seat_annual_idr: 12000000,
     min_seats: 1,
     max_seats: 1,
-    cogs_ai_monthly_idr: 180000,
+    cogs_ai_monthly_idr: 160000,
     ppn_included: false,
-    features: ['1 harga bulat untuk 160 kursi (150 siswa + 10 guru)', 'Paling mudah disetujui Bendahara BOS / Yayasan', 'Termasuk Panel Kelas Guru & Operator Sekolah'],
+    features: ['1 harga bulat Rp 12 jt/thn untuk 160 kursi (Rp 6.250/kursi/bln)', 'Sangat mudah disetujui Bendahara BOS / RKAS Yayasan', 'Termasuk SIM Sekolah, Kurikulum Terstruktur, & Rapor A4'],
     is_active: true,
     sort_order: 7,
   },
@@ -191,14 +192,14 @@ export const DEFAULT_PRICING_PLANS: PricingPlan[] = [
     name: 'Yayasan / Dinas Multi-Sekolah',
     account_type: 'school',
     education_level: 'all',
-    monthly_idr: 10000,
-    annual_idr: 120000,
-    per_seat_annual_idr: 120000,
+    monthly_idr: 6000,
+    annual_idr: 72000,
+    per_seat_annual_idr: 72000,
     min_seats: 500,
     max_seats: 20000,
-    cogs_ai_monthly_idr: 1500,
+    cogs_ai_monthly_idr: 1000,
     ppn_included: false,
-    features: ['Min. 500 kursi lintas unit PAUD–SMA', 'Termin DP 50% / NET-30 & kontrak institusional', 'Onboarding guru & dukungan tim khusus'],
+    features: ['Rp 6.000/kursi/bln · Min. 500 kursi lintas PAUD–SMA', 'Termin DP 50% / NET-30 & kontrak institusional', 'Onboarding guru & dukungan tim khusus'],
     is_active: true,
     sort_order: 8,
   },
@@ -374,6 +375,7 @@ export async function submitOrderToSupabase(params: {
   buyerName: string;
   organization?: string;
   paymentRef?: string;
+  selectedLevels?: string[];
 }): Promise<BillingOrder> {
   const { data, error } = await supabase.rpc('submit_billing_order', {
     p_plan_code: params.planCode,
@@ -383,6 +385,9 @@ export async function submitOrderToSupabase(params: {
     p_buyer_name: params.buyerName,
     p_organization: params.organization || null,
     p_payment_ref: params.paymentRef || '',
+    p_selected_levels: params.selectedLevels && params.selectedLevels.length > 0
+      ? params.selectedLevels
+      : null,
   });
   if (error) throw error;
   return data as BillingOrder;

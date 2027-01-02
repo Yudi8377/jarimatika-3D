@@ -12,7 +12,33 @@ import {
   submitOrderToSupabase,
 } from '../lib/pricing';
 import { claimPersonalTrial, type Profile } from '../lib/auth';
-import type { AccountType } from '../lib/rbac';
+import type { AccountType, EducationLevelId } from '../lib/rbac';
+
+const LEVEL_CHOICES: Array<{ id: EducationLevelId; label: string }> = [
+  { id: 'paud', label: '🧸 PAUD' },
+  { id: 'sd', label: '🎒 SD' },
+  { id: 'smp', label: '📘 SMP' },
+  { id: 'sma', label: '🎓 SMA' },
+  { id: 'umum', label: '🌟 Umum' },
+];
+
+function getEligibleLevelsForPlan(planCode: string, eduLevel: string): EducationLevelId[] {
+  if (planCode === 'personal_sd' || planCode === 'school_sd') return ['paud', 'sd'];
+  if (planCode === 'personal_sma') return ['smp', 'sma', 'umum'];
+  if (
+    planCode === 'personal_family' ||
+    planCode === 'school_sma' ||
+    planCode === 'school_flat' ||
+    planCode === 'school_enterprise' ||
+    eduLevel === 'all'
+  ) {
+    return ['paud', 'sd', 'smp', 'sma', 'umum'];
+  }
+  if (['paud', 'sd', 'smp', 'sma', 'umum'].includes(eduLevel)) {
+    return [eduLevel as EducationLevelId];
+  }
+  return ['sd'];
+}
 
 interface Props {
   open: boolean;
@@ -50,6 +76,7 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
   const [createdOrder, setCreatedOrder] = useState<BillingOrder | null>(null);
   const [claimingTrial, setClaimingTrial] = useState(false);
   const [trialResult, setTrialResult] = useState<{ key: string; expiresAt: string; seats: number } | null>(null);
+  const [selectedLevels, setSelectedLevels] = useState<EducationLevelId[]>(['sd']);
 
   useEffect(() => {
     if (!open) return;
@@ -92,6 +119,25 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
     [filteredPlans, selectedPlanCode],
   );
 
+  const eligibleLevels = useMemo(
+    () => (activePlan ? getEligibleLevelsForPlan(activePlan.code, activePlan.education_level) : ['sd' as EducationLevelId]),
+    [activePlan],
+  );
+
+  useEffect(() => {
+    setSelectedLevels(eligibleLevels);
+  }, [activePlan?.code, eligibleLevels]);
+
+  const toggleLevel = (lvl: EducationLevelId) => {
+    if (!eligibleLevels.includes(lvl)) return;
+    setSelectedLevels((prev) => {
+      if (prev.includes(lvl)) {
+        return prev.length > 1 ? prev.filter((x) => x !== lvl) : prev;
+      }
+      return [...prev, lvl];
+    });
+  };
+
   const activeChannel = useMemo(
     () => channels.find((c) => c.channel_code === channelCode) || channels[0],
     [channels, channelCode],
@@ -129,6 +175,7 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
         buyerName: buyerName.trim() || profile?.display_name || userEmail || 'Pelajar Jarimatika',
         organization: organization.trim() || undefined,
         paymentRef: paymentRef.trim(),
+        selectedLevels,
       });
       setCreatedOrder(order);
       onOrderCreated?.(order);
@@ -355,6 +402,47 @@ export const UpgradeCheckoutModal: React.FC<Props> = ({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Selected Education Levels (enforced on issued license) */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-200">
+                    Jenjang Pendidikan yang Dibuka dalam Lisensi
+                  </label>
+                  <span className="text-[11px] text-cyan-300">
+                    Dipilih: {selectedLevels.map((l) => l.toUpperCase()).join(', ')}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  {accountTab === 'school'
+                    ? 'Dashboard & SIM Sekolah otomatis dibatasi hanya untuk jenjang yang dipilih pada paket ini.'
+                    : 'Aplikasi belajar fokus pada jenjang yang dipilih.'}
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {LEVEL_CHOICES.map((lvl) => {
+                    const allowed = eligibleLevels.includes(lvl.id);
+                    const checked = selectedLevels.includes(lvl.id);
+                    return (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        disabled={!allowed}
+                        onClick={() => toggleLevel(lvl.id)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                          !allowed
+                            ? 'cursor-not-allowed border-slate-800 bg-slate-900/40 text-slate-600'
+                            : checked
+                              ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
+                              : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {checked ? '✓ ' : ''}
+                        {lvl.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Cycle & Seats */}

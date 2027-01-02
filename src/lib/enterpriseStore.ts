@@ -19,8 +19,24 @@ import {
   type PaymentChannel,
   type PricingPlan,
 } from './pricing';
+import {
+  DEFAULT_WEBSITE_SECTIONS,
+  fetchAllWebsiteSectionsAdmin,
+  fetchWebsiteInquiriesAdmin,
+  type WebsiteInquiry,
+  type WebsiteSection,
+} from './websiteCms';
 
-export type { BillingOrder, CMSFeatureFlag, CMSMenu, PaymentChannel, PricingPlan, SoftwareRelease };
+export type {
+  BillingOrder,
+  CMSFeatureFlag,
+  CMSMenu,
+  PaymentChannel,
+  PricingPlan,
+  SoftwareRelease,
+  WebsiteInquiry,
+  WebsiteSection,
+};
 
 // ---------------------------------------------------------------------------
 // Enterprise Entity Interfaces (matching Supabase 0003_enterprise_admin.sql)
@@ -120,7 +136,26 @@ export interface AdminUserAccount {
   license_tier: 'free' | 'pro' | 'school' | 'enterprise';
   auth_provider_hint: string;
   school_license_code: string;
+  last_active_at?: string | null;
+  last_seen_path?: string | null;
+  activity_count?: number;
   created_at: string;
+}
+
+export interface AdminUserAnalytics {
+  total_users: number;
+  active_today: number;
+  active_7d: number;
+  active_30d: number;
+  inactive_users: number;
+  school_users: number;
+  personal_users: number;
+  total_practice_attempts: number;
+  correct_practice_attempts: number;
+  accuracy_pct: number;
+  avg_response_ms: number;
+  level_breakdown?: Record<string, number>;
+  tier_breakdown?: Record<string, number>;
 }
 
 export interface AuditLog {
@@ -147,6 +182,9 @@ export interface EnterpriseSnapshot {
   pricingPlans: PricingPlan[];
   paymentChannels: PaymentChannel[];
   billingOrders: BillingOrder[];
+  websiteSections: WebsiteSection[];
+  websiteInquiries: WebsiteInquiry[];
+  userAnalytics?: AdminUserAnalytics | null;
   auditLogs: AuditLog[];
 }
 
@@ -623,6 +661,9 @@ function createDefaultSandbox(): EnterpriseSnapshot {
         created_at: '2026-12-29T08:15:00Z',
       },
     ],
+    websiteSections: DEFAULT_WEBSITE_SECTIONS,
+    websiteInquiries: [],
+    userAnalytics: null,
   };
 }
 
@@ -643,6 +684,8 @@ export function loadSandboxSnapshot(): EnterpriseSnapshot {
       pricingPlans: parsed.pricingPlans?.length ? parsed.pricingPlans : def.pricingPlans,
       paymentChannels: parsed.paymentChannels?.length ? parsed.paymentChannels : def.paymentChannels,
       billingOrders: parsed.billingOrders?.length ? parsed.billingOrders : def.billingOrders,
+      websiteSections: parsed.websiteSections?.length ? parsed.websiteSections : def.websiteSections,
+      websiteInquiries: parsed.websiteInquiries ?? def.websiteInquiries,
     };
   } catch {
     return createDefaultSandbox();
@@ -674,23 +717,43 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
   }
 
   try {
-    const [crm, erp, acc, lic, emp, pr, menus, feats, rels, logs, profs, plansRes, chansRes, ordersRes] =
-      await Promise.all([
-        supabase.from('crm_accounts').select('*').order('created_at', { ascending: false }),
-        supabase.from('erp_operations').select('*').order('created_at', { ascending: false }),
-        supabase.from('accounting_transactions').select('*').order('tx_date', { ascending: false }),
-        supabase.from('licenses').select('*').order('created_at', { ascending: false }),
-        supabase.from('hr_employees').select('*').order('emp_code', { ascending: true }),
-        supabase.from('hr_payroll_runs').select('*').order('created_at', { ascending: false }),
-        supabase.from('cms_menus').select('*').order('sort_order', { ascending: true }),
-        supabase.from('cms_features').select('*').order('feature_key', { ascending: true }),
-        supabase.from('software_releases').select('*').order('released_at', { ascending: false }),
-        supabase.from('admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(40),
-        supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(200),
-        supabase.from('pricing_plans').select('*').order('sort_order', { ascending: true }),
-        supabase.from('payment_channels').select('*').order('sort_order', { ascending: true }),
-        supabase.from('billing_orders').select('*').order('created_at', { ascending: false }).limit(100),
-      ]);
+    const [
+      crm,
+      erp,
+      acc,
+      lic,
+      emp,
+      pr,
+      menus,
+      feats,
+      rels,
+      logs,
+      profs,
+      plansRes,
+      chansRes,
+      ordersRes,
+      analyticsRes,
+      webSections,
+      webInquiries,
+    ] = await Promise.all([
+      supabase.from('crm_accounts').select('*').order('created_at', { ascending: false }),
+      supabase.from('erp_operations').select('*').order('created_at', { ascending: false }),
+      supabase.from('accounting_transactions').select('*').order('tx_date', { ascending: false }),
+      supabase.from('licenses').select('*').order('created_at', { ascending: false }),
+      supabase.from('hr_employees').select('*').order('emp_code', { ascending: true }),
+      supabase.from('hr_payroll_runs').select('*').order('created_at', { ascending: false }),
+      supabase.from('cms_menus').select('*').order('sort_order', { ascending: true }),
+      supabase.from('cms_features').select('*').order('feature_key', { ascending: true }),
+      supabase.from('software_releases').select('*').order('released_at', { ascending: false }),
+      supabase.from('admin_audit_logs').select('*').order('created_at', { ascending: false }).limit(40),
+      supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(300),
+      supabase.from('pricing_plans').select('*').order('sort_order', { ascending: true }),
+      supabase.from('payment_channels').select('*').order('sort_order', { ascending: true }),
+      supabase.from('billing_orders').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.rpc('get_admin_user_analytics'),
+      fetchAllWebsiteSectionsAdmin(),
+      fetchWebsiteInquiriesAdmin(),
+    ]);
 
     const mappedUsers: AdminUserAccount[] = (profs.data ?? []).map((p: Record<string, unknown>) => ({
       id: String(p.id),
@@ -702,6 +765,9 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
       license_tier: (p.license_tier as AdminUserAccount['license_tier']) || 'free',
       auth_provider_hint: String(p.auth_provider_hint || 'email'),
       school_license_code: String(p.school_license_code || ''),
+      last_active_at: (p.last_active_at as string | null | undefined) ?? null,
+      last_seen_path: (p.last_seen_path as string | null | undefined) ?? null,
+      activity_count: Number(p.activity_count ?? 0),
       created_at: String(p.created_at || new Date().toISOString()),
     }));
 
@@ -722,6 +788,9 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
         ? (chansRes.data as PaymentChannel[])
         : local.paymentChannels,
       billingOrders: (ordersRes.data as BillingOrder[]) ?? [],
+      websiteSections: webSections.length ? webSections : DEFAULT_WEBSITE_SECTIONS,
+      websiteInquiries: webInquiries,
+      userAnalytics: (analyticsRes.data as AdminUserAnalytics | null) ?? null,
       auditLogs: (logs.data as AuditLog[]) ?? [],
     };
   } catch {

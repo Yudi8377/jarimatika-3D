@@ -7,6 +7,7 @@ import {
   verifySchoolLicense,
   type Profile,
 } from '../lib/auth';
+import { isLicenseSubscriptionActive } from '../lib/levelScope';
 import {
   createSchoolClassroom,
   fetchSchoolPanelOverview,
@@ -128,6 +129,15 @@ export function SchoolPanel() {
   }
 
   const isSchoolAdmin = profile.role === 'school_admin' || profile.role === 'enterprise_admin';
+  const licCheck = overview?.license
+    ? isLicenseSubscriptionActive({
+        license_key: overview.license.license_key,
+        education_levels: overview.license.education_levels,
+        status: overview.license.status,
+        expires_at: overview.license.expires_at,
+      })
+    : { active: false, reason: overview?.reason };
+  const isActiveSchool = Boolean(overview?.has_license && overview.license && licCheck.active);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
@@ -159,12 +169,17 @@ export function SchoolPanel() {
         </div>
       )}
 
-      {!overview?.has_license || !overview.license ? (
+      {!isActiveSchool || !overview?.license ? (
         <div className="glass rounded-3xl p-6">
-          <h2 className="text-lg font-bold text-white">Hubungkan Kode Lisensi Sekolah</h2>
+          <h2 className="text-lg font-bold text-white">
+            {overview?.license && !licCheck.active
+              ? 'Lisensi Sekolah Berakhir / Nonaktif'
+              : 'Hubungkan Kode Lisensi Sekolah'}
+          </h2>
           <p className="mt-1 text-sm text-slate-300">
-            {overview?.reason ||
-              'Masukkan kode lisensi sekolah (mis. JRM-ENT-2026-SDN01M atau JRM-TRL-2026-SDDEMO) untuk membuka Master Data Guru, Siswa, Wali Murid, dan Laporan Cetak.'}
+            {licCheck.reason ||
+              overview?.reason ||
+              'Masukkan kode lisensi sekolah aktif (mis. JRM-ENT-2026-SDN01M atau JRM-TRL-2026-SDDEMO) untuk membuka Master Data Guru, Siswa, Wali Murid, dan Laporan Cetak.'}
           </p>
           <form onSubmit={handleLinkLicense} className="mt-4 flex flex-wrap gap-3">
             <input

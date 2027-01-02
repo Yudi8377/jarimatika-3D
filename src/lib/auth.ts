@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabaseClient';
 import type { Session, User } from '@supabase/supabase-js';
 import type { AccountType } from './rbac';
+import type { ScopedLicenseInfo } from './levelScope';
 
 export interface Profile {
   id: string;
@@ -16,7 +17,57 @@ export interface Profile {
   school_license_code: string | null;
   classroom_code?: string | null;
   trial_claimed_at?: string | null;
+  last_active_at?: string;
+  last_seen_path?: string;
+  activity_count?: number;
   created_at: string;
+}
+
+const activityThrottleMap = new Map<string, number>();
+
+export async function recordUserActivity(path = '/'): Promise<void> {
+  const cleanPath = (path || '/').slice(0, 80);
+  const now = Date.now();
+  const prev = activityThrottleMap.get(cleanPath) ?? 0;
+  if (now - prev < 60_000) return;
+  activityThrottleMap.set(cleanPath, now);
+  try {
+    await supabase.rpc('record_user_activity', { p_path: cleanPath });
+  } catch {
+    // Non-blocking telemetry
+  }
+}
+
+export async function fetchActiveUserLicense(
+  profile: Profile | null,
+  userEmail?: string | null,
+): Promise<ScopedLicenseInfo | null> {
+  if (!profile) return null;
+  try {
+    if (profile.school_license_code?.trim()) {
+      const { data, error } = await supabase
+        .from('licenses')
+        .select('license_key, holder_name, plan, education_levels, status, expires_at, max_seats, used_seats')
+        .ilike('license_key', profile.school_license_code.trim())
+        .limit(1)
+        .maybeSingle();
+      if (!error && data) return data as ScopedLicenseInfo;
+    }
+    if (userEmail?.trim()) {
+      const { data, error } = await supabase
+        .from('licenses')
+        .select('license_key, holder_name, plan, education_levels, status, expires_at, max_seats, used_seats')
+        .eq('holder_email', userEmail.trim())
+        .in('status', ['Active', 'Trial'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!error && data) return data as ScopedLicenseInfo;
+    }
+  } catch {
+    // Fallback to profile-level restriction
+  }
+  return null;
 }
 
 export interface LicenseCheckResult {
@@ -113,6 +164,7 @@ export async function joinSchoolClassroom(classCode: string): Promise<{
   class_code?: string;
   school_name?: string;
   school_license_code?: string;
+  education_level?: string;
 }> {
   const clean = classCode.trim().toUpperCase();
   if (!clean) return { joined: false, reason: 'Masukkan kode kelas dari guru Anda.' };
@@ -125,6 +177,7 @@ export async function joinSchoolClassroom(classCode: string): Promise<{
     class_code?: string;
     school_name?: string;
     school_license_code?: string;
+    education_level?: string;
   };
 }
 
@@ -161,7 +214,25 @@ export async function verifySchoolLicense(code: string): Promise<LicenseCheckRes
     if (error) {
       return { valid: false, reason: 'Tidak dapat memverifikasi ke server saat ini.' };
     }
-    return (data ?? { valid: false, reason: 'Kode tidak dikenali' }) as LicenseCheckResult;
+    const res = (data ?? { valid: false, reason: 'Kode tidak dikenali' }) as LicenseCheckResult;
+    if (res.valid && res.expires_at) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      if (res.expires_at < todayIso) {
+        return {
+          ...res,
+          valid: false,
+          reason: `Masa berlangganan lisensi berakhir pada ${res.expires_at}. Silakan perpanjang paket sekolah.`,
+        };
+      }
+    }
+    if (res.valid && typeof res.seats_remaining === 'number' && res.seats_remaining <= 0) {
+      return {
+        ...res,
+        valid: false,
+        reason: 'Kuota kursi lisensi sekolah ini telah penuh.',
+      };
+    }
+    return res;
   } catch {
     return { valid: false, reason: 'Koneksi verifikasi lisensi gagal.' };
   }

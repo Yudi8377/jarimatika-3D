@@ -23,7 +23,15 @@ import { Scene3D } from '../components/Scene3D';
 import { StepPanel } from '../components/StepPanel';
 import { AICompanionPanel } from '../components/AICompanionPanel';
 import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
-import { useSession, fetchProgress, fetchProfile, type ProgressRow } from '../lib/auth';
+import {
+  useSession,
+  fetchProgress,
+  fetchProfile,
+  fetchActiveUserLicense,
+  type ProgressRow,
+  type Profile,
+} from '../lib/auth';
+import { resolveApkLevelScope, type ScopedLicenseInfo } from '../lib/levelScope';
 import { loadGuestProgress } from '../lib/guestProgress';
 import {
   fetchStudentSchoolCurriculum,
@@ -625,13 +633,37 @@ export function Learn() {
 
   const { user } = useSession();
   const isPublicMode = !user;
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [activeLicense, setActiveLicense] = useState<ScopedLicenseInfo | null>(null);
   const [progressHistory, setProgressHistory] = useState<ProgressRow[]>([]);
   const [userName, setUserName] = useState<string | null>(null);
   const [tab, setTab] = useState<'companion' | 'steps'>('companion');
   const [updaterOpen, setUpdaterOpen] = useState(false);
   const [voiceState, setVoiceState] = useState<VoicePlaybackState>(() => voiceDirector.getState());
 
-  const level = getLevel(isPublicMode ? 'sd' : levelId) ?? LEVELS[1];
+  const levelScope = useMemo(
+    () => resolveApkLevelScope(profile, activeLicense),
+    [profile, activeLicense],
+  );
+  const scopedLevels = useMemo(() => {
+    if (isPublicMode || !levelScope.allowedLevels.length) return [];
+    return LEVELS.filter((l) =>
+      levelScope.allowedLevels.includes(l.id as (typeof levelScope.allowedLevels)[number]),
+    );
+  }, [isPublicMode, levelScope.allowedLevels]);
+
+  const effectiveLevelId = useMemo(() => {
+    if (isPublicMode) return 'sd';
+    if (
+      levelScope.allowedLevels.length > 0 &&
+      !levelScope.allowedLevels.includes(levelId as (typeof levelScope.allowedLevels)[number])
+    ) {
+      return levelScope.primaryLevel;
+    }
+    return levelId;
+  }, [isPublicMode, levelScope, levelId]);
+
+  const level = getLevel(effectiveLevelId) ?? LEVELS[1];
 
   const extraOps: OperationDef[] = useMemo(
     () =>
@@ -690,6 +722,8 @@ export function Learn() {
 
   useEffect(() => {
     if (!user) {
+      setProfile(null);
+      setActiveLicense(null);
       setProgressHistory(loadGuestProgress());
       setSchoolCurriculum(null);
       setUserName(null);
@@ -704,15 +738,25 @@ export function Learn() {
     if (metaName) setUserName(metaName);
     fetchProgress(user.id).then((rows) => active && setProgressHistory(rows));
     fetchStudentSchoolCurriculum().then((res) => active && setSchoolCurriculum(res));
-    fetchProfile(user.id).then((p) => {
+    fetchProfile(user.id).then(async (p) => {
       if (!active) return;
+      setProfile(p);
       setUserName(p?.display_name ?? metaName ?? user.email?.split('@')[0] ?? null);
+      if (p) {
+        const lic = await fetchActiveUserLicense(p, user.email);
+        if (!active) return;
+        setActiveLicense(lic);
+        const scope = resolveApkLevelScope(p, lic);
+        if (!scope.allowedLevels.includes(useAppStore.getState().levelId as (typeof scope.allowedLevels)[number])) {
+          setLevel(scope.primaryLevel);
+        }
+      }
       setProfileLoaded(true);
     });
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, setLevel]);
 
   useEffect(() => {
     if (validOp !== opId) {
@@ -1111,29 +1155,59 @@ export function Learn() {
           </div>
         </div>
       ) : (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {LEVELS.map((l) => (
-              <button
-                key={l.id}
-                onClick={() => changeLevel(l.id)}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  l.id === level.id
-                    ? `${ACCENT[l.accent]} text-white`
-                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                {l.emoji} {l.name}
-              </button>
-            ))}
-          </div>
+        <div className="mb-4 space-y-2.5">
+          {levelScope.subscriptionExpired && (
+            <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100">
+              ⚠️ <b>Langganan Sekolah Berakhir/Nonaktif:</b> {levelScope.subscriptionReason}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {scopedLevels.length > 1 ? (
+              <div className="flex flex-wrap gap-2">
+                {scopedLevels.map((l) => (
+                  <button
+                    key={l.id}
+                    onClick={() => changeLevel(l.id)}
+                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                      l.id === level.id
+                        ? `${ACCENT[l.accent]} text-white`
+                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {l.emoji} {l.name}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-bold text-white ${ACCENT[level.accent]}`}
+                >
+                  {level.emoji} Fokus Jenjang: {level.name} ({level.fase})
+                </span>
+                {levelScope.mode === 'personal' && (
+                  <Link
+                    to="/profile"
+                    className="rounded-lg bg-white/5 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-white/10 hover:text-white"
+                  >
+                    ⚙️ Ubah di Profil
+                  </Link>
+                )}
+              </div>
+            )}
 
-          <button
-            onClick={() => setUpdaterOpen(true)}
-            className="rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
-          >
-            🔄 Update Kurikulum AI
-          </button>
+            {(profile?.role === 'teacher' ||
+              profile?.role === 'school_admin' ||
+              profile?.role === 'enterprise_admin' ||
+              profile?.role === 'admin') && (
+              <button
+                onClick={() => setUpdaterOpen(true)}
+                className="rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              >
+                🔄 Update Kurikulum AI
+              </button>
+            )}
+          </div>
         </div>
       )}
 

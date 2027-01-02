@@ -5,6 +5,7 @@ export type UserRole =
   | 'general'
   | 'teacher'
   | 'school_admin'
+  | 'enterprise_admin'
   | 'admin';
 
 export type AccountType = 'school' | 'personal';
@@ -47,9 +48,9 @@ export const APK_ACCOUNT_CATEGORIES: AccountCategorySpec[] = [
       {
         id: 'teacher',
         label: 'Guru / Tutor',
-        description: 'Mengajar di kelas dengan seluruh operasi & Agen Kurikulum AI.',
+        description: 'Mengajar di kelas dengan operasi sesuai jenjang sekolah berlisensi.',
         rights: [
-          'Buka seluruh jenjang PAUD–SMA–Umum untuk demonstrasi kelas',
+          'Buka materi Kurikulum Merdeka sesuai jenjang pada lisensi sekolah',
           'Tambah topik Kurikulum Merdeka terbaru via AI Updater',
           'Mode presentasi 3D & Cloud Neural TTS',
         ],
@@ -60,7 +61,7 @@ export const APK_ACCOUNT_CATEGORIES: AccountCategorySpec[] = [
         description: 'Mengelola aktivasi kode lisensi sekolah, guru, dan kelas.',
         rights: [
           'Aktivasi & pantau kuota kursi lisensi sekolah',
-          'Akses penuh seluruh operasi Kurikulum Merdeka lintas fase',
+          'Akses penuh materi & SIM sesuai paket jenjang sekolah',
           'Koordinasi akun siswa & guru dalam satu instansi',
         ],
       },
@@ -93,7 +94,7 @@ export const APK_ACCOUNT_CATEGORIES: AccountCategorySpec[] = [
         label: 'Orang Tua / Wali',
         description: 'Mendampingi anak belajar aman & memantau perkembangan nilai.',
         rights: [
-          'Akses seluruh jenjang untuk mendampingi anak PAUD–SMA',
+          'Dampingi belajar anak sesuai jenjang aktif (buka multi-jenjang dengan Paket Family)',
           'Pantau laporan ketepatan & durasi latihan anak',
           'Atur tempo suara tenang & pendampingan aman bagi anak',
         ],
@@ -103,7 +104,7 @@ export const APK_ACCOUNT_CATEGORIES: AccountCategorySpec[] = [
         label: 'Pengguna Umum / Dewasa',
         description: 'Mahasiswa, persiapan tes TPA/CPNS/UTBK, profesional, atau tutor privat.',
         rights: [
-          'Akses lintas fase termasuk Perkalian Basis 100/200, Trigonometri, & Kalkulus',
+          'Latihan fokus materi Umum & tes cepat (atau lintas fase dengan Paket Pro)',
           'Latihan kecepatan berhitung untuk ujian TPA, CPNS, BUMN, & UTBK',
           'AI Companion Kak Nara & Kak Raka untuk tanya jawab konsep cepat',
         ],
@@ -166,10 +167,10 @@ export const ROLES: RoleMeta[] = [
     label: 'Orang Tua / Wali',
     badge: 'Family Pro',
     emoji: '👨‍👩‍👧',
-    summary: 'Memantau progres anak, akurasi harian, dan membuka semua jenjang PAUD–SMA.',
+    summary: 'Memantau progres anak, akurasi harian, dan membuka multi-jenjang pada Paket Family.',
     allowedLevels: ['paud', 'sd', 'smp', 'sma', 'umum'],
     permissions: [
-      'Akses lintas jenjang PAUD hingga SMA',
+      'Akses fokus jenjang anak (atau lintas jenjang dengan Paket Family)',
       'Laporan Progres & Kecepatan Anak',
       'Kontrol Tempo Suara & AI Companion',
     ],
@@ -194,10 +195,10 @@ export const ROLES: RoleMeta[] = [
     label: 'Guru / Tutor',
     badge: 'Pendidik',
     emoji: '👩‍🏫',
-    summary: 'Mengajar di kelas dengan seluruh materi, Cloud AI, & Agen Pembaru Kurikulum.',
+    summary: 'Mengajar di kelas sesuai jenjang lisensi sekolah dengan Cloud AI & Agen Pembaru Kurikulum.',
     allowedLevels: ['paud', 'sd', 'smp', 'sma', 'umum'],
     permissions: [
-      'Semua jenjang PAUD–SMA–Umum',
+      'Akses jenjang sesuai lisensi sekolah',
       'Tambah Operasi via Agen Kurikulum AI',
       'Cloud Neural TTS & Mode Presentasi Kelas',
     ],
@@ -208,12 +209,12 @@ export const ROLES: RoleMeta[] = [
     label: 'Admin Sekolah / Yayasan',
     badge: 'B2B School',
     emoji: '🏫',
-    summary: 'Mengelola aktivasi lisensi sekolah, guru, siswa, & kelas B2B.',
+    summary: 'Mengelola aktivasi lisensi sekolah, guru, siswa, & kelas sesuai paket jenjang.',
     allowedLevels: ['paud', 'sd', 'smp', 'sma', 'umum'],
     permissions: [
       'Aktivasi & Verifikasi Lisensi Sekolah',
       'Koordinasi Akun Guru & Siswa',
-      'Akses Penuh Kurikulum Merdeka Fase A–F',
+      'Akses SIM & Kurikulum Merdeka sesuai paket',
     ],
     accentClass: 'border-violet-400/40 bg-violet-500/10 text-violet-200',
   },

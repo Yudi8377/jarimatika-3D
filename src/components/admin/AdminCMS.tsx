@@ -1,31 +1,75 @@
-import { useState } from 'react';
-import type { CMSFeatureFlag, CMSMenu, SoftwareRelease } from '../../lib/enterpriseStore';
+import { useMemo, useState } from 'react';
+import type {
+  CMSFeatureFlag,
+  CMSMenu,
+  SoftwareRelease,
+  WebsiteInquiry,
+  WebsiteSection,
+} from '../../lib/enterpriseStore';
 
 interface Props {
   menus: CMSMenu[];
   features: CMSFeatureFlag[];
   releases: SoftwareRelease[];
+  websiteSections: WebsiteSection[];
+  websiteInquiries: WebsiteInquiry[];
   onAddMenu: (menu: Omit<CMSMenu, 'id'>) => Promise<void>;
   onToggleMenu: (id: string, isActive: boolean) => Promise<void>;
   onToggleFeature: (id: string, enabled: boolean) => Promise<void>;
   onPublishRelease: (rel: Omit<SoftwareRelease, 'id' | 'released_at'>) => Promise<void>;
+  onSaveWebsiteSection: (
+    sec: Omit<WebsiteSection, 'id' | 'updated_at'> & { id?: string },
+  ) => Promise<void>;
+  onDeleteWebsiteSection: (sectionId: string) => Promise<void>;
+  onUpdateInquiryStatus: (id: string, status: WebsiteInquiry['status']) => Promise<void>;
   onPreviewMenu?: (path: string) => void;
 }
 
 const ALL_ROLES = ['guest', 'student', 'parent', 'general', 'teacher', 'school_admin', 'enterprise_admin'];
 const ALL_LEVELS = ['paud', 'sd', 'smp', 'sma', 'umum'];
 
+const GROUP_LABELS: Record<WebsiteSection['section_type'], string> = {
+  hero: 'Hero Beranda',
+  banner: '3 Kartu Pilar (Banner)',
+  spotlight: 'Studio Spotlight',
+  gallery_item: 'Galeri Modul 3D',
+  audience_card: 'Kartu Ekosistem',
+  faq: 'FAQ Website',
+  cta_footer: 'Footer & Kontak',
+};
+
 export function AdminCMS({
   menus,
   features,
   releases,
+  websiteSections,
+  websiteInquiries,
   onAddMenu,
   onToggleMenu,
   onToggleFeature,
   onPublishRelease,
+  onSaveWebsiteSection,
+  onDeleteWebsiteSection,
+  onUpdateInquiryStatus,
   onPreviewMenu,
 }: Props) {
-  const [subTab, setSubTab] = useState<'menus' | 'features' | 'releases'>('menus');
+  const [subTab, setSubTab] = useState<'website' | 'inquiries' | 'menus' | 'features' | 'releases'>('website');
+  const [groupFilter, setGroupFilter] = useState<string>('all');
+
+  // Website Section Editor State
+  const [editingSec, setEditingSec] = useState<WebsiteSection | null>(null);
+  const [secKey, setSecKey] = useState('');
+  const [secType, setSecType] = useState<WebsiteSection['section_type']>('faq');
+  const [secTitle, setSecTitle] = useState('');
+  const [secSubtitle, setSecSubtitle] = useState('');
+  const [secBody, setSecBody] = useState('');
+  const [secCtaLabel, setSecCtaLabel] = useState('');
+  const [secCtaPath, setSecCtaPath] = useState('');
+  const [secBadge, setSecBadge] = useState('');
+  const [secAccent, setSecAccent] = useState('#009988');
+  const [secSort, setSecSort] = useState(10);
+  const [secPublished, setSecPublished] = useState(true);
+  const [savingSec, setSavingSec] = useState(false);
 
   // Menu form
   const [label, setLabel] = useState('');
@@ -41,6 +85,76 @@ export function AdminCMS({
   const [relNotes, setRelNotes] = useState('');
   const [rollout, setRollout] = useState(100);
   const [mandatory, setMandatory] = useState(false);
+
+  const filteredSections = useMemo(
+    () =>
+      websiteSections.filter((s) => (groupFilter === 'all' ? true : s.section_type === groupFilter)),
+    [websiteSections, groupFilter],
+  );
+
+  const newInquiriesCount = websiteInquiries.filter((i) => i.status === 'New').length;
+
+  function loadSectionToEditor(sec: WebsiteSection) {
+    setEditingSec(sec);
+    setSecKey(sec.section_key);
+    setSecType(sec.section_type);
+    setSecTitle(sec.title);
+    setSecSubtitle(sec.subtitle || '');
+    setSecBody(sec.body || '');
+    setSecCtaLabel(sec.cta_label || '');
+    setSecCtaPath(sec.cta_path || '');
+    setSecBadge(sec.badge || '');
+    setSecAccent(sec.accent_color || '#009988');
+    setSecSort(sec.sort_order);
+    setSecPublished(sec.is_published);
+  }
+
+  function resetSectionEditor() {
+    setEditingSec(null);
+    setSecKey('');
+    setSecType('faq');
+    setSecTitle('');
+    setSecSubtitle('');
+    setSecBody('');
+    setSecCtaLabel('');
+    setSecCtaPath('');
+    setSecBadge('');
+    setSecAccent('#009988');
+    setSecSort((websiteSections.length + 1) * 10);
+    setSecPublished(true);
+  }
+
+  async function submitSection(e: React.FormEvent) {
+    e.preventDefault();
+    if (!secTitle.trim()) return;
+    setSavingSec(true);
+    try {
+      const cleanKey =
+        secKey.trim() ||
+        `${secType}-${secTitle
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .slice(0, 20)}-${Date.now().toString().slice(-4)}`;
+      await onSaveWebsiteSection({
+        id: editingSec?.id,
+        section_key: cleanKey,
+        section_type: secType,
+        badge: secBadge.trim(),
+        title: secTitle.trim(),
+        subtitle: secSubtitle.trim(),
+        body: secBody.trim(),
+        cta_label: secCtaLabel.trim(),
+        cta_path: secCtaPath.trim(),
+        accent_color: secAccent || '#009988',
+        metadata: editingSec?.metadata ?? {},
+        sort_order: Number(secSort) || 10,
+        is_published: secPublished,
+      });
+      resetSectionEditor();
+    } finally {
+      setSavingSec(false);
+    }
+  }
 
   function toggleArr(arr: string[], val: string, set: (v: string[]) => void) {
     set(arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val]);
@@ -87,14 +201,33 @@ export function AdminCMS({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-white">
-            CMS — Menu Dinamis, Feature Flags & Update Software
+            CMS — Website Umum, Lead Pengunjung, Menu APK &amp; Update OTA
           </h2>
           <p className="text-xs text-slate-400">
-            Perubahan menu langsung sinkron ke NavBar aplikasi & kontrol rilis versi secara terpusat.
+            Atur konten beranda Website Publik secara langsung dari Supabase, tangani lead/pertanyaan pengunjung, kelola menu NavBar, Feature Flags, dan rilis versi OTA.
           </p>
         </div>
 
-        <div className="flex gap-1.5 rounded-xl bg-slate-900/70 p-1">
+        <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-900/70 p-1">
+          <button
+            type="button"
+            onClick={() => setSubTab('website')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              subTab === 'website' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
+            }`}
+          >
+            🌐 Konten Website ({websiteSections.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('inquiries')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              subTab === 'inquiries' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
+            }`}
+          >
+            📩 Lead &amp; Pesan ({websiteInquiries.length}
+            {newInquiriesCount > 0 ? ` · ${newInquiriesCount} baru` : ''})
+          </button>
           <button
             type="button"
             onClick={() => setSubTab('menus')}
@@ -102,7 +235,7 @@ export function AdminCMS({
               subTab === 'menus' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
             }`}
           >
-            🧭 Menu Navigasi
+            🧭 Menu APK
           </button>
           <button
             type="button"
@@ -120,11 +253,326 @@ export function AdminCMS({
               subTab === 'releases' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
             }`}
           >
-            🚀 Update Software OTA
+            🚀 OTA
           </button>
         </div>
       </div>
 
+      {/* 1. WEBSITE PUBLIC CMS */}
+      {subTab === 'website' && (
+        <div className="grid gap-5 lg:grid-cols-[1fr_1.15fr]">
+          <form onSubmit={submitSection} className="glass h-fit space-y-3 rounded-2xl p-5 text-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">
+                {editingSec ? `✏️ Edit: ${editingSec.section_key}` : '➕ Tambah Konten Website Baru'}
+              </h3>
+              {editingSec && (
+                <button
+                  type="button"
+                  onClick={resetSectionEditor}
+                  className="text-[11px] text-cyan-300 hover:underline"
+                >
+                  + Buat Baru
+                </button>
+              )}
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-slate-400">Kelompok Seksi</label>
+                <select
+                  value={secType}
+                  disabled={Boolean(editingSec)}
+                  onChange={(e) => setSecType(e.target.value as WebsiteSection['section_type'])}
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white disabled:opacity-60"
+                >
+                  {Object.entries(GROUP_LABELS).map(([k, lbl]) => (
+                    <option key={k} value={k}>
+                      {lbl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-400">Key Unik Seksi</label>
+                <input
+                  value={secKey}
+                  disabled={Boolean(editingSec)}
+                  onChange={(e) => setSecKey(e.target.value)}
+                  placeholder="otomatis jika dikosongkan"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 font-mono text-white disabled:opacity-60"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-400">Judul / Pertanyaan FAQ</label>
+              <input
+                required
+                value={secTitle}
+                onChange={(e) => setSecTitle(e.target.value)}
+                placeholder="Judul konten utama"
+                className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-slate-400">Subjudul / Email / Tag</label>
+                <input
+                  value={secSubtitle}
+                  onChange={(e) => setSecSubtitle(e.target.value)}
+                  placeholder="Opsional"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-400">Badge / Label Atas</label>
+                <input
+                  value={secBadge}
+                  onChange={(e) => setSecBadge(e.target.value)}
+                  placeholder="cth. Kurikulum Merdeka"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-slate-400">Isi Narasi / Jawaban FAQ</label>
+              <textarea
+                rows={4}
+                value={secBody}
+                onChange={(e) => setSecBody(e.target.value)}
+                placeholder="Deskripsi atau jawaban lengkap yang tampil di Website Publik"
+                className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
+              />
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-slate-400">Teks Tombol CTA</label>
+                <input
+                  value={secCtaLabel}
+                  onChange={(e) => setSecCtaLabel(e.target.value)}
+                  placeholder="Coba Sekarang"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-400">URL / Rute CTA</label>
+                <input
+                  value={secCtaPath}
+                  onChange={(e) => setSecCtaPath(e.target.value)}
+                  placeholder="/learn atau #harga"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-400">Warna Aksen</label>
+                <input
+                  type="text"
+                  value={secAccent}
+                  onChange={(e) => setSecAccent(e.target.value)}
+                  placeholder="#009988"
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 font-mono text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-400">Urutan</label>
+                <input
+                  type="number"
+                  value={secSort}
+                  onChange={(e) => setSecSort(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <label className="flex items-center gap-2 text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={secPublished}
+                  onChange={(e) => setSecPublished(e.target.checked)}
+                />
+                Terbitkan di Website Umum
+              </label>
+              <button
+                type="submit"
+                disabled={savingSec}
+                className="rounded-xl bg-cyan-500 px-5 py-2 font-bold text-slate-950 hover:bg-cyan-400 disabled:opacity-60"
+              >
+                {savingSec ? 'Menyimpan…' : editingSec ? '💾 Simpan Perubahan' : '➕ Tambah Konten'}
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <select
+                value={groupFilter}
+                onChange={(e) => setGroupFilter(e.target.value)}
+                className="rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-xs text-white"
+              >
+                <option value="all">Semua Seksi ({websiteSections.length})</option>
+                {Object.entries(GROUP_LABELS).map(([k, lbl]) => (
+                  <option key={k} value={k}>
+                    {lbl}
+                  </option>
+                ))}
+              </select>
+              <span className="text-[11px] text-slate-400">
+                Klik Edit untuk memperbarui konten langsung di Website Publik
+              </span>
+            </div>
+
+            <div className="max-h-[580px] space-y-2.5 overflow-y-auto pr-1">
+              {filteredSections.map((sec) => (
+                <div
+                  key={sec.section_key}
+                  className={`glass rounded-2xl p-4 text-xs transition ${
+                    editingSec?.section_key === sec.section_key
+                      ? 'border-cyan-400/60 bg-cyan-500/10'
+                      : 'hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                          {GROUP_LABELS[sec.section_type] ?? sec.section_type}
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          #{sec.sort_order} · {sec.section_key}
+                        </span>
+                        {!sec.is_published && (
+                          <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] text-rose-200">
+                            Draft / Disembunyikan
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="mt-1.5 font-bold text-white">{sec.title}</h4>
+                      {sec.subtitle && <p className="text-[11px] text-cyan-200/80">{sec.subtitle}</p>}
+                      {sec.body && (
+                        <p className="mt-1 line-clamp-2 text-[11px] text-slate-300">{sec.body}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => loadSectionToEditor(sec)}
+                        className="rounded-lg bg-white/10 px-2.5 py-1 font-semibold text-white hover:bg-white/20"
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void onSaveWebsiteSection({ ...sec, is_published: !sec.is_published })
+                        }
+                        className={`rounded-lg px-2.5 py-1 font-semibold ${
+                          sec.is_published
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {sec.is_published ? 'Live' : 'Draft'}
+                      </button>
+                      {!['hero-main', 'footer-contact'].includes(sec.section_key) && (
+                        <button
+                          type="button"
+                          onClick={() => void onDeleteWebsiteSection(sec.id)}
+                          className="rounded-lg bg-rose-500/15 px-2 py-1 text-rose-300 hover:bg-rose-500/30"
+                          title="Hapus seksi"
+                        >
+                          🗑️
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. WEBSITE INQUIRIES / LEADS */}
+      {subTab === 'inquiries' && (
+        <div className="glass overflow-x-auto rounded-2xl p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-white">
+                📩 Pesan Pengunjung, Permintaan Demo Sekolah &amp; Newsletter
+              </h3>
+              <p className="text-xs text-slate-400">
+                Setiap formulir yang dikirim dari Website Umum tersimpan otomatis di tabel{' '}
+                <code>website_inquiries</code>.
+              </p>
+            </div>
+          </div>
+
+          {websiteInquiries.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-400">
+              Belum ada pesan atau pendaftaran newsletter yang masuk dari Website Umum.
+            </p>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/10 text-slate-400">
+                <tr>
+                  <th className="px-3 py-2.5">Tanggal</th>
+                  <th className="px-3 py-2.5">Tipe</th>
+                  <th className="px-3 py-2.5">Pengirim &amp; Email</th>
+                  <th className="px-3 py-2.5">Pesan / Kebutuhan</th>
+                  <th className="px-3 py-2.5">Status Tindak Lanjut</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {websiteInquiries.map((inq) => (
+                  <tr key={inq.id} className="hover:bg-white/5">
+                    <td className="px-3 py-3 text-[11px] text-slate-400">
+                      {new Date(inq.created_at).toLocaleString('id-ID')}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-200">
+                        {inq.inquiry_type}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="font-bold text-white">{inq.sender_name || 'Newsletter Subscriber'}</div>
+                      <div className="text-[11px] text-cyan-300">{inq.sender_email}</div>
+                      {inq.organization && (
+                        <div className="text-[10px] text-slate-400">{inq.organization}</div>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-slate-200">{inq.message || '—'}</td>
+                    <td className="px-3 py-3">
+                      <select
+                        value={inq.status}
+                        onChange={(e) =>
+                          void onUpdateInquiryStatus(
+                            inq.id,
+                            e.target.value as WebsiteInquiry['status'],
+                          )
+                        }
+                        className="rounded-lg border border-slate-600 bg-slate-900 px-2.5 py-1 text-[11px] text-white"
+                      >
+                        <option value="New">🆕 Baru</option>
+                        <option value="Contacted">📞 Sudah Dihubungi</option>
+                        <option value="Converted_CRM">✅ Konversi ke CRM / Order</option>
+                        <option value="Archived">🗄️ Arsip</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* 3. APP MENUS */}
       {subTab === 'menus' && (
         <div className="space-y-4">
           <form onSubmit={submitMenu} className="glass space-y-3 rounded-2xl p-4">
@@ -232,6 +680,7 @@ export function AdminCMS({
         </div>
       )}
 
+      {/* 4. FEATURE FLAGS */}
       {subTab === 'features' && (
         <div className="grid gap-3 md:grid-cols-2">
           {features.map((f) => (
@@ -268,10 +717,11 @@ export function AdminCMS({
         </div>
       )}
 
+      {/* 5. OTA RELEASES */}
       {subTab === 'releases' && (
         <div className="space-y-4">
           <form onSubmit={submitRelease} className="glass space-y-3 rounded-2xl p-4">
-            <h3 className="text-sm font-bold text-white">🚀 Terbitkan Rilis & Update Software Baru</h3>
+            <h3 className="text-sm font-bold text-white">🚀 Terbitkan Rilis &amp; Update Software Baru</h3>
             <div className="grid gap-3 sm:grid-cols-4">
               <input
                 required

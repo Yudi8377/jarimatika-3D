@@ -252,6 +252,20 @@ export function LandingAuth({
       setError('Untuk Akun Sekolah, isi Nama Sekolah / Instansi Pendidikan terlebih dahulu.');
       return;
     }
+    if (accountType === 'school' && licenseCode.trim()) {
+      const lic = licenseCheck ?? (await verifySchoolLicense(licenseCode));
+      setLicenseCheck(lic);
+      if (!lic.valid) {
+        setError(`Kode lisensi tidak valid atau kedaluwarsa: ${lic.reason || 'Hubungi admin sekolah.'}`);
+        return;
+      }
+      if (lic.education_levels?.length && !lic.education_levels.includes(educationLevel)) {
+        setError(
+          `Lisensi sekolah Anda hanya berlaku untuk jenjang: ${lic.education_levels.map((l) => l.toUpperCase()).join(', ')}.`,
+        );
+        return;
+      }
+    }
     if (password.length < 8) {
       setError('Kata sandi minimal 8 karakter demi keamanan akun.');
       return;
@@ -666,11 +680,31 @@ export function LandingAuth({
                       onChange={(e) => setEducationLevel(e.target.value as EducationLevelId)}
                       className="w-full rounded-xl border border-slate-600 bg-slate-900/80 px-3 py-2 text-xs text-white outline-none focus:border-brand-400"
                     >
-                      <option value="paud">🧸 PAUD / TK</option>
-                      <option value="sd">🎒 SD (Fase A–C)</option>
-                      <option value="smp">📘 SMP (Fase D)</option>
-                      <option value="sma">🎓 SMA (Fase E–F)</option>
-                      <option value="umum">🌟 Umum</option>
+                      {(!licenseCheck?.valid ||
+                        !licenseCheck.education_levels?.length ||
+                        licenseCheck.education_levels.includes('paud')) && (
+                        <option value="paud">🧸 PAUD / TK</option>
+                      )}
+                      {(!licenseCheck?.valid ||
+                        !licenseCheck.education_levels?.length ||
+                        licenseCheck.education_levels.includes('sd')) && (
+                        <option value="sd">🎒 SD (Fase A–C)</option>
+                      )}
+                      {(!licenseCheck?.valid ||
+                        !licenseCheck.education_levels?.length ||
+                        licenseCheck.education_levels.includes('smp')) && (
+                        <option value="smp">📘 SMP (Fase D)</option>
+                      )}
+                      {(!licenseCheck?.valid ||
+                        !licenseCheck.education_levels?.length ||
+                        licenseCheck.education_levels.includes('sma')) && (
+                        <option value="sma">🎓 SMA (Fase E–F)</option>
+                      )}
+                      {(!licenseCheck?.valid ||
+                        !licenseCheck.education_levels?.length ||
+                        licenseCheck.education_levels.includes('umum')) && (
+                        <option value="umum">🌟 Umum</option>
+                      )}
                     </select>
                   </div>
                 </div>

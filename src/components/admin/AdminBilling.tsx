@@ -229,6 +229,18 @@ export const AdminBilling: React.FC<Props> = ({
                         <div className="text-[11px] text-slate-300">
                           {ord.seats} kursi · {ord.billing_cycle}
                         </div>
+                        {ord.selected_levels && ord.selected_levels.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {ord.selected_levels.map((lvl) => (
+                              <span
+                                key={lvl}
+                                className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-cyan-200"
+                              >
+                                {lvl}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         <div className="text-[11px] text-slate-400">
                           Via {ord.channel_code} ({ord.payment_ref || 'tanpa ref'})
                         </div>

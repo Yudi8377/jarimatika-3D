@@ -45,25 +45,31 @@ export function NavBar() {
     profile?.display_name?.trim() || user?.email?.split('@')[0] || 'Pengguna';
   const avatarInitial = displayName.charAt(0).toUpperCase();
 
+  const isEnterpriseAdmin = effectiveRole === 'enterprise_admin' || effectiveRole === 'admin';
+  const showSchoolNav = !user || accountType === 'school' || isEnterpriseAdmin;
+
   const visibleMenus = useMemo(() => {
     const base = [...cmsMenus]
       .filter((m) => m.is_active && m.path !== '/admin' && m.slug !== 'admin')
       .filter((m) => {
         if (!user) {
           // Public visitors always see Beranda, Belajar, Latihan, Progres, SIM Sekolah
-          return ['/','/learn','/practice','/profile','/school'].includes(m.path);
+          return ['/', '/learn', '/practice', '/profile', '/school'].includes(m.path);
+        }
+        if ((m.path === '/school' || m.path === '/school-portal') && !showSchoolNav) {
+          return false;
         }
         const roleMatch =
           !m.allowed_roles?.length ||
           m.allowed_roles.includes(effectiveRole) ||
-          (effectiveRole === 'enterprise_admin' && m.path === '/school');
+          (isEnterpriseAdmin && m.path === '/school');
         const levelMatch = !m.allowed_levels?.length || m.allowed_levels.includes(levelId);
         return roleMatch && levelMatch;
       })
       .sort((a, b) => a.sort_order - b.sort_order);
 
-    // Ensure SIM Sekolah is always reachable cleanly on public / app navbar
-    if (!base.some((m) => m.path === '/school')) {
+    // Ensure SIM Sekolah is reachable on public website & school accounts
+    if (showSchoolNav && !base.some((m) => m.path === '/school')) {
       base.push({
         id: 'menu-school-panel-fallback',
         slug: 'school-panel',
@@ -77,7 +83,7 @@ export function NavBar() {
       });
     }
     return base;
-  }, [cmsMenus, user, effectiveRole, levelId]);
+  }, [cmsMenus, user, effectiveRole, isEnterpriseAdmin, showSchoolNav, levelId]);
 
   async function logout() {
     await supabase.auth.signOut();
@@ -140,6 +146,14 @@ export function NavBar() {
               >
                 Dashboard
               </Link>
+            )}
+            {isEnterpriseAdmin && (
+              <a
+                href={`${import.meta.env.BASE_URL || '/'}enterprise/`}
+                className="rounded-full bg-cyan-500/15 px-3 py-1.5 text-[12px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 whitespace-nowrap"
+              >
+                🏢 Enterprise
+              </a>
             )}
           </nav>
 

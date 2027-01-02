@@ -7,6 +7,7 @@ import {
   verifySchoolLicense,
   type Profile,
 } from './lib/auth';
+import { isLicenseSubscriptionActive } from './lib/levelScope';
 import {
   createSchoolClassroom,
   fetchSchoolPanelOverview,
@@ -498,10 +499,15 @@ export default function SchoolApp() {
     profile?.role === 'admin';
 
   const lic = overview?.license;
-  const isSubscriptionActive =
-    Boolean(overview?.has_license && lic) &&
-    lic!.status !== 'Expired' &&
-    lic!.status !== 'Nonaktif';
+  const licCheck = lic
+    ? isLicenseSubscriptionActive({
+        license_key: lic.license_key,
+        education_levels: lic.education_levels,
+        status: lic.status,
+        expires_at: lic.expires_at,
+      })
+    : { active: false, reason: overview?.reason };
+  const isSubscriptionActive = Boolean(overview?.has_license && lic && licCheck.active);
 
   const headerSchoolName =
     overview?.settings?.school_name || lic?.holder_name || profile?.organization || 'SIM Sekolah Jarimatika 3D';
@@ -624,7 +630,8 @@ export default function SchoolApp() {
             <p className="mt-2 text-sm text-slate-300">
               {!isStaff
                 ? `Akun Anda (${profile?.display_name || user.email}) saat ini berstatus "${profile?.role || 'umum'}". SIM Pembelajaran Sekolah hanya dapat dibuka oleh akun Operator Sekolah / Guru dengan Kode Lisensi Sekolah aktif.`
-                : overview?.reason ||
+                : licCheck.reason ||
+                  overview?.reason ||
                   'Masukkan Kode Lisensi Sekolah aktif Anda untuk membuka seluruh fitur SIM Pembelajaran Sekolah Jarimatika 3D.'}
             </p>
 

@@ -111,6 +111,15 @@ export function SchoolWorkspace({
   const [selectedCurrLevel, setSelectedCurrLevel] = useState<string>(
     license.education_levels?.[0] ?? 'sd',
   );
+  const [classLevel, setClassLevel] = useState(license.education_levels?.[0] ?? 'sd');
+  const [rLevel, setRLevel] = useState(license.education_levels?.[0] ?? 'sd');
+
+  useEffect(() => {
+    const allowed = license.education_levels?.length ? license.education_levels : ['sd'];
+    if (!allowed.includes(selectedCurrLevel)) setSelectedCurrLevel(allowed[0]);
+    if (!allowed.includes(classLevel)) setClassLevel(allowed[0]);
+    if (!allowed.includes(rLevel)) setRLevel(allowed[0]);
+  }, [license.license_key, license.education_levels, selectedCurrLevel, classLevel, rLevel]);
   const [editingUnit, setEditingUnit] = useState<ResolvedCurriculumUnit | null>(null);
   const [uTargetAcc, setUTargetAcc] = useState(75);
   const [uMinPractice, setUMinPractice] = useState(5);
@@ -147,7 +156,6 @@ export function SchoolWorkspace({
 
   // Create Classroom state
   const [className, setClassName] = useState('');
-  const [classLevel, setClassLevel] = useState(license.education_levels?.[0] ?? 'sd');
 
   // Roster Form Modal/Drawer state (Guru / Siswa)
   const [rosterFormOpen, setRosterFormOpen] = useState(false);
@@ -155,7 +163,6 @@ export function SchoolWorkspace({
   const [rType, setRType] = useState<'teacher' | 'student'>('student');
   const [rName, setRName] = useState('');
   const [rIdentity, setRIdentity] = useState('');
-  const [rLevel, setRLevel] = useState(license.education_levels?.[0] ?? 'sd');
   const [rClass, setRClass] = useState('');
   const [rFocus, setRFocus] = useState('');
   const [rGender, setRGender] = useState<'L' | 'P'>('L');

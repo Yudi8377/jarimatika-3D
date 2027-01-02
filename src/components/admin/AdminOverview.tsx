@@ -55,6 +55,22 @@ export function AdminOverview({
   const kbAuto = knowledgeBase.filter((k) => k.source === 'autonomous_ai').length;
   const kbRequests = knowledgeBase.filter((k) => Boolean(k.module_requested)).length;
 
+  const ua = snapshot.userAnalytics;
+  const nowMs = Date.now();
+  const computed7d =
+    ua?.active_7d ??
+    snapshot.users.filter((u) => {
+      if (!u.last_active_at) return false;
+      return nowMs - new Date(u.last_active_at).getTime() <= 7 * 86400_000;
+    }).length;
+  const computedInactive =
+    ua?.inactive_users ??
+    snapshot.users.filter((u) => {
+      if (!u.last_active_at) return true;
+      return nowMs - new Date(u.last_active_at).getTime() > 30 * 86400_000;
+    }).length;
+  const newLeadsCount = snapshot.websiteInquiries.filter((i) => i.status === 'New').length;
+
   return (
     <div className="space-y-6">
       {/* Executive KPI Grid */}
@@ -91,6 +107,89 @@ export function AdminOverview({
           accent="violet"
           onClick={() => onNavigate('licenses')}
         />
+      </div>
+
+      {/* Live Service Quality & User Activity Telemetry */}
+      <div className="glass rounded-2xl border border-cyan-400/25 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="rounded-full bg-cyan-500/20 px-2.5 py-0.5 text-[11px] font-bold text-cyan-200">
+              📡 Telemetri Kualitas Layanan &amp; Aktivitas Pengguna
+            </span>
+            <h3 className="mt-1.5 text-base font-extrabold text-white">
+              Monitoring Penggunaan Aplikasi &amp; Website Secara Langsung
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {newLeadsCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('cms')}
+                className="rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/30"
+              >
+                📩 {newLeadsCount} Pesan / Lead Baru
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('users')}
+              className="rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
+            >
+              👥 Detail Pengguna Aktif &amp; Tidak Aktif →
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="rounded-xl border border-white/10 bg-slate-900/60 p-3">
+            <div className="text-[11px] text-slate-400">Aktif Hari Ini (24 Jam)</div>
+            <div className="mt-1 text-2xl font-black text-emerald-300">
+              {ua?.active_today ?? 0}
+            </div>
+            <div className="text-[10px] text-slate-400">dari {ua?.total_users ?? snapshot.users.length} total akun</div>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-slate-900/60 p-3">
+            <div className="text-[11px] text-slate-400">Aktif 7 Hari / 30 Hari</div>
+            <div className="mt-1 text-2xl font-black text-cyan-300">
+              {computed7d} <span className="text-sm text-slate-400">/ {ua?.active_30d ?? computed7d}</span>
+            </div>
+            <div className="text-[10px] text-slate-400">Retensi aktif mingguan &amp; bulanan</div>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-slate-900/60 p-3">
+            <div className="text-[11px] text-slate-400">Pengguna Tidak Aktif</div>
+            <div className="mt-1 text-2xl font-black text-rose-300">{computedInactive}</div>
+            <div className="text-[10px] text-slate-400">&gt;30 hari atau belum buka aplikasi</div>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-slate-900/60 p-3">
+            <div className="text-[11px] text-slate-400">Akurasi Latihan Global</div>
+            <div className="mt-1 text-2xl font-black text-amber-300">
+              {ua?.accuracy_pct ?? 0}%
+            </div>
+            <div className="text-[10px] text-slate-400">
+              {ua?.total_practice_attempts ?? 0} soal dikerjakan
+            </div>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-slate-900/60 p-3">
+            <div className="text-[11px] text-slate-400">Kecepatan Jawab Rata-rata</div>
+            <div className="mt-1 text-2xl font-black text-violet-300">
+              {ua?.avg_response_ms ? `${(ua.avg_response_ms / 1000).toFixed(1)}d` : '—'}
+            </div>
+            <div className="text-[10px] text-slate-400">
+              🏫 {ua?.school_users ?? snapshot.users.filter((u) => u.account_type === 'school').length} sekolah · 👤 {ua?.personal_users ?? snapshot.users.filter((u) => u.account_type === 'personal').length} personal
+            </div>
+          </div>
+        </div>
+
+        {ua?.level_breakdown && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3 text-[11px]">
+            <span className="font-semibold text-slate-400">Sebaran Jenjang:</span>
+            {Object.entries(ua.level_breakdown).map(([lvl, cnt]) => (
+              <span key={lvl} className="rounded-full bg-white/10 px-2.5 py-0.5 font-semibold uppercase text-slate-200">
+                {lvl}: <b className="text-cyan-300">{cnt}</b>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* AI Treasure Vault & Curriculum Command Spotlight */}

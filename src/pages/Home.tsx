@@ -10,17 +10,20 @@ import { DEFAULT_PRICING_PLANS, fetchPricingPlans, type PricingPlan } from '../l
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
 import { createPersonalizedIntroNarration } from '../lib/agents/companionAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
-import { fetchProfile, useSession, type Profile } from '../lib/auth';
+import { fetchActiveUserLicense, fetchProfile, useSession, type Profile } from '../lib/auth';
+import { resolveApkLevelScope, type ScopedLicenseInfo } from '../lib/levelScope';
 import {
   APK_ACCOUNT_CATEGORIES,
   EDUCATION_ACCESS_MATRIX,
   getRoleMeta,
   isFeatureEnabled,
+  type EducationLevelId,
 } from '../lib/rbac';
 
 export function Home() {
   const { user } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [activeLicense, setActiveLicense] = useState<ScopedLicenseInfo | null>(null);
   const [profileReady, setProfileReady] = useState(false);
   const setLevel = useAppStore((s) => s.setLevel);
   const setOp = useAppStore((s) => s.setOp);
@@ -45,19 +48,38 @@ export function Home() {
   useEffect(() => {
     if (!user) {
       setProfile(null);
+      setActiveLicense(null);
       setProfileReady(true);
       return;
     }
     let active = true;
-    fetchProfile(user.id).then((p) => {
+    void fetchProfile(user.id).then(async (p) => {
       if (!active) return;
       setProfile(p);
+      if (p) {
+        const lic = await fetchActiveUserLicense(p, user.email);
+        if (!active) return;
+        setActiveLicense(lic);
+        const scope = resolveApkLevelScope(p, lic);
+        if (!scope.allowedLevels.includes(activeLevelId as (typeof scope.allowedLevels)[number])) {
+          setLevel(scope.primaryLevel);
+        }
+      }
       setProfileReady(true);
     });
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, activeLevelId, setLevel]);
+
+  const levelScope = useMemo(
+    () => resolveApkLevelScope(profile, activeLicense),
+    [profile, activeLicense],
+  );
+  const scopedLevels = useMemo(() => {
+    if (!levelScope.allowedLevels.length) return [];
+    return LEVELS.filter((l) => levelScope.allowedLevels.includes(l.id as EducationLevelId));
+  }, [levelScope.allowedLevels]);
 
   const userName = useMemo(() => {
     const metaName =
@@ -376,27 +398,52 @@ export function Home() {
         </div>
       </section>
 
-      {/* Levels */}
+      {/* Levels (strictly scoped to user's education level / school license) */}
       <section className="mt-14">
+        {levelScope.subscriptionExpired && (
+          <div className="mb-4 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-4 py-3 text-xs text-amber-100">
+            ⚠️ <b>Langganan Sekolah Berakhir/Nonaktif:</b> {levelScope.subscriptionReason || 'Hubungi admin sekolah untuk memperpanjang lisensi sekolah.'}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-bold text-white">Pilih Jenjang Belajarmu</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-2xl font-bold text-white">
+                {levelScope.isLockedToSingleLevel ? 'Kurikulum Jenjang Belajarmu' : 'Pilih Jenjang Belajarmu'}
+              </h2>
+              <span className="rounded-full bg-[#009988]/20 px-3 py-0.5 text-[11px] font-semibold text-[#5eead4]">
+                🎯 {levelScope.scopeLabel}
+              </span>
+            </div>
             <p className="mt-1 text-sm text-[#9e9e9e]">
-              Disesuaikan dengan Kurikulum Merdeka (Fase Fondasi hingga Fase F) dan Umum.
+              {levelScope.isLockedToSingleLevel
+                ? 'Materi aplikasi difokuskan tepat pada jenjang pendidikan Anda agar belajar tetap terarah.'
+                : 'Disesuaikan dengan jenjang yang aktif pada paket Anda (Kurikulum Merdeka).'}
             </p>
           </div>
-          {canUpdateCurriculum && (
-            <button
-              onClick={() => setUpdaterOpen(true)}
-              className="rounded-full bg-[#009988]/15 px-4 py-2 text-xs font-semibold text-[#5eead4] transition hover:bg-[#009988]/25"
-            >
-              🔄 Tambah Materi Kurikulum Terbaru
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {levelScope.mode === 'personal' && (
+              <Link
+                to="/profile"
+                className="rounded-full bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-neutral-300 transition hover:bg-white/[0.12] hover:text-white"
+              >
+                ⚙️ Ubah Jenjang di Profil
+              </Link>
+            )}
+            {canUpdateCurriculum && (
+              <button
+                onClick={() => setUpdaterOpen(true)}
+                className="rounded-full bg-[#009988]/15 px-4 py-2 text-xs font-semibold text-[#5eead4] transition hover:bg-[#009988]/25"
+              >
+                🔄 Tambah Materi Kurikulum Terbaru
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {LEVELS.map((lvl) => {
+        <div className={`mt-6 grid gap-4 ${scopedLevels.length === 1 ? 'sm:grid-cols-1 max-w-2xl' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
+          {(scopedLevels.length > 0 ? scopedLevels : [activeLevel]).map((lvl) => {
             const extraOps = dynamicModules
               .filter((m) => m.levelIds.includes(lvl.id))
               .map(moduleToOperationDef);

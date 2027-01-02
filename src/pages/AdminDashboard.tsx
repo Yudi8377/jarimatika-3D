@@ -21,7 +21,14 @@ import {
   type PaymentChannel,
   type PricingPlan,
   type SoftwareRelease,
+  type WebsiteInquiry,
+  type WebsiteSection,
 } from '../lib/enterpriseStore';
+import {
+  deleteWebsiteSection,
+  updateWebsiteInquiryStatus,
+  upsertWebsiteSection,
+} from '../lib/websiteCms';
 import { AdminOverview, type AdminTabId } from '../components/admin/AdminOverview';
 import { AdminUsers } from '../components/admin/AdminUsers';
 import { AdminBilling } from '../components/admin/AdminBilling';
@@ -48,7 +55,7 @@ const NAV_ITEMS: Array<{ id: AdminTabId; icon: string; label: string }> = [
   { id: 'accounting', icon: '💰', label: 'Accounting & PPN' },
   { id: 'licenses', icon: '🔑', label: 'License Mgmt' },
   { id: 'hrd', icon: '👥', label: 'HRD & Payroll' },
-  { id: 'cms', icon: '🧩', label: 'CMS & Update OTA' },
+  { id: 'cms', icon: '🌐', label: 'CMS Website & OTA' },
   { id: 'operations', icon: '🧮', label: 'Operasi & Kurikulum' },
   { id: 'knowledge', icon: '💎', label: 'Brankas & AI (KB)' },
 ];
@@ -384,6 +391,54 @@ export function AdminDashboard() {
     notify(`Rilis ${rel.version} berhasil dipublikasikan.`);
   }
 
+  async function handleSaveWebsiteSection(
+    sec: Omit<WebsiteSection, 'id' | 'updated_at'> & { id?: string },
+  ) {
+    let saved: WebsiteSection = {
+      ...sec,
+      id: sec.id || `ws-${Date.now()}`,
+      updated_at: new Date().toISOString(),
+    };
+    if (isLivePostgres) {
+      const res = await upsertWebsiteSection(sec);
+      if (res) saved = res;
+    }
+    mutateSandbox((prev) => {
+      const exists = prev.websiteSections.some((w) => w.section_key === saved.section_key);
+      const nextSections = exists
+        ? prev.websiteSections.map((w) => (w.section_key === saved.section_key ? saved : w))
+        : [...prev.websiteSections, saved];
+      nextSections.sort((a, b) => a.sort_order - b.sort_order);
+      return { ...prev, websiteSections: nextSections };
+    });
+    await recordAudit('Website CMS', 'UPSERT_SECTION', saved.section_key);
+    notify(`Konten website "${saved.title}" diperbarui.`);
+  }
+
+  async function handleDeleteWebsiteSection(sectionId: string) {
+    if (isLivePostgres) {
+      await deleteWebsiteSection(sectionId);
+    }
+    mutateSandbox((prev) => ({
+      ...prev,
+      websiteSections: prev.websiteSections.filter((w) => w.id !== sectionId),
+    }));
+    await recordAudit('Website CMS', 'DELETE_SECTION', sectionId);
+    notify(`Konten website dihapus.`);
+  }
+
+  async function handleUpdateInquiryStatus(id: string, status: WebsiteInquiry['status']) {
+    if (isLivePostgres) {
+      await updateWebsiteInquiryStatus(id, status);
+    }
+    mutateSandbox((prev) => ({
+      ...prev,
+      websiteInquiries: prev.websiteInquiries.map((i) => (i.id === id ? { ...i, status } : i)),
+    }));
+    await recordAudit('Website Leads', 'UPDATE_INQUIRY_STATUS', `${id} -> ${status}`);
+    notify(`Status pesan pengunjung diperbarui ke "${status}".`);
+  }
+
   async function handleAddCurriculumOp(mod: DynamicCurriculumModule) {
     await addDynamicModule(mod, user?.id ?? null);
     await recordAudit('Kurikulum', 'ADD_OPERATION', `${mod.label} (${mod.fase})`);
@@ -427,7 +482,11 @@ export function AdminDashboard() {
       holder_email: target.buyer_email,
       plan: licPlan,
       education_levels:
-        target.education_level === 'all' ? ['paud', 'sd', 'smp', 'sma'] : [target.education_level],
+        target.selected_levels?.length
+          ? target.selected_levels
+          : target.education_level === 'all'
+            ? ['paud', 'sd', 'smp', 'sma', 'umum']
+            : [target.education_level],
       max_seats: grantedSeats,
       used_seats: 1,
       status: 'Active',
@@ -660,7 +719,11 @@ export function AdminDashboard() {
             />
           )}
           {tab === 'users' && (
-            <AdminUsers users={snapshot.users} onUpdateUser={handleUpdateUser} />
+            <AdminUsers
+              users={snapshot.users}
+              analytics={snapshot.userAnalytics}
+              onUpdateUser={handleUpdateUser}
+            />
           )}
           {tab === 'billing' && (
             <AdminBilling
@@ -726,10 +789,15 @@ export function AdminDashboard() {
               menus={snapshot.menus}
               features={snapshot.features}
               releases={snapshot.releases}
+              websiteSections={snapshot.websiteSections}
+              websiteInquiries={snapshot.websiteInquiries}
               onAddMenu={handleAddMenu}
               onToggleMenu={handleToggleMenu}
               onToggleFeature={handleToggleFeature}
               onPublishRelease={handlePublishRelease}
+              onSaveWebsiteSection={handleSaveWebsiteSection}
+              onDeleteWebsiteSection={handleDeleteWebsiteSection}
+              onUpdateInquiryStatus={handleUpdateInquiryStatus}
               onPreviewMenu={(menuPath) => {
                 if (menuPath === '/school') setTab('school_panel');
                 else if (menuPath === '/learn' || menuPath === '/practice') setTab('operations');

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   useSession,
   claimPersonalTrial,
+  fetchActiveUserLicense,
   fetchProfile,
   fetchProgress,
   joinSchoolClassroom,
@@ -13,6 +14,12 @@ import {
   type ProgressRow,
   type LicenseCheckResult,
 } from '../lib/auth';
+import {
+  ALL_EDUCATION_LEVELS,
+  isLicenseSubscriptionActive,
+  type ScopedLicenseInfo,
+} from '../lib/levelScope';
+import { useAppStore } from '../store/useAppStore';
 import { getRoleMeta, type AccountType } from '../lib/rbac';
 import { UpgradeCheckoutModal } from '../components/UpgradeCheckoutModal';
 import { fetchMyBillingOrders, type BillingOrder } from '../lib/pricing';
@@ -68,17 +75,20 @@ export function Profile() {
   const [pwSaving, setPwSaving] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [orders, setOrders] = useState<BillingOrder[]>([]);
+  const [activeLicense, setActiveLicense] = useState<ScopedLicenseInfo | null>(null);
   const [classCodeInput, setClassCodeInput] = useState('');
   const [classJoinMsg, setClassJoinMsg] = useState<string | null>(null);
+  const setAppLevel = useAppStore((s) => s.setLevel);
 
   useEffect(() => {
     if (!user) {
       setProfile(null);
+      setActiveLicense(null);
       setProgress(loadGuestProgress());
       return;
     }
     let active = true;
-    fetchProfile(user.id).then((p) => {
+    fetchProfile(user.id).then(async (p) => {
       if (!active) return;
       setProfile(p);
       setName(p?.display_name ?? '');
@@ -87,6 +97,10 @@ export function Profile() {
       setEducationLevel(p?.education_level ?? 'sd');
       setOrganization(p?.organization ?? '');
       setLicenseCode(p?.school_license_code ?? '');
+      if (p) {
+        const lic = await fetchActiveUserLicense(p, user.email);
+        if (active) setActiveLicense(lic);
+      }
     });
     fetchProgress(user.id).then((rows) => active && setProgress(rows));
     fetchMyBillingOrders(user.id).then((rows) => active && setOrders(rows));
@@ -216,6 +230,11 @@ export function Profile() {
       });
       const p = await fetchProfile(user.id);
       setProfile(p);
+      if (p) {
+        setAppLevel(p.education_level);
+        const lic = await fetchActiveUserLicense(p, user.email);
+        setActiveLicense(lic);
+      }
       setSaveMsg('Pengaturan profil, peran & jenjang tersimpan.');
       setTimeout(() => setSaveMsg(null), 3000);
     } catch (e) {
@@ -269,6 +288,12 @@ export function Profile() {
       setAccountType(p?.account_type === 'school' ? 'school' : 'personal');
       setOrganization(p?.organization ?? '');
       setLicenseCode(p?.school_license_code ?? '');
+      if (p) {
+        setEducationLevel(p.education_level);
+        setAppLevel(p.education_level);
+        const lic = await fetchActiveUserLicense(p, user.email);
+        setActiveLicense(lic);
+      }
       setClassJoinMsg(`Berhasil masuk kelas "${res.class_name}" (${res.school_name}).`);
       setClassCodeInput('');
     } else {
@@ -277,6 +302,22 @@ export function Profile() {
   }
 
   const roleMeta = getRoleMeta(profile?.role ?? role);
+  const licStatus = activeLicense ? isLicenseSubscriptionActive(activeLicense) : null;
+  const selectableLevels = useMemo(() => {
+    if (accountType === 'school' && activeLicense?.education_levels?.length) {
+      const valid = ALL_EDUCATION_LEVELS.filter((l) =>
+        activeLicense.education_levels.includes(l),
+      );
+      if (valid.length) return valid;
+    }
+    return ALL_EDUCATION_LEVELS;
+  }, [accountType, activeLicense?.education_levels]);
+  const isClassLockedLevel = Boolean(
+    profile?.account_type === 'school' &&
+      profile?.role === 'student' &&
+      profile?.classroom_code,
+  );
+  const baseUrl = import.meta.env.BASE_URL || '/';
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
@@ -301,6 +342,19 @@ export function Profile() {
               <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs uppercase text-slate-300">
                 Paket: {profile?.license_tier ?? 'free'}
               </span>
+              {activeLicense && licStatus && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    licStatus.active
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-rose-500/20 text-rose-300'
+                  }`}
+                >
+                  {licStatus.active
+                    ? `✓ Lisensi Aktif${activeLicense.expires_at ? ` s.d. ${activeLicense.expires_at}` : ''}`
+                    : `⚠️ ${licStatus.reason}`}
+                </span>
+              )}
             </div>
             <p className="mt-1 text-sm text-slate-400">{user.email}</p>
           </div>
@@ -390,14 +444,20 @@ export function Profile() {
           </select>
           <select
             value={educationLevel}
+            disabled={isClassLockedLevel}
+            title={
+              isClassLockedLevel
+                ? 'Jenjang diatur sesuai kelas & lisensi sekolah Anda'
+                : 'Pilih jenjang pendidikan aktif'
+            }
             onChange={(e) => setEducationLevel(e.target.value)}
-            className="rounded-lg border border-slate-600 bg-slate-900/80 px-3 py-2 text-sm text-white outline-none focus:border-brand-400"
+            className="rounded-lg border border-slate-600 bg-slate-900/80 px-3 py-2 text-sm text-white outline-none focus:border-brand-400 disabled:cursor-not-allowed disabled:opacity-65"
           >
-            <option value="paud">🧸 PAUD / TK</option>
-            <option value="sd">🎒 SD (Fase A–C)</option>
-            <option value="smp">📘 SMP (Fase D)</option>
-            <option value="sma">🎓 SMA (Fase E–F)</option>
-            <option value="umum">🌟 Umum</option>
+            {selectableLevels.includes('paud') && <option value="paud">🧸 PAUD / TK</option>}
+            {selectableLevels.includes('sd') && <option value="sd">🎒 SD (Fase A–C)</option>}
+            {selectableLevels.includes('smp') && <option value="smp">📘 SMP (Fase D)</option>}
+            {selectableLevels.includes('sma') && <option value="sma">🎓 SMA (Fase E–F)</option>}
+            {selectableLevels.includes('umum') && <option value="umum">🌟 Umum</option>}
           </select>
           <input
             value={organization}
@@ -406,6 +466,11 @@ export function Profile() {
             className="rounded-lg border border-slate-600 bg-slate-900/60 px-3 py-2 text-sm text-white outline-none focus:border-brand-400"
           />
         </div>
+        {isClassLockedLevel && (
+          <p className="text-[11px] text-cyan-200/85">
+            🔒 Jenjang Anda terkunci mengikuti kelas sekolah ({profile?.classroom_code}) dan lisensi institusi.
+          </p>
+        )}
 
         {accountType === 'school' && (
           <div className="space-y-2 rounded-xl border border-cyan-400/20 bg-cyan-950/20 p-3 text-xs">
@@ -424,12 +489,12 @@ export function Profile() {
                 Verifikasi Kode
               </button>
               {(role === 'teacher' || role === 'school_admin') && (
-                <Link
-                  to="/school"
+                <a
+                  href={`${baseUrl}school/`}
                   className="rounded-lg bg-emerald-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-emerald-400"
                 >
-                  🏫 Buka Panel Guru / Operator →
-                </Link>
+                  🏫 Buka Panel SIM Sekolah →
+                </a>
               )}
               {licenseStatus && (
                 <span className={licenseStatus.valid ? 'text-emerald-300' : 'text-rose-300'}>

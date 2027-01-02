@@ -1,9 +1,15 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { NavBar } from './components/NavBar';
 import { LandingAuth } from './pages/LandingAuth';
 import { PublicWebsite } from './pages/PublicWebsite';
-import { useSession } from './lib/auth';
+import {
+  fetchActiveUserLicense,
+  fetchProfile,
+  recordUserActivity,
+  useSession,
+} from './lib/auth';
+import { resolveApkLevelScope } from './lib/levelScope';
 import { useAppStore } from './store/useAppStore';
 
 const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })));
@@ -56,6 +62,8 @@ export default function App() {
         loading={loading}
         isRecoveryMode={isRecoveryMode}
         isAuthenticated={isAuthenticated}
+        userId={user?.id ?? null}
+        userEmail={user?.email ?? null}
         clearRecoveryMode={clearRecoveryMode}
         legalModal={legalModal}
         setLegalModal={setLegalModal}
@@ -69,6 +77,8 @@ interface AppShellProps {
   loading: boolean;
   isRecoveryMode: boolean;
   isAuthenticated: boolean;
+  userId: string | null;
+  userEmail: string | null;
   clearRecoveryMode: () => void;
   legalModal: 'privacy' | 'terms' | 'license' | null;
   setLegalModal: (tab: 'privacy' | 'terms' | 'license' | null) => void;
@@ -79,6 +89,8 @@ function AppShell({
   loading,
   isRecoveryMode,
   isAuthenticated,
+  userId,
+  userEmail,
   clearRecoveryMode,
   legalModal,
   setLegalModal,
@@ -89,6 +101,34 @@ function AppShell({
   const isAuthPage = location.pathname === '/auth' || location.pathname === '/login';
   const showAppNavBar = !loading && !isRecoveryMode && !isPublicLanding && !isAuthPage;
   const showPublicOnetelFooter = !loading && !isRecoveryMode && isPublicLanding;
+
+  useEffect(() => {
+    if (!isAuthenticated || !userId) return;
+    let active = true;
+    void fetchProfile(userId).then(async (prof) => {
+      if (!active || !prof) return;
+      const lic = await fetchActiveUserLicense(prof, userEmail);
+      if (!active) return;
+      const scope = resolveApkLevelScope(prof, lic);
+      const store = useAppStore.getState();
+      if (
+        scope.allowedLevels.length > 0 &&
+        !scope.allowedLevels.includes(store.levelId as (typeof scope.allowedLevels)[number])
+      ) {
+        store.setLevel(scope.primaryLevel);
+      } else if (scope.isLockedToSingleLevel && store.levelId !== scope.primaryLevel) {
+        store.setLevel(scope.primaryLevel);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, userId, userEmail]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !userId) return;
+    void recordUserActivity(location.pathname);
+  }, [isAuthenticated, userId, location.pathname]);
 
   return (
       <div className="flex min-h-screen flex-col bg-[#101010]">

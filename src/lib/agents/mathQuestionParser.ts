@@ -1283,7 +1283,14 @@ export function parseMathQuestion(rawQuestion: string): ResolvedMathQuestion | n
         } else if (a >= 85 && a <= 115 && b >= 85 && b <= 115) {
           const d1 = 100 - a;
           const d2 = 100 - b;
-          trickHint = `Trik Nikhilam Basis 100: selisih (${d1}) & (${d2}) dari 100 → depan = ${a - d2}, belakang = ${d1}×${d2} = ${d1 * d2} → ${result}!`;
+          const front = a - d2;
+          const back = d1 * d2;
+          trickHint =
+            back < 0
+              ? `Trik Nikhilam Basis 100 (beda tanda): selisih (${d1}) & (${d2}) dari 100 → (${front} × 100) − ${Math.abs(back)} = ${front * 100} − ${Math.abs(back)} = ${result}!`
+              : back >= 100
+                ? `Trik Nikhilam Basis 100 (dengan simpan): selisih (${d1}) & (${d2}) → depan ${front}×100 + (${d1}×${d2} = ${back}) = ${result}!`
+                : `Trik Nikhilam Basis 100: selisih (${d1}) & (${d2}) dari 100 → depan = ${front}, belakang = ${d1}×${d2} = ${String(back).padStart(2, '0')} → ${result}!`;
           vaultSlug = 'vault-nikhilam-basis-100-1000';
         } else if (b === 11 || a === 11) {
           vaultSlug = 'vault-perkalian-11-dan-kembar-10';
