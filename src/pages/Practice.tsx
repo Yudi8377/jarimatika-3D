@@ -279,11 +279,12 @@ export function Practice() {
   useEffect(() => {
     if (!answered || !isReviewPlaying) return;
     let cancelled = false;
+    const startStopSeq = voiceDirector.getStopSeq();
 
     const runStep = async () => {
       if (autoGuide) {
         await new Promise<void>((r) => window.setTimeout(r, 260));
-        if (cancelled) return;
+        if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
         const narration = orchestrateStepTutorial(agentContext, voicePace);
         await voiceDirector.playNarration(narration, {
           voiceMode,
@@ -291,7 +292,7 @@ export function Practice() {
           cloudConfig,
           preferStudioClip: false,
         });
-        if (cancelled) return;
+        if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
         const afterVoiceMs = voicePace === 'slow' ? 520 : voicePace === 'normal' ? 240 : 360;
         await new Promise<void>((r) => window.setTimeout(r, afterVoiceMs));
       } else {
@@ -299,7 +300,7 @@ export function Practice() {
         await new Promise<void>((r) => window.setTimeout(r, delayMs));
       }
 
-      if (cancelled) return;
+      if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
       if (safeIdx < solution.steps.length - 1) {
         setStepIndex((i) => Math.min(solution.steps.length - 1, i + 1));
       } else {
@@ -880,6 +881,7 @@ export function Practice() {
                 externalMessage={reactionMsg}
                 externalAutoVoice={isReviewPlaying}
                 suppressAutoGuide={!answered || !isReviewPlaying}
+                onStopPlayback={() => setIsReviewPlaying(false)}
               />
             ) : answered ? (
               <StepPanel

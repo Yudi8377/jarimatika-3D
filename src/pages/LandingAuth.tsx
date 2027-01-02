@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import {
   sendPasswordReset,
@@ -50,9 +51,19 @@ export function LandingAuth({
   onRecoveryDone,
   onOpenLegalModal,
 }: Props) {
-  const [mode, setMode] = useState<AuthMode>(isRecoveryMode ? 'recovery' : 'signin');
-  const [accountType, setAccountType] = useState<AccountType>('personal');
-  const [providerChoice, setProviderChoice] = useState<AuthProviderChoice>('gmail');
+  const [searchParams] = useSearchParams();
+  const initialModeParam = searchParams.get('mode');
+  const initialAccParam = searchParams.get('account');
+
+  const [mode, setMode] = useState<AuthMode>(
+    isRecoveryMode ? 'recovery' : initialModeParam === 'signup' ? 'signup' : 'signin',
+  );
+  const [accountType, setAccountType] = useState<AccountType>(
+    initialAccParam === 'school' ? 'school' : 'personal',
+  );
+  const [providerChoice, setProviderChoice] = useState<AuthProviderChoice>(
+    initialAccParam === 'school' ? 'school' : 'gmail',
+  );
 
   const [email, setEmail] = useState(() => {
     try {
@@ -318,6 +329,12 @@ export function LandingAuth({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Link
+            to="/"
+            className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 font-semibold text-slate-200 transition hover:bg-white/10"
+          >
+            ← Beranda Website
+          </Link>
           <button
             type="button"
             onClick={() => {

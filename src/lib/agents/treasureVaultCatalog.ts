@@ -221,16 +221,16 @@ export const TREASURE_VAULT_KNOWLEDGE: KnowledgeEntry[] = [
     title: 'Perkalian Ruas Jari Kecil 1–4 (Pemula PAUD & SD Awal)',
     keywords: ['perkalian 1-4', 'ruas jari', 'perkalian kecil', '3 x 4', '2 x 3'],
     answer_summary:
-      'Untuk anak PAUD/SD kelas 1–2 yang baru mengenal perkalian 1–4, gunakan ruas-ruas jari (3 ruas pada jari telunjuk hingga kelingking + 1 ruas lipatan ujung = 4 ruas per jari): buka A jari, lalu hitung B ruas pada setiap jari terbuka.',
+      'Untuk anak PAUD/SD kelas 1–2 yang baru mengenal perkalian 1–4, gunakan segmen jari (3 ruas tulang pada jari telunjuk hingga kelingking + 1 titik ujung jari = 4 hitungan per jari): buka A jari, lalu hitung B titik ruas pada setiap jari terbuka.',
     why_explanation:
-      'Mengapa memakai ruas jari untuk 1–4? Karena setiap jari secara anatomi memiliki segmen ruas alami sehingga konsep "penjumlahan berulang" (3 × 4 = 4 + 4 + 4) langsung tampak nyata pada fisik jari anak.',
+      'Mengapa memakai ruas jari untuk 1–4? Karena setiap jari secara anatomi memiliki 3 ruas + 1 ujung jari sehingga konsep "penjumlahan berulang" (3 × 4 = 4 + 4 + 4) langsung tampak nyata pada fisik jari anak.',
     step_by_step_guide:
-      '1) Buka jari kiri sebanyak pengali pertama (A); 2) Hitung B ruas pada tiap jari yang terbuka; 3) Jumlahkan total ruas.',
+      '1) Buka jari kiri sebanyak pengali pertama (A); 2) Hitung B titik ruas (3 ruas + ujung) pada tiap jari yang terbuka; 3) Jumlahkan totalnya.',
     source: 'vault_treasure',
     release_status: 'vault_treasure',
     difficulty_tier: 'dasar',
-    source_reference: 'Adaptasi Ruas Jari Asia & Jarimatika Pemula',
-    formula_notation: 'a × b = ∑ᵢ₌₁ᵃ b_ruas (1 ≤ a,b ≤ 4)',
+    source_reference: 'Adaptasi Hitung Ruas Jari Asia (Chanda/Anatomi Jari) & Jarimatika Pemula',
+    formula_notation: 'a × b = ∑ᵢ₌₁ᵃ b_titik (1 ≤ a,b ≤ 4)',
     sample_question: '3 × 4',
     suggested_template: 'jarimatika_advanced',
     request_count: 0,
@@ -243,12 +243,12 @@ export const TREASURE_VAULT_KNOWLEDGE: KnowledgeEntry[] = [
     category: 'vault_advanced',
     level_ids: ['smp', 'umum'],
     operation_id: 'jarimatika_advanced',
-    title: 'Jarimatika Perkalian Kelas 21–25 (Basis 400 + 20(T1+T2) + S1×S2)',
+    title: 'Jarimatika Perkalian Kelas 21–25 (Basis 400 + 20(T₁+T₂) + T₁×T₂)',
     keywords: [
       'perkalian 21', '21-25', '21 sampai 25', 'jarimatika lanjut', 'basis 400', '23 x 24',
     ],
     answer_summary:
-      'Pada rentang 21–25, simpan basis 400 di ingatan. Buka jari terbalik / tutup dari kelingking sebanyak (angka − 20). Tiap jari terbuka (T) mewakili 20 (atau puluhan ganda): Hasil = 400 + 20(T₁ + T₂) + (T₁ × T₂), atau dalam notasi Jarimatika 400 + 2(T₁+T₂)×10 + S₁×S₂.',
+      'Pada rentang 21–25, simpan basis 400 di ingatan. Buka jari T = (angka − 20) di masing-masing tangan. Tiap jari T bernilai 20 untuk puluhan tambahannya: Hasil = 400 + 20(T₁ + T₂) + (T₁ × T₂). Contoh 23 × 24: T₁=3, T₂=4 → 400 + 20(7) + 12 = 552!',
     why_explanation:
       'Mengapa basisnya 400 dan dikali 20? Karena secara aljabar (20 + x)(20 + y) = 400 + 20(x + y) + xy. Simpan 400 di kepala, lalu kedua tangan cukup menampilkan x = a − 20 dan y = b − 20.',
     step_by_step_guide:
@@ -326,11 +326,11 @@ export const TREASURE_VAULT_KNOWLEDGE: KnowledgeEntry[] = [
       'perkalian jarimatika 100', 'jarimatika ekstrem', '93 x 94',
     ],
     answer_summary:
-      'Puncak sistem Jarimatika klasik mencakup kelas 51–55 s.d. 96–100! Untuk kelas 91–95: 8.100 + 90(T₁+T₂) + T₁T₂ (cth 92×93 = 8100 + 90×5 + 2×3 = 8.556). Untuk kelas tertinggi 96–100: 9.000 + 100(T₁+T₂) + S₁S₂ dengan aturan khusus jari 0 = 10 saat S=0 (cth 97×98 = 9000 + 100(2+3) + 3×2 = 9.506).',
+      'Puncak sistem Jarimatika klasik mencakup kelas 51–55 s.d. 96–100! Untuk kelas 91–95: 8.100 + 90(T₁+T₂) + T₁T₂ (cth 92×93 = 8100 + 90×5 + 2×3 = 8.556). Untuk kelas tertinggi 96–100: 9.000 + 100(T₁+T₂) + S₁S₂ dengan T = angka − 95 dan S = 100 − angka (cth 97×98 = 9000 + 100(2+3) + 3×2 = 9.506; bila angka = 100 maka T = 5 dan S = 0).',
     why_explanation:
-      'Mengapa formula umum 100·m·(m−1) + 10m(T₁+T₂) + S₁S₂ dan aturan "0 = 10" berlaku mulus sampai 100? Karena pada m = 10 (rentang 96–100), 100·10·9 = 9.000, koefisien lipatan = 100 per jari, dan jari berdiri yang menunjukkan 0 di rentang puluhan genap tetap merepresentasikan komplemen terhadap batas atas!',
+      'Mengapa formula umum 100·m·(m−1) + 10m(T₁+T₂) + S₁S₂ berlaku mulus sampai 100? Karena secara aljabar (10m − S₁)(10m − S₂) = 100m(m − 1) + 10m(10 − S₁ − S₂) + S₁S₂; pada m = 10 (rentang 96–100), 100·10·9 = 9.000 dan 10 − S₁ − S₂ tepat sama dengan T₁ + T₂!',
     step_by_step_guide:
-      '1) Kenali kelompok 5-an (mis. 91–95 basis 8.100, 96–100 basis 9.000); 2) Hitung T = selisih dari batas awal kelompok; 3) Kalikan jumlah jari dengan pengali kelipatan 10m; 4) Tambahkan hasil kali satuannya.',
+      '1) Kenali kelompok 5-an (mis. 91–95 basis 8.100, 96–100 basis 9.000); 2) Hitung T = selisih dari batas awal kelompok; 3) Kalikan jumlah jari dengan pengali kelipatan 10m; 4) Tambahkan hasil kali T₁×T₂ (kelompok bawah) atau S₁×S₂ (kelompok atas).',
     source: 'vault_treasure',
     release_status: 'vault_treasure',
     difficulty_tier: 'ekstrem',
@@ -438,7 +438,7 @@ export const TREASURE_VAULT_KNOWLEDGE: KnowledgeEntry[] = [
       'ns + 10', '245 bagi 5', '50 bagi 8',
     ],
     answer_summary:
-      'Pembagian Jarimatika lanjut (rumus (NS+10):S₁ = S₂ untuk ≥36 dibagi ≥6) serta pembagian 3 digit bertahap menggunakan pengurangan berulang/blok puluhan di jari (cth 50 ÷ 8: kurangi 8 demi 8 dengan Chisanbop atau cari kelipatan terbesar 6 × 8 = 48 di jari, sisa 2 → 6 sisa 2 atau 6,25).',
+      'Pembagian Jarimatika 6–10 memakai persamaan kebalikan perkalian: (Lipat_hasil + Lipat_pembagi)×10 + (Berdiri_hasil × Berdiri_pembagi) = Bilangan_dibagi. Untuk pembagian 2–3 digit & bersisa ala Chisanbop (cth 50 ÷ 8), kurangi kelipatan terbesar 6 × 8 = 48 menggunakan jari kiri sebagai pencatat hasil bagi (6) dan jari kanan memegang sisa (2 → 6 sisa 2 atau 6,25).',
     why_explanation:
       'Mengapa pembagian bersisa mudah divisualisasikan di jari? Karena jari kiri menghitung berapa kali pembagi berhasil mengurangi (hasil bagi), sementara jari kanan langsung memegang sisa terakhir yang sudah lebih kecil dari pembagi.',
     step_by_step_guide:
@@ -466,7 +466,7 @@ export const TREASURE_VAULT_KNOWLEDGE: KnowledgeEntry[] = [
       'perkalian cepat panjang', 'dua jari penunjuk',
     ],
     answer_summary:
-      'Metode Trachtenberg menggunakan dua jari (jari penunjuk angka aktif & jari "tetangga" di kanannya) untuk mengalikan bilangan sepanjang apa pun tanpa menghafal tabel! Misalnya ×6: digit + ½(tetangga) (+5 jika ganjil); ×9: (9−digit) atau (10−digit_akhir) + tetangga; ×12: 2×digit + tetangga; serta pembagian pasangan digit UT/NT.',
+      'Metode Trachtenberg menggunakan dua jari (jari penunjuk angka aktif & jari "tetangga" di kanannya) untuk mengalikan bilangan sepanjang apa pun tanpa menghafal tabel! Misalnya ×6: digit + ⌊tetangga/2⌋ (+5 jika ganjil); ×9: digit kanan 10−d, tengah (9−d)+tetangga, paling kiri tetangga−1 (+carry); ×12: 2×digit + tetangga (+carry); serta pembagian pasangan digit UT/NT.',
     why_explanation:
       'Mengapa Trachtenberg memakai dua jari yang menggeser di atas kertas atau bayangan digit? Karena mengalikan dengan 6, 7, 11, atau 12 bisa dipecah menjadi operasi sangat ringan (menggandakan atau membagi dua digit tetangga) sambil carry maksimal hanya 1–2 di jari.',
     step_by_step_guide:
@@ -684,7 +684,7 @@ export const TREASURE_VAULT_KNOWLEDGE: KnowledgeEntry[] = [
       '∛', '175616', '2 pasangan 8', '3 pasangan 7',
     ],
     answer_summary:
-      '1) Akar Kubik ∛ (hingga 6 digit, misal ∛175.616): kelompokkan 3 digit dari kanan (175 | 616). Ekor 6 tetap 6 (hanya 2↔8 dan 3↔7 yang bertukar, sisanya sama!). Bilangan kubik ≤ 175 adalah 5³=125 → puluhan = 5. Jadi ∛175.616 = 56 seketika! 2) Akar kuadrat 4 digit (Niteni): kelompokkan 2 digit dari kanan, cari kuadrat terdekat dan pasangannya.',
+      'Berlaku khusus untuk bilangan kubik/kuadrat sempurna! 1) Akar Kubik ∛ (hingga 6 digit, misal ∛175.616): kelompokkan 3 digit dari kanan (175 | 616). Ekor 6 tetap 6 (hanya 2↔8 dan 3↔7 yang bertukar, sisanya sama!). Bilangan kubik ≤ 175 adalah 5³=125 → puluhan = 5. Jadi ∛175.616 = 56 seketika! 2) Akar kuadrat 4 digit sempurna (Niteni): kelompokkan 2 digit dari kanan, cari kuadrat terdekat dan cek pasangan satuannya.',
     why_explanation:
       'Mengapa angka satuan pangkat tiga 0–9 punya peta unik satu-ke-satu (bijection)? Karena setiap digit 0..9 saat dipangkatkan 3 menghasilkan digit terakhir yang berbeda-beda (hanya 2³=8, 8³=512, 3³=27, 7³=343 yang bertukar pasangan)!',
     step_by_step_guide:

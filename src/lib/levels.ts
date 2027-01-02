@@ -1,5 +1,199 @@
 import type { DynamicTemplateKind, Operation, Problem } from './jarimatika';
 
+export type MethodOriginTag =
+  | 'jarimatika_kanonik'
+  | 'metode_jari_teruji'
+  | 'visualisasi_kurikulum';
+
+export interface OperationValidationMeta {
+  tag: MethodOriginTag;
+  badge: string;
+  reference: string;
+  note: string;
+}
+
+export const OPERATION_VALIDATION_MAP: Record<string, OperationValidationMeta> = {
+  counting: {
+    tag: 'jarimatika_kanonik',
+    badge: '✋ Jarimatika Kanonik',
+    reference: 'Metode Jarimatika Indonesia (Septi Peni Wulandani)',
+    note: 'Tangan kanan satuan 1–9 (jempol = 5), tangan kiri puluhan 10–90 (jempol = 50), tutup kedua tangan = 100.',
+  },
+  addition: {
+    tag: 'jarimatika_kanonik',
+    badge: '✋ Jarimatika Kanonik',
+    reference: 'Metode Jarimatika Indonesia (Septi Peni Wulandani)',
+    note: 'Penjumlahan bertingkat berbasis formasi biquinary (4 jari kecil = 1, jempol = 5) dengan simpan 10 ke tangan kiri.',
+  },
+  subtraction: {
+    tag: 'jarimatika_kanonik',
+    badge: '✋ Jarimatika Kanonik',
+    reference: 'Metode Jarimatika Indonesia (Septi Peni Wulandani)',
+    note: 'Pengurangan bertingkat dengan pecah jempol (5 → 4) & pinjam 10 dari tangan kiri.',
+  },
+  multiplication: {
+    tag: 'jarimatika_kanonik',
+    badge: '✋ Jarimatika Kanonik',
+    reference: 'Jarimatika Perkalian Dasar 6–10',
+    note: 'Identitas aljabar eksak: 10((a−5)+(b−5)) + (10−a)(10−b) = a·b untuk semua a,b ∈ 6..10.',
+  },
+  multiplication_11_15: {
+    tag: 'jarimatika_kanonik',
+    badge: '✋ Jarimatika Kanonik',
+    reference: 'Jarimatika Perkalian Belasan 11–15',
+    note: 'Identitas aljabar eksak: 100 + 10((a−10)+(b−10)) + (a−10)(b−10) = a·b untuk semua a,b ∈ 11..15.',
+  },
+  multiplication_16_20: {
+    tag: 'jarimatika_kanonik',
+    badge: '✋ Jarimatika Kanonik',
+    reference: 'Jarimatika Perkalian 16–20',
+    note: 'Identitas aljabar eksak: 200 + 20((a−15)+(b−15)) + (20−a)(20−b) = a·b untuk semua a,b ∈ 16..20.',
+  },
+  division: {
+    tag: 'jarimatika_kanonik',
+    badge: '✋ Jarimatika Kanonik',
+    reference: 'Jarimatika Pembagian (Invers Perkalian 6–10)',
+    note: 'Kebalikan teruji dari perkalian jari 6–10: mencari pasangan lipat hasil bagi.',
+  },
+  trig_finger: {
+    tag: 'metode_jari_teruji',
+    badge: '🌏 Metode Jari Teruji',
+    reference: 'Trik 5 Jari Trigonometri (Finger Trigonometry Rule)',
+    note: 'Rumus sudut istimewa 0°–90°: sin θ = ½√(jari bawah), cos θ = ½√(jari atas), tan θ = √bawah/√atas.',
+  },
+  jarimatika_advanced: {
+    tag: 'jarimatika_kanonik',
+    badge: '✋ Jarimatika Lanjut & Vedic',
+    reference: 'Generalisasi Jarimatika 21–100 & Nikhilam Basis 100',
+    note: 'Terbukti aljabar untuk seluruh kelas 21–100 dan metode Nikhilam dekat basis 100.',
+  },
+  binary_finger: {
+    tag: 'metode_jari_teruji',
+    badge: '🌏 Metode Jari Teruji',
+    reference: 'Sistem Finger Binary Computing (2⁰..2⁹)',
+    note: 'Representasi biner eksak 0–1.023 dengan 10 bit jari berpangkat 2.',
+  },
+  divisibility_mental: {
+    tag: 'metode_jari_teruji',
+    badge: '🌏 Metode Jari & Mental Teruji',
+    reference: 'Aritmatika Mental Faktor 10, Vedic & Trachtenberg',
+    note: 'Trik substitusi ×25 = (÷4)×100, ×125 = (÷8)×1000, uji prima & akar kubik sempurna.',
+  },
+  mixed_expression: {
+    tag: 'metode_jari_teruji',
+    badge: '🌏 Standar Matematika KABATAKU',
+    reference: 'Aturan Prioritas Operasi KABATAKU / PEMDAS',
+    note: 'Evaluasi rasional eksak: Kurung → Pangkat/Akar → Kali/Bagi → Tambah/Kurang.',
+  },
+  kpk_fpb: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Kurikulum Merdeka Fase B–C (Peraga Bilangan)',
+    note: 'Alat bantu visual 3D jari untuk menampilkan bilangan dan hasil KPK/FPB (bukan trik hitung jari tradisional).',
+  },
+  fraction_percent: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Model 10 Jari = 100% (1 Jari = 10%)',
+    note: 'Pemetaan konseptual 10 jari untuk kelipatan 10% agar anak mudah membayangkan persen.',
+  },
+  angle_classify: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Kurikulum Merdeka Geometri (Patokan L = 90°)',
+    note: 'Menggunakan sudut L ibu jari–telunjuk sebagai alat bantu visual membedakan sudut lancip, siku-siku, tumpul, & lurus.',
+  },
+  integers: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Model Dua Tangan Berlawanan (±)',
+    note: 'Alat peraga 3D jari untuk menanamkan konsep utang/negatif (kiri) vs tabungan/positif (kanan).',
+  },
+  power_root: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Kuadrat Jari Kembar & Akar Kuadrat',
+    note: 'Memanfaatkan perkalian Jarimatika 6–15 untuk menghitung n² sekaligus visualisasi akar kuadrat.',
+  },
+  linear_algebra: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Kurikulum Merdeka Fase D (Aljabar Linear)',
+    note: 'Peraga 3D memisahkan koefisien & konstanta ax + b = c langkah demi langkah.',
+  },
+  angle_geometry: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Kurikulum Merdeka Fase D (Penyiku 90° & Pelurus 180°)',
+    note: 'Visualisasi pasangan sudut komplementer (90°) dan suplementer (180°).',
+  },
+  exponent_log: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Kurikulum Merdeka Fase E (Penggandaan 2ⁿ)',
+    note: 'Alat bantu hitung langkah penggandaan pangkat basis 2 & logaritma ²log.',
+  },
+  calculus_derivative: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Kurikulum Merdeka Fase F (Aturan Pangkat Turunan)',
+    note: 'Pemetaan pedagogis pangkat (kiri) & koefisien (kanan) — bukan hitung jari tradisional, melainkan peraga aturan pangkat.',
+  },
+  calculus_integral: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Kurikulum Merdeka Fase F (Aturan Pangkat Integral)',
+    note: 'Pemetaan pedagogis antiturunan polinomial ∫ kxⁿ dx pada tangan kiri & kanan.',
+  },
+  radian_deg: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Konversi π rad = 180° (Fase E)',
+    note: 'Peraga sudut konversi radian ke derajat pada tangan 3D.',
+  },
+  limit_poly: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Limit Fungsi Polinomial (Fase F)',
+    note: 'Peraga substitusi langsung limit x→a (bx + c).',
+  },
+  factorial_perm: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Faktorial & Peluang (Fase F)',
+    note: 'Peraga perkalian mundur n! menggunakan jumlah faktor di jari.',
+  },
+  arith_seq: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Barisan Aritmatika Un = a + (n−1)b (Fase D–E)',
+    note: 'Peraga suku awal (kiri) & beda tetap (kanan).',
+  },
+  percent_discount: {
+    tag: 'visualisasi_kurikulum',
+    badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+    reference: 'Aritmatika Sosial 10 Jari = 100%',
+    note: 'Peraga 10 jari untuk diskon kelipatan 10%.',
+  },
+};
+
+export function getOperationValidation(
+  opId: Operation,
+  templateKind?: DynamicTemplateKind,
+): OperationValidationMeta {
+  if (templateKind && OPERATION_VALIDATION_MAP[templateKind]) {
+    return OPERATION_VALIDATION_MAP[templateKind];
+  }
+  return (
+    OPERATION_VALIDATION_MAP[opId] ?? {
+      tag: 'visualisasi_kurikulum',
+      badge: '📐 Visualisasi Jari · Kurikulum Merdeka',
+      reference: 'Modul Kurikulum Merdeka Jarimatika 3D',
+      note: 'Alat bantu visualisasi 3D langkah demi langkah.',
+    }
+  );
+}
+
 export interface OperationDef {
   id: Operation;
   label: string;

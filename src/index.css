@@ -65,3 +65,45 @@ body {
   background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
 }
+
+/* Official Printable School Report (Cetak Laporan / PDF) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 12mm;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    height: auto !important;
+  }
+  .no-print,
+  header,
+  nav,
+  footer {
+    display: none !important;
+  }
+  .print-sheet {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+  .print-sheet * {
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+  .print-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+  .print-sheet th,
+  .print-sheet td {
+    border: 1px solid #94a3b8 !important;
+    padding: 6px 8px !important;
+  }
+}

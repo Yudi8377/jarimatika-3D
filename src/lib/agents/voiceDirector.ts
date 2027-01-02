@@ -21,6 +21,7 @@ export interface VoicePlaybackState {
   activeClause: string;
   isPausing: boolean;
   browserTier: BrowserVoiceTier;
+  stopSeq: number;
 }
 
 type Listener = (state: VoicePlaybackState) => void;
@@ -42,6 +43,7 @@ class VoiceDirector {
     activeClause: '',
     isPausing: false,
     browserTier: 'none',
+    stopSeq: 0,
   };
 
   constructor() {
@@ -120,6 +122,10 @@ class VoiceDirector {
     return this.state;
   }
 
+  public getStopSeq(): number {
+    return this.state.stopSeq;
+  }
+
   private updateState(patch: Partial<VoicePlaybackState>) {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((fn) => fn(this.state));
@@ -149,18 +155,19 @@ class VoiceDirector {
       URL.revokeObjectURL(this.activeObjectUrl);
       this.activeObjectUrl = null;
     }
-    if (
-      typeof window !== 'undefined' &&
-      'speechSynthesis' in window &&
-      (window.speechSynthesis.speaking || window.speechSynthesis.pending)
-    ) {
-      window.speechSynthesis.cancel();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore browser cancel quirk
+      }
     }
     this.updateState({
       playing: false,
       speaker: null,
       activeClause: '',
       isPausing: false,
+      stopSeq: this.state.stopSeq + 1,
     });
   }
 

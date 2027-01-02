@@ -1,10 +1,12 @@
 import { supabase } from './supabaseClient';
+import { LEVELS, getOperationValidation, type OperationValidationMeta } from './levels';
 
 export interface SchoolLicenseInfo {
   license_key: string;
   holder_name: string;
   plan: string;
   education_levels: string[];
+  entitlements?: string[];
   max_seats: number;
   used_seats: number;
   status: string;
@@ -42,6 +44,65 @@ export interface SchoolOperationStat {
   avg_ms: number;
 }
 
+export interface SchoolGuardian {
+  id: string;
+  school_license_code: string;
+  full_name: string;
+  relationship: string;
+  phone: string;
+  email: string;
+  occupation: string;
+  address: string;
+  status: 'active' | 'inactive';
+  created_at: string;
+}
+
+export interface SchoolRosterEntry {
+  id: string;
+  school_license_code: string;
+  member_type: 'teacher' | 'student';
+  full_name: string;
+  identity_number: string;
+  education_level: string;
+  classroom_code: string;
+  subject_focus: string;
+  gender: 'L' | 'P';
+  guardian_id?: string | null;
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
+  guardian_relationship?: string | null;
+  profile_id?: string | null;
+  status: 'active' | 'inactive' | 'graduated';
+  notes: string;
+  created_at: string;
+  total_attempts?: number;
+  correct_attempts?: number;
+  avg_ms?: number;
+}
+
+export interface SchoolModuleAllocation {
+  id: string;
+  school_license_code: string;
+  operation_id: string;
+  education_level: string;
+  is_enabled: boolean;
+  assigned_classes: string[];
+}
+
+export interface SubscribedModuleItem {
+  operationId: string;
+  label: string;
+  symbol: string;
+  levelId: string;
+  levelName: string;
+  fase: string;
+  category: string;
+  hint: string;
+  validation: OperationValidationMeta;
+  unlocked: boolean;
+  lockReason?: string;
+}
+
 export interface SchoolPanelOverview {
   has_license: boolean;
   reason?: string;
@@ -49,10 +110,63 @@ export interface SchoolPanelOverview {
   classrooms?: SchoolClassroom[];
   members?: SchoolMemberProgress[];
   operation_stats?: SchoolOperationStat[];
+  guardians?: SchoolGuardian[];
+  roster_entries?: SchoolRosterEntry[];
+  module_allocations?: SchoolModuleAllocation[];
 }
 
-export async function fetchSchoolPanelOverview(): Promise<SchoolPanelOverview> {
-  const { data, error } = await supabase.rpc('get_school_panel_overview');
+export function getSubscribedJarimatikaModules(
+  educationLevels: string[] = ['sd'],
+  entitlements: string[] = ['3d_hands', 'ai_companion'],
+): SubscribedModuleItem[] {
+  const allowedLevels = new Set(educationLevels.map((l) => l.toLowerCase()));
+  const entSet = new Set((entitlements || []).map((e) => e.toLowerCase()));
+  const hasAllAccess =
+    entSet.has('curriculum_pro') ||
+    entSet.has('all_levels') ||
+    entSet.size === 0;
+  const hasTrigCalc = entSet.has('trigonometry_calc') || hasAllAccess;
+
+  const list: SubscribedModuleItem[] = [];
+  for (const lvl of LEVELS) {
+    const levelIncluded = allowedLevels.has(lvl.id.toLowerCase());
+    for (const op of lvl.operations) {
+      const requiresTrigEntitlement =
+        op.id === 'trig_finger' ||
+        op.id === 'calculus_derivative' ||
+        op.id === 'calculus_integral';
+      let unlocked = levelIncluded;
+      let lockReason: string | undefined;
+      if (!levelIncluded) {
+        lockReason = `Jenjang ${lvl.name} tidak termasuk dalam paket langganan sekolah ini.`;
+      } else if (requiresTrigEntitlement && !hasTrigCalc) {
+        unlocked = false;
+        lockReason = 'Memerlukan add-on entitlement trigonometry_calc / curriculum_pro.';
+      }
+      list.push({
+        operationId: op.id,
+        label: op.label,
+        symbol: op.symbol,
+        levelId: lvl.id,
+        levelName: lvl.name,
+        fase: op.fase,
+        category: op.category,
+        hint: op.hint,
+        validation: getOperationValidation(op.id, op.templateKind),
+        unlocked,
+        lockReason,
+      });
+    }
+  }
+  return list;
+}
+
+export async function fetchSchoolPanelOverview(
+  licenseCode?: string,
+): Promise<SchoolPanelOverview> {
+  const { data, error } = await supabase.rpc('get_school_panel_overview', {
+    p_license_code: licenseCode?.trim() ? licenseCode.trim().toUpperCase() : null,
+  });
   if (error) {
     return { has_license: false, reason: error.message };
   }
@@ -74,6 +188,86 @@ export async function createSchoolClassroom(
 export async function releaseSchoolMember(memberId: string): Promise<void> {
   const { error } = await supabase.rpc('release_school_member', {
     p_member_id: memberId,
+  });
+  if (error) throw error;
+}
+
+export async function upsertSchoolGuardian(input: {
+  id?: string;
+  school_license_code?: string;
+  full_name: string;
+  relationship: string;
+  phone: string;
+  email: string;
+  occupation: string;
+  address: string;
+  status?: 'active' | 'inactive';
+}): Promise<SchoolGuardian> {
+  const { data, error } = await supabase.rpc('upsert_school_guardian', {
+    p_id: input.id ?? null,
+    p_school_license_code: input.school_license_code ?? null,
+    p_full_name: input.full_name,
+    p_relationship: input.relationship,
+    p_phone: input.phone,
+    p_email: input.email,
+    p_occupation: input.occupation,
+    p_address: input.address,
+    p_status: input.status ?? 'active',
+  });
+  if (error) throw error;
+  return data as SchoolGuardian;
+}
+
+export async function deleteSchoolGuardian(
+  id: string,
+  schoolLicenseCode?: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('delete_school_guardian', {
+    p_id: id,
+    p_school_license_code: schoolLicenseCode ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function upsertSchoolRosterEntry(input: {
+  id?: string;
+  school_license_code?: string;
+  member_type: 'teacher' | 'student';
+  full_name: string;
+  identity_number: string;
+  education_level: string;
+  classroom_code: string;
+  subject_focus: string;
+  gender: 'L' | 'P';
+  guardian_id?: string | null;
+  status?: 'active' | 'inactive' | 'graduated';
+  notes?: string;
+}): Promise<SchoolRosterEntry> {
+  const { data, error } = await supabase.rpc('upsert_school_roster_entry', {
+    p_id: input.id ?? null,
+    p_school_license_code: input.school_license_code ?? null,
+    p_member_type: input.member_type,
+    p_full_name: input.full_name,
+    p_identity_number: input.identity_number,
+    p_education_level: input.education_level,
+    p_classroom_code: input.classroom_code,
+    p_subject_focus: input.subject_focus,
+    p_gender: input.gender,
+    p_guardian_id: input.guardian_id || null,
+    p_status: input.status ?? 'active',
+    p_notes: input.notes ?? '',
+  });
+  if (error) throw error;
+  return data as SchoolRosterEntry;
+}
+
+export async function deleteSchoolRosterEntry(
+  id: string,
+  schoolLicenseCode?: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('delete_school_roster_entry', {
+    p_id: id,
+    p_school_license_code: schoolLicenseCode ?? null,
   });
   if (error) throw error;
 }

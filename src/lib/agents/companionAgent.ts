@@ -33,13 +33,13 @@ export function createCompanionWelcome(ctx: AgentContext): CompanionMessage {
 
   let text = '';
   if (ctx.levelId === 'paud') {
-    text = `Halo adik manis${nameGreeting}. Aku Nara, teman belajarmu. Jangan buru-buru ya... kita lihat jari tangan pelan-pelan bersama Kak Raka.`;
+    text = `Halo adik manis${nameGreeting}! Aku Kak Nara, teman belajarmu. Jangan buru-buru ya... kita kenalan dulu sebelum mulai melihat jari tangan bersama Kak Raka.`;
   } else if (ctx.levelId === 'sd') {
-    text = `Halo${nameGreeting}! Aku Nara, pendamping belajarmu untuk jenjang SD. Tarik napas pelan, lalu kita ikuti gerakan jari bersama Kak Raka langkah demi langkah.`;
+    text = `Halo${nameGreeting}! Aku Kak Nara, pendamping belajarmu untuk jenjang SD. Tarik napas pelan ya — sapa dulu, lalu klik Mulai Penjelasan saat kamu siap.`;
   } else if (ctx.levelId === 'smp' || ctx.levelId === 'sma') {
-    text = `Halo${nameGreeting}. Aku Nara, siap menemanimu melatih hitung mental ${ctx.levelName} dengan tenang. Fokus pada polanya ya, tidak perlu tergesa-gesa.`;
+    text = `Halo${nameGreeting}! Aku Kak Nara, siap menemanimu melatih hitung mental ${ctx.levelName} dengan tenang. Mulai pelan-pelan kapan pun kamu siap ya.`;
   } else {
-    text = `Selamat datang${nameGreeting}. Aku Nara, teman belajarmu di sesi Umum. Mari berlatih dengan santai, satu pola jari pada satu waktu.`;
+    text = `Selamat datang${nameGreeting}! Aku Kak Nara, teman belajarmu di sesi Umum. Mari berlatih dengan santai, satu pola jari pada satu waktu.`;
   }
 
   return {
@@ -47,7 +47,7 @@ export function createCompanionWelcome(ctx: AgentContext): CompanionMessage {
     speaker: 'nara',
     agentLabel: 'Kak Nara · AI Companion',
     text,
-    studioClip,
+    studioClip: ctx.userName ? undefined : studioClip,
     timestamp: Date.now(),
     traces: [
       {
@@ -58,7 +58,35 @@ export function createCompanionWelcome(ctx: AgentContext): CompanionMessage {
       {
         role: 'companion',
         label: 'Kak Nara',
-        summary: `Menyapa jenjang ${ctx.levelName}`,
+        summary: `Menyapa ${ctx.userName ?? `jenjang ${ctx.levelName}`}`,
+      },
+    ],
+  };
+}
+
+export function createPersonalizedIntroNarration(
+  ctx: AgentContext,
+  pace: VoicePace,
+  screen: 'home' | 'learn',
+): NaturalNarration {
+  const diag = runCurriculumAgent(ctx);
+  const name = ctx.userName?.trim() || '';
+  const salutation = name ? `Halo ${name}!` : 'Halo teman belajar!';
+  const text =
+    screen === 'home'
+      ? `${salutation} Selamat datang di Jarimatika 3D. Aku Kak Nara, pendamping belajarmu. Tarik napas pelan ya — kamu bisa memilih Mulai Belajar atau Mode Latihan kapan pun kamu siap.`
+      : `${salutation} Aku Kak Nara, teman belajarmu. Kita berada di jenjang ${ctx.levelName}. Tidak perlu terburu-buru ya — klik tombol Mulai Tutorial kapan pun kamu siap agar Kak Raka memandu jarimu langkah demi langkah.`;
+
+  return {
+    speaker: 'nara',
+    displayText: text,
+    studioClip: name ? undefined : getLevelStudioClip(ctx.levelId),
+    segments: buildProsodySegments(text, pace, diag.pace),
+    traces: [
+      {
+        role: 'companion',
+        label: 'Kak Nara',
+        summary: name ? `Sapaan hangat untuk ${name}` : `Sapaan awal jenjang ${ctx.levelName}`,
       },
     ],
   };

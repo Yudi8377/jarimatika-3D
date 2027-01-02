@@ -95,6 +95,8 @@ export function normalizeIndonesianMathSpeech(raw: string): string {
       .replace(/½\s*√(\d+)/g, 'setengah akar $1')
       .replace(/½/g, 'setengah')
       .replace(/⅓/g, 'sepertiga')
+      .replace(/∛(\d+)/g, 'akar pangkat tiga dari $1')
+      .replace(/∛/g, 'akar pangkat tiga ')
       .replace(/√(\d+)/g, 'akar kuadrat dari $1')
       .replace(/√/g, 'akar ')
       .replace(/\bsin\s+/gi, 'sinus ')

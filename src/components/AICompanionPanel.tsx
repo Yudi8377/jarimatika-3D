@@ -4,6 +4,7 @@ import { getLevelStudioClip, getMethodStudioClip, runCurriculumAgent } from '../
 import {
   askMultiAgentCompanion,
   createCompanionWelcome,
+  createPersonalizedIntroNarration,
   orchestrateStepTutorial,
 } from '../lib/agents/companionAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
@@ -29,6 +30,8 @@ interface Props {
   suppressAutoGuide?: boolean;
   /** Optional hook allowing Learn.tsx to load and animate any math question asked in chat directly on the main 3D stage. */
   onApplyAskedQuestion?: (resolved: ResolvedMathQuestion, mode: 'load' | 'play') => void;
+  /** Called immediately when the user clicks Stop/Jeda so parent tutorial/review loops stop advancing. */
+  onStopPlayback?: () => void;
 }
 
 const QUICK_PROMPTS = [
@@ -50,6 +53,7 @@ export function AICompanionPanel({
   externalAutoVoice = false,
   suppressAutoGuide = false,
   onApplyAskedQuestion,
+  onStopPlayback,
 }: Props) {
   const voiceMode = useAppStore((s) => s.voiceMode);
   const voicePace = useAppStore((s) => s.voicePace);
@@ -83,6 +87,20 @@ export function AICompanionPanel({
 
   useEffect(() => voiceDirector.subscribe(setVoiceState), []);
 
+  // Update the initial greeting bubble as soon as async profile userName resolves
+  useEffect(() => {
+    if (!context.userName) return;
+    setMessages((prev) => {
+      if (prev.length === 0) return [createCompanionWelcome(context)];
+      const first = prev[0];
+      if (first.speaker === 'nara' && first.agentLabel === 'Kak Nara · AI Companion') {
+        const refreshed = createCompanionWelcome(context);
+        return [{ ...refreshed, id: first.id, timestamp: first.timestamp }, ...prev.slice(1)];
+      }
+      return prev;
+    });
+  }, [context.userName]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Lockstep synchronized inline 3D animation + AI voice preview (used on Practice)
   const inlinePlaying = Boolean(inlineAnim?.playing);
   const inlineStepIdx = inlineAnim?.stepIdx ?? 0;
@@ -95,9 +113,10 @@ export function AICompanionPanel({
     const idx = Math.min(inlineStepIdx, steps.length - 1);
 
     const runInlineStep = async () => {
+      const startStopSeq = voiceDirector.getStopSeq();
       if (autoGuide) {
         await new Promise<void>((r) => window.setTimeout(r, 260));
-        if (cancelled) return;
+        if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
         const inlineCtx: AgentContext = {
           ...context,
           levelId: inlineResolved.levelId,
@@ -115,14 +134,14 @@ export function AICompanionPanel({
           cloudConfig,
           preferStudioClip: false,
         });
-        if (cancelled) return;
+        if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
         const afterMs = voicePace === 'slow' ? 500 : voicePace === 'normal' ? 240 : 360;
         await new Promise<void>((r) => window.setTimeout(r, afterMs));
       } else {
         const ms = voicePace === 'slow' ? 2600 : voicePace === 'normal' ? 1350 : 1950;
         await new Promise<void>((r) => window.setTimeout(r, ms));
       }
-      if (cancelled) return;
+      if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
       if (idx < steps.length - 1) {
         setInlineAnim((prev) =>
           prev && prev.playing
@@ -193,11 +212,22 @@ export function AICompanionPanel({
   }
 
   function playLevelStudio() {
+    userStoppedRef.current = false;
+    if (context.userName && voiceMode !== 'studio-only') {
+      const narration = createPersonalizedIntroNarration(context, voicePace, 'learn');
+      voiceDirector.playNarration(narration, {
+        voiceMode,
+        pace: voicePace,
+        cloudConfig,
+        preferStudioClip: false,
+      });
+      return;
+    }
     const clip = getLevelStudioClip(context.levelId);
     voiceDirector.playStudioClip(
       clip,
       'nara',
-      `Sapaan hangat Kak Nara untuk jenjang ${context.levelName}`,
+      `Sapaan hangat Kak Nara untuk${context.userName ? ` ${context.userName} di` : ''} jenjang ${context.levelName}`,
     );
   }
 
@@ -258,6 +288,7 @@ export function AICompanionPanel({
         }
       }
 
+      const stopBefore = voiceDirector.getStopSeq();
       await voiceDirector.playNarration(narration, {
         voiceMode,
         pace: voicePace,
@@ -265,7 +296,12 @@ export function AICompanionPanel({
         preferStudioClip: Boolean(narration.studioClip && voiceMode === 'studio-only'),
       });
 
-      if (resolved && askSeqRef.current === myAskId && !userStoppedRef.current) {
+      if (
+        resolved &&
+        askSeqRef.current === myAskId &&
+        !userStoppedRef.current &&
+        voiceDirector.getStopSeq() === stopBefore
+      ) {
         if (onApplyAskedQuestion) {
           onApplyAskedQuestion(resolved, 'play');
         } else {
@@ -529,6 +565,7 @@ export function AICompanionPanel({
               userStoppedRef.current = true;
               setInlineAnim((prev) => (prev ? { ...prev, playing: false } : null));
               voiceDirector.stop();
+              onStopPlayback?.();
             }}
             className="rounded-lg border border-rose-400/40 bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"
           >
@@ -575,7 +612,12 @@ export function AICompanionPanel({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    if (playing) {
+                      userStoppedRef.current = true;
+                      voiceDirector.stop();
+                      onStopPlayback?.();
+                    }
                     setInlineAnim((prev) =>
                       prev
                         ? {
@@ -587,8 +629,8 @@ export function AICompanionPanel({
                             playing: !prev.playing,
                           }
                         : null,
-                    )
-                  }
+                    );
+                  }}
                   className="rounded bg-emerald-500/25 px-2 py-0.5 font-semibold text-emerald-100 hover:bg-emerald-500/35"
                 >
                   {playing ? '⏸ Jeda' : '▶ Putar'}

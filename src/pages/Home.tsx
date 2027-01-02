@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LEVELS } from '../lib/levels';
+import { LEVELS, getLevel, getOperationValidation } from '../lib/levels';
 import { useAppStore } from '../store/useAppStore';
-import { multiplyToFingers, type Operation } from '../lib/jarimatika';
+import { multiplyToFingers, solve, type Operation } from '../lib/jarimatika';
 import { Scene3D } from '../components/Scene3D';
 import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
 import { UpgradeCheckoutModal } from '../components/UpgradeCheckoutModal';
 import { DEFAULT_PRICING_PLANS, fetchPricingPlans, type PricingPlan } from '../lib/pricing';
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
+import { createPersonalizedIntroNarration } from '../lib/agents/companionAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import { fetchProfile, useSession, type Profile } from '../lib/auth';
 import {
@@ -20,8 +21,13 @@ import {
 export function Home() {
   const { user } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileReady, setProfileReady] = useState(false);
   const setLevel = useAppStore((s) => s.setLevel);
   const setOp = useAppStore((s) => s.setOp);
+  const voiceMode = useAppStore((s) => s.voiceMode);
+  const voicePace = useAppStore((s) => s.voicePace);
+  const cloudConfig = useAppStore((s) => s.cloudConfig);
+  const autoGuide = useAppStore((s) => s.autoGuide);
   const dynamicModules = useAppStore((s) => s.dynamicModules);
   const syncDynamicModules = useAppStore((s) => s.syncDynamicModules);
   const activeLevelId = useAppStore((s) => s.levelId);
@@ -30,20 +36,38 @@ export function Home() {
   const [updaterOpen, setUpdaterOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(DEFAULT_PRICING_PLANS);
+  const homeGreetedRef = useRef(false);
 
   useEffect(() => {
     void fetchPricingPlans().then(setPricingPlans);
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setProfile(null);
+      setProfileReady(true);
+      return;
+    }
     let active = true;
-    fetchProfile(user.id).then((p) => active && setProfile(p));
+    fetchProfile(user.id).then((p) => {
+      if (!active) return;
+      setProfile(p);
+      setProfileReady(true);
+    });
     return () => {
       active = false;
     };
   }, [user]);
 
+  const userName = useMemo(() => {
+    const metaName =
+      typeof user?.user_metadata?.display_name === 'string'
+        ? user.user_metadata.display_name
+        : null;
+    return profile?.display_name?.trim() || metaName?.trim() || user?.email?.split('@')[0] || null;
+  }, [profile?.display_name, user]);
+
+  const activeLevel = useMemo(() => getLevel(activeLevelId) ?? LEVELS[1], [activeLevelId]);
   const activeRoleMeta = getRoleMeta(profile?.role ?? 'student');
   const canUpdateCurriculum = isFeatureEnabled(
     cmsFeatures,
@@ -61,6 +85,50 @@ export function Home() {
     };
   }, [syncDynamicModules]);
 
+  function buildHomeIntroNarration() {
+    const sampleOp = activeLevel.operations[0]?.id ?? 'multiplication';
+    const sampleSol = solve(sampleOp, 7, 8);
+    return createPersonalizedIntroNarration(
+      {
+        levelId: activeLevel.id,
+        levelName: activeLevel.name,
+        opId: sampleOp,
+        problem: { a: 7, b: 8 },
+        solution: sampleSol,
+        stepIndex: 0,
+        step: sampleSol.steps[0],
+        sessionScore: { correct: 0, total: 0 },
+        streakWrong: 0,
+        streakCorrect: 0,
+        progressHistory: [],
+        userName,
+      },
+      voicePace,
+      'home',
+    );
+  }
+
+  // Greet logged-in user by name once per browser session on first opening Home
+  useEffect(() => {
+    if (!profileReady || !user || !autoGuide || homeGreetedRef.current) return;
+    homeGreetedRef.current = true;
+    const key = `jrm_nara_greeted_${user.id}`;
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, '1');
+    } catch {
+      // ignore storage errors
+    }
+    const narration = buildHomeIntroNarration();
+    void voiceDirector.playNarration(narration, {
+      voiceMode,
+      pace: voicePace,
+      cloudConfig,
+      preferStudioClip: !userName && voiceMode === 'studio-only',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileReady, user]);
+
   function start(levelId: string, op: Operation) {
     setLevel(levelId);
     setOp(op);
@@ -71,15 +139,56 @@ export function Home() {
       voiceDirector.stop();
       return;
     }
-    voiceDirector.playStudioClip(
-      '/audio/nara-welcome.mp3',
-      'nara',
-      'Halo, aku Nara, teman belajarmu di Jarimatika 3D.',
-    );
+    const narration = buildHomeIntroNarration();
+    void voiceDirector.playNarration(narration, {
+      voiceMode,
+      pace: voicePace,
+      cloudConfig,
+      preferStudioClip: false,
+    });
   }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      {/* Kak Nara Personalized First-Open Greeting Card */}
+      <div className="mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-400/35 bg-gradient-to-r from-emerald-500/15 via-brand-500/10 to-cyan-500/10 px-5 py-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-2xl ring-1 ring-emerald-400/40">
+            🌿
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-extrabold text-emerald-200">
+                Halo{userName ? ` ${userName}` : ''}! Kak Nara Menyapa Dulu 👋
+              </span>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-slate-200">
+                {activeRoleMeta.label} · {activeLevel.name}
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-slate-200 sm:text-sm">
+              {voiceState.playing && voiceState.activeClause
+                ? `“${voiceState.activeClause}”`
+                : `Aku Kak Nara, teman belajarmu di Jarimatika 3D. Kita sapaan dulu dengan tenang sebelum masuk ke pelajaran atau latihan hari ini ya!`}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={playWelcomeVoice}
+            className="rounded-xl border border-emerald-400/45 bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-100 transition hover:bg-emerald-500/30"
+          >
+            {voiceState.playing ? '⏹️ Hentikan Sapaan' : '🎙️ Dengar Sapaan Kak Nara'}
+          </button>
+          <Link
+            to="/learn"
+            className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-400"
+          >
+            Mulai Belajar →
+          </Link>
+        </div>
+      </div>
+
       {/* Hero */}
       <section className="grid items-center gap-8 md:grid-cols-2">
         <div>
@@ -232,20 +341,31 @@ export function Home() {
                 </div>
                 <p className="mt-3 text-sm text-slate-300">{lvl.description}</p>
                 <div className="mt-4 flex flex-wrap gap-1.5">
-                  {allOps.map((op) => (
-                    <Link
-                      key={op.id}
-                      to="/learn"
-                      onClick={() => start(lvl.id, op.id)}
-                      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                        op.addedByAgent
-                          ? 'border border-cyan-400/30 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/30'
-                          : 'bg-white/5 text-slate-200 hover:bg-brand-500/30'
-                      }`}
-                    >
-                      {op.symbol} {op.label}
-                    </Link>
-                  ))}
+                  {allOps.map((op) => {
+                    const meta = getOperationValidation(op.id, op.templateKind);
+                    const dot =
+                      meta.tag === 'jarimatika_kanonik'
+                        ? 'bg-emerald-400'
+                        : meta.tag === 'metode_jari_teruji'
+                          ? 'bg-cyan-400'
+                          : 'bg-amber-400';
+                    return (
+                      <Link
+                        key={op.id}
+                        to="/learn"
+                        onClick={() => start(lvl.id, op.id)}
+                        title={`${meta.badge} — ${meta.reference}`}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                          op.addedByAgent
+                            ? 'border border-cyan-400/30 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/30'
+                            : 'bg-white/5 text-slate-200 hover:bg-brand-500/30'
+                        }`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+                        {op.symbol} {op.label}
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             );

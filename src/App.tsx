@@ -2,6 +2,7 @@ import { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import { NavBar } from './components/NavBar';
 import { LandingAuth } from './pages/LandingAuth';
+import { PublicWebsite } from './pages/PublicWebsite';
 import { useSession } from './lib/auth';
 import { useAppStore } from './store/useAppStore';
 
@@ -10,6 +11,7 @@ const Learn = lazy(() => import('./pages/Learn').then((m) => ({ default: m.Learn
 const Practice = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Practice })));
 const Profile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.Profile })));
 const SchoolPanel = lazy(() => import('./pages/SchoolPanel').then((m) => ({ default: m.SchoolPanel })));
+const SchoolPortal = lazy(() => import('./pages/SchoolPortal').then((m) => ({ default: m.SchoolPortal })));
 
 export default function App() {
   const { user, loading, isRecoveryMode, clearRecoveryMode } = useSession();
@@ -41,12 +43,46 @@ export default function App() {
                 </p>
               </div>
             </div>
-          ) : !isAuthenticated ? (
+          ) : isRecoveryMode ? (
             <LandingAuth
               isRecoveryMode={isRecoveryMode}
               onRecoveryDone={clearRecoveryMode}
               onOpenLegalModal={setLegalModal}
             />
+          ) : !isAuthenticated ? (
+            <Suspense
+              fallback={
+                <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-slate-400">
+                  Memuat halaman…
+                </div>
+              }
+            >
+              <Routes>
+                <Route path="/" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
+                <Route
+                  path="/auth"
+                  element={
+                    <LandingAuth
+                      isRecoveryMode={false}
+                      onRecoveryDone={clearRecoveryMode}
+                      onOpenLegalModal={setLegalModal}
+                    />
+                  }
+                />
+                <Route
+                  path="/login"
+                  element={
+                    <LandingAuth
+                      isRecoveryMode={false}
+                      onRecoveryDone={clearRecoveryMode}
+                      onOpenLegalModal={setLegalModal}
+                    />
+                  }
+                />
+                <Route path="/school-portal" element={<SchoolPortal />} />
+                <Route path="*" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
+              </Routes>
+            </Suspense>
           ) : (
             <Suspense
               fallback={
@@ -61,23 +97,31 @@ export default function App() {
                 <Route path="/practice" element={<Practice />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/school" element={<SchoolPanel />} />
+                <Route path="/school-portal" element={<SchoolPortal />} />
                 <Route path="*" element={<Home />} />
               </Routes>
             </Suspense>
           )}
         </main>
 
-        <footer className="border-t border-white/10 py-6 text-center text-xs text-slate-400">
+        <footer className="no-print border-t border-white/10 py-6 text-center text-xs text-slate-400">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4">
             <p>
-              Jarimatika 3D {latest?.version ?? 'v2.4.0'} · Aplikasi Belajar Kurikulum Merdeka
+              Jarimatika 3D {latest?.version ?? 'v2.4.0'} · Website Produk &amp; Aplikasi Belajar Kurikulum Merdeka
             </p>
             <div className="flex flex-wrap items-center gap-4">
-              {isAuthenticated && (
+              {isAuthenticated ? (
                 <Link to="/learn" className="text-brand-300 hover:underline">
                   Belajar 3D
                 </Link>
+              ) : (
+                <Link to="/auth" className="text-brand-300 hover:underline">
+                  Masuk / Daftar
+                </Link>
               )}
+              <Link to="/school-portal" className="text-cyan-300 hover:underline">
+                Portal Sekolah
+              </Link>
               <button
                 type="button"
                 onClick={() => setLegalModal('privacy')}

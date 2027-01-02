@@ -1618,13 +1618,13 @@ export function solveAngleGeometry(alpha: number, _b: number, variant = 'komplem
     },
     {
       left: isSuplemen ? OPEN_FIVE : digitToFingers(9),
-      right: isSuplemen ? OPEN_FIVE : digitToFingers(alpha % 10),
+      right: isSuplemen ? OPEN_FIVE : FIST,
       text: isSuplemen
         ? `Sudut berpelurus berjumlah 180° (kedua tangan terbuka penuh). Jika satu sudut ${alpha}°, kita hitung 180° − ${alpha}°.`
-        : `Sudut berpenyiku berjumlah 90°. Jika satu sudut ${alpha}°, kita hitung 90° − ${alpha}°.`,
+        : `Sudut berpenyiku berjumlah 90° (tangan kiri menunjukkan 90). Jika satu sudut ${alpha}°, kita hitung 90° − ${alpha}°.`,
       highlight: 'both',
       leftLabel: `${total}°`,
-      rightLabel: `−${alpha}°`,
+      rightLabel: `Target −${alpha}°`,
     },
     {
       left: handsRes.left,
@@ -1675,16 +1675,18 @@ export function solveTrigFinger(deg: number, _b: number, variant = 'sin'): Solut
   };
 
   const answer = fn === 'sin' ? sinMap[deg] : fn === 'cos' ? cosMap[deg] : tanMap[deg];
-  const choices =
+  const rawPool =
     fn === 'tan'
-      ? ['0', '⅓√3', '1', '√3', 'Tak terdefinisi'].filter((v, _, arr) => v === answer || arr.indexOf(v) < 4).slice(0, 4)
-      : ['0', '½', '½√2', '½√3', '1'].filter((v) => v === answer || v !== (answer === '0' ? '1' : '0')).slice(0, 4);
-  if (!choices.includes(answer)) {
-    choices[choices.length - 1] = answer;
-  }
+      ? ['0', '⅓√3', '1', '√3', 'Tak terdefinisi']
+      : ['0', '½', '½√2', '½√3', '1'];
+  const distractors = rawPool.filter((v) => v !== answer).slice(0, 3);
+  const choices = rawPool.filter((v) => v === answer || distractors.includes(v));
 
   const countUsed = fn === 'cos' ? info.above : info.below;
   const bentFingerName = FINGER_UNIT_NAMES[info.idx];
+  const bentFingerPhrase = bentFingerName.startsWith('jari ')
+    ? bentFingerName
+    : `jari ${bentFingerName}`;
 
   return {
     result: deg,
@@ -1703,7 +1705,7 @@ export function solveTrigFinger(deg: number, _b: number, variant = 'sin'): Solut
       {
         left: OPEN_FIVE,
         right: FIST,
-        text: `Buka semua 5 jari tangan kiri sebagai peta sudut istimewa: kelingking = 0°, jari manis = 30°, jari tengah = 45°, telunjuk = 60°, ibu jari = 90°. Mengapa kelingking 0° dan ibu jari 90°? Bayangkan tangan kiri seperti kipas sudut: kelingking terbaring datar sejajar lantai (= 0°), naik bertahap di tengah (= 45°), hingga ibu jari tegak lurus huruf L (= 90°)!`,
+        text: `Buka semua 5 jari tangan kiri sebagai peta sudut istimewa: kelingking = 0°, jari manis = 30°, jari tengah = 45°, telunjuk = 60°, hingga ibu jari = 90°. Mengapa urutannya dari kelingking 0° ke ibu jari 90°? Karena lima jari kiri membentuk kipas seperempat lingkaran dari jari paling kecil (0°) sampai ibu jari yang tegak lurus (90°)!`,
         highlight: 'left',
         leftLabel: '0°–90°',
         rightLabel: '0',
@@ -1711,7 +1713,7 @@ export function solveTrigFinger(deg: number, _b: number, variant = 'sin'): Solut
       {
         left: leftPose,
         right: FIST,
-        text: `Tekuk ${bentFingerName} di tangan kiri (mewakili sudut ${deg}°). Mengapa jari ${bentFingerName} ditekuk? Untuk memisahkan secara nyata jari di bawahnya (Sinus) dan jari di atasnya (Kosinus).`,
+        text: `Tekuk ${bentFingerPhrase} di tangan kiri (mewakili sudut ${deg}°). Mengapa ${bentFingerPhrase} ditekuk? Untuk memisahkan secara nyata jumlah jari di bawahnya (arah kelingking untuk Sinus) dan jari di atasnya (arah ibu jari untuk Kosinus).`,
         highlight: 'left',
         leftLabel: `${deg}°`,
         rightLabel: '0',
@@ -1812,7 +1814,8 @@ export function solveCalculusDerivative(a: number, n: number): Solution {
   const newPow = n - 1;
   const origTerm = formatTerm(a, n, false);
   const answer = formatTerm(newCoeff, newPow, false);
-  const powLbl = (p: number) => (p === 1 ? 'x' : `x${toSuperscript(p)}`);
+  const powLbl = (p: number) =>
+    p === 0 ? 'Konstanta' : p === 1 ? 'x' : `x${toSuperscript(p)}`;
   const choices = Array.from(
     new Set([
       answer,
@@ -2047,30 +2050,108 @@ export function solveDynamicTemplate(
         ]);
       }
 
-      // General / Nikhilam near 100 (e.g. 98×97) or 26–30
+      // Same half-decade upper class [10m-4 .. 10m], e.g. 26–30, 36–40, 46–50, ..., 96–100
+      const classLowX = Math.floor((x - 1) / 5) * 5 + 1;
+      const classLowY = Math.floor((y - 1) / 5) * 5 + 1;
+      if (classLowX === classLowY) {
+        const classHigh = classLowX + 4;
+        const isUpperHalf = classLowX % 10 === 6; // 26..30, 36..40, ..., 96..100
+        if (isUpperHalf) {
+          const m = classHigh / 10; // e.g. 3 for 26..30, 10 for 96..100
+          const basis = 100 * m * (m - 1); // 600, 1200, 2000, ..., 9000
+          const t1 = x - (classLowX - 1); // folded 1..5
+          const t2 = y - (classLowY - 1);
+          const s1 = classHigh - x; // standing 4..0
+          const s2 = classHigh - y;
+          const mult = 10 * m; // 30, 40, ..., 100
+          return wrapNum(product, [
+            {
+              left: OPEN_FIVE,
+              right: OPEN_FIVE,
+              text: `Jarimatika Kelas ${classLowX}–${classHigh} untuk ${x} × ${y}: buka 5 jari kedua tangan dan simpan basis ${basis}.`,
+              highlight: 'both',
+              leftLabel: `Basis ${basis}`,
+              rightLabel: `Patokan ${classLowX - 1}`,
+            },
+            {
+              left: foldFromPinky(t1),
+              right: foldFromPinky(t2),
+              text: `Lipat dari kelingking: T₁ = ${t1} (${x}−${classLowX - 1}) di kiri & T₂ = ${t2} (${y}−${classLowY - 1}) di kanan. Tersisa berdiri S₁ = ${s1} dan S₂ = ${s2}.`,
+              highlight: 'both',
+              leftLabel: `Lipat ${t1} / Berdiri ${s1}`,
+              rightLabel: `Lipat ${t2} / Berdiri ${s2}`,
+            },
+            {
+              left: finalHands.left,
+              right: finalHands.right,
+              text: `Hitung eksak: ${basis} + ${mult}×(${t1}+${t2}) + (${s1}×${s2}) = ${basis} + ${mult * (t1 + t2)} + ${s1 * s2} = ${product}!`,
+              highlight: 'both',
+              leftLabel: String(Math.floor(product / 100) * 100),
+              rightLabel: String(product % 100).padStart(2, '0'),
+            },
+          ]);
+        } else {
+          // Lower half-decade [10k+1 .. 10k+5], e.g. 31..35, 41..45, ..., 91..95
+          const k = (classLowX - 1) / 10; // 3 for 31..35, 9 for 91..95
+          const basis = 100 * k * k; // 900, 1600, ..., 8100
+          const t1 = x - (classLowX - 1); // 1..5
+          const t2 = y - (classLowY - 1);
+          const mult = 10 * k; // 30, 40, ..., 90
+          return wrapNum(product, [
+            {
+              left: FIST,
+              right: FIST,
+              text: `Jarimatika Kelas ${classLowX}–${classHigh} untuk ${x} × ${y}: simpan basis ${basis} di ingatan.`,
+              highlight: 'both',
+              leftLabel: `Basis ${basis}`,
+              rightLabel: `Patokan ${classLowX - 1}`,
+            },
+            {
+              left: digitToFingers(t1),
+              right: digitToFingers(t2),
+              text: `Tampilkan selisih atas patokan ${classLowX - 1}: T₁ = ${t1} di kiri & T₂ = ${t2} di kanan. Tambahan = ${mult}×(${t1}+${t2}) = ${mult * (t1 + t2)}.`,
+              highlight: 'both',
+              leftLabel: `T₁=${t1}`,
+              rightLabel: `T₂=${t2}`,
+            },
+            {
+              left: finalHands.left,
+              right: finalHands.right,
+              text: `Gabungkan eksak: ${basis} + ${mult * (t1 + t2)} + (${t1}×${t2}) = ${product}!`,
+              highlight: 'both',
+              leftLabel: String(Math.floor(product / 100) * 100),
+              rightLabel: String(product % 100).padStart(2, '0'),
+            },
+          ]);
+        }
+      }
+
+      // General / Nikhilam near 100 (e.g. 98×97) or distributive split for cross-group pairs
       const d1 = Math.abs(100 - x);
       const d2 = Math.abs(100 - y);
       const useNikhilam = x >= 85 && y >= 85;
+      const yTens = Math.floor(y / 10) * 10;
+      const yUnits = y % 10;
       return wrapNum(product, [
         {
           left: FIST,
           right: FIST,
           text: useNikhilam
             ? `Nikhilam Basis 100 untuk ${x} × ${y}: simpan selisih tiap bilangan dari 100.`
-            : `Perkalian Jarimatika Lanjut ${x} × ${y}: siapkan kedua tangan untuk membentuk selisih basis.`,
+            : `Perkalian Lintas Kelompok ${x} × ${y}: pecah ${y} menjadi (${yTens} + ${yUnits}) agar mudah dihitung bertahap.`,
           highlight: 'both',
           leftLabel: useNikhilam ? 'Basis 100' : String(x),
-          rightLabel: useNikhilam ? 'Selisih' : String(y),
+          rightLabel: useNikhilam ? 'Selisih' : `${yTens}+${yUnits}`,
         },
         {
-          left: digitToFingers(Math.min(9, useNikhilam ? d1 : x % 10)),
-          right: digitToFingers(Math.min(9, useNikhilam ? d2 : y % 10)),
+          left: digitToFingers(Math.min(9, useNikhilam ? d1 : Math.floor(x / 10))),
+          right: digitToFingers(Math.min(9, useNikhilam ? d2 : yUnits)),
           text: useNikhilam
             ? `Tampilkan selisih ${d1} di kiri (100−${x}) dan ${d2} di kanan (100−${y}). Bagian depan = ${x} − ${d2} = ${x - d2} (ratusan); belakang = ${d1} × ${d2} = ${d1 * d2}.`
-            : `Hitung puluhan basis dan kalikan selisih satuannya (${x % 10} dan ${y % 10}).`,
+            : `Hitung distributif: (${x} × ${yTens} = ${x * yTens}) + (${x} × ${yUnits} = ${x * yUnits}) = ${product}.`,
           highlight: 'both',
-          leftLabel: useNikhilam ? `d₁=${d1}` : String(x),
-          rightLabel: useNikhilam ? `d₂=${d2}` : String(y),
+          leftLabel: useNikhilam ? `d₁=${d1}` : `${x}×${yTens}`,
+          rightLabel: useNikhilam ? `d₂=${d2}` : `${x}×${yUnits}`,
         },
         {
           left: finalHands.left,

@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
-import { LEVELS, getLevel, getOperation, generateProblem, type OperationDef } from '../lib/levels';
+import {
+  LEVELS,
+  getLevel,
+  getOperation,
+  getOperationValidation,
+  generateProblem,
+  type OperationDef,
+} from '../lib/levels';
 import {
   solve,
   formatProblem,
@@ -15,7 +22,10 @@ import { StepPanel } from '../components/StepPanel';
 import { AICompanionPanel } from '../components/AICompanionPanel';
 import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
 import { useSession, fetchProgress, fetchProfile, type ProgressRow } from '../lib/auth';
-import { orchestrateStepTutorial } from '../lib/agents/companionAgent';
+import {
+  createPersonalizedIntroNarration,
+  orchestrateStepTutorial,
+} from '../lib/agents/companionAgent';
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import type { ResolvedMathQuestion } from '../lib/agents/mathQuestionParser';
@@ -634,7 +644,9 @@ export function Learn() {
   );
   const [customAsked, setCustomAsked] = useState<ResolvedMathQuestion | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [introPhase, setIntroPhase] = useState<'greeting' | 'ready' | 'lesson'>('greeting');
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [playbackNonce, setPlaybackNonce] = useState(0);
   const [showGuide, setShowGuide] = useState(true);
   const [customCountStr, setCustomCountStr] = useState('25');
@@ -646,6 +658,7 @@ export function Learn() {
     () => defaultSandboxPose(validOp).right,
   );
   const suppressCleanupStopRef = useRef(false);
+  const hasPlayedEntryGreetingRef = useRef(false);
 
   useEffect(() => voiceDirector.subscribe(setVoiceState), []);
 
@@ -657,11 +670,21 @@ export function Learn() {
     if (!user) {
       setProgressHistory([]);
       setUserName(null);
+      setProfileLoaded(true);
       return;
     }
     let active = true;
+    const metaName =
+      typeof user.user_metadata?.display_name === 'string'
+        ? user.user_metadata.display_name
+        : null;
+    if (metaName) setUserName(metaName);
     fetchProgress(user.id).then((rows) => active && setProgressHistory(rows));
-    fetchProfile(user.id).then((p) => active && setUserName(p?.display_name ?? null));
+    fetchProfile(user.id).then((p) => {
+      if (!active) return;
+      setUserName(p?.display_name ?? metaName ?? user.email?.split('@')[0] ?? null);
+      setProfileLoaded(true);
+    });
     return () => {
       active = false;
     };
@@ -714,16 +737,46 @@ export function Learn() {
     [level.id, level.name, validOp, problem, opDef?.templateKind, solution, safeIdx, step, progressHistory, userName, knowledgeBase],
   );
 
+  // On initial entry to /learn, Kak Nara greets the user by name first instead of abruptly starting lesson audio
+  useEffect(() => {
+    if (!profileLoaded || hasPlayedEntryGreetingRef.current || isPlaying) return;
+    hasPlayedEntryGreetingRef.current = true;
+    let cancelled = false;
+    const startStopSeq = voiceDirector.getStopSeq();
+
+    const greetFirst = async () => {
+      if (autoGuide) {
+        const narration = createPersonalizedIntroNarration(agentContext, voicePace, 'learn');
+        await voiceDirector.playNarration(narration, {
+          voiceMode,
+          pace: voicePace,
+          cloudConfig,
+          preferStudioClip: !userName && voiceMode === 'studio-only',
+        });
+      }
+      if (!cancelled && voiceDirector.getStopSeq() === startStopSeq) {
+        setIntroPhase((prev) => (prev === 'greeting' ? 'ready' : prev));
+      }
+    };
+
+    void greetFirst();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileLoaded]);
+
   // Lockstep synchronized auto-play: 3D hand curls settle FIRST (~260ms), THEN Kak Raka speaks that pose
   useEffect(() => {
     if (!isPlaying || sandboxMode) return;
     let cancelled = false;
+    const startStopSeq = voiceDirector.getStopSeq();
 
     const runStep = async () => {
       if (autoGuide) {
         // Allow Hand3D mesh curl lerp (dt * 9.0) to arrive at the new pose before voice starts
         await new Promise<void>((r) => window.setTimeout(r, 260));
-        if (cancelled) return;
+        if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
         const narration = orchestrateStepTutorial(agentContext, voicePace);
         await voiceDirector.playNarration(narration, {
           voiceMode,
@@ -731,7 +784,7 @@ export function Learn() {
           cloudConfig,
           preferStudioClip: false,
         });
-        if (cancelled) return;
+        if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
         const afterVoiceMs = voicePace === 'slow' ? 550 : voicePace === 'normal' ? 250 : 380;
         await new Promise<void>((r) => window.setTimeout(r, afterVoiceMs));
       } else {
@@ -740,7 +793,7 @@ export function Learn() {
         await new Promise<void>((r) => window.setTimeout(r, delayMs));
       }
 
-      if (cancelled) return;
+      if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
       if (safeIdx < solution.steps.length - 1) {
         setStepIndex((i) => Math.min(solution.steps.length - 1, i + 1));
       } else {
@@ -768,6 +821,7 @@ export function Learn() {
     setSandboxLeft(pose.left);
     setSandboxRight(pose.right);
     setStepIndex(0);
+    setIntroPhase('lesson');
     setIsPlaying(true);
     setPlaybackNonce((n) => n + 1);
     setProblem(nextProblem);
@@ -789,6 +843,7 @@ export function Learn() {
     setOp(resolved.opId);
     setProblem(resolved.problem);
     setStepIndex(0);
+    setIntroPhase('lesson');
     setIsPlaying(mode === 'play');
     if (mode === 'play') {
       setPlaybackNonce((n) => n + 1);
@@ -841,6 +896,7 @@ export function Learn() {
     const bounded = Math.max(0, Math.min(solution.steps.length - 1, idx));
     if (isPlaying && autoGuide) suppressCleanupStopRef.current = true;
     setSandboxMode(false);
+    setIntroPhase('lesson');
     setIsPlaying(false);
     setStepIndex(bounded);
     if (autoGuide) {
@@ -863,6 +919,7 @@ export function Learn() {
     ) {
       setProblem({ a: 10, b: 0 });
     }
+    setIntroPhase('lesson');
     setStepIndex(0);
     setIsPlaying(true);
     setPlaybackNonce((n) => n + 1);
@@ -872,6 +929,7 @@ export function Learn() {
     if (sandboxMode) {
       setSandboxMode(false);
       setStepIndex(0);
+      setIntroPhase('lesson');
       setIsPlaying(true);
       setPlaybackNonce((n) => n + 1);
       return;
@@ -884,6 +942,7 @@ export function Learn() {
     if (isLast) {
       setStepIndex(0);
     }
+    setIntroPhase('lesson');
     setIsPlaying(true);
     setPlaybackNonce((n) => n + 1);
   }
@@ -1017,6 +1076,59 @@ export function Learn() {
 
       {opDef && (
         <div className="mb-4 space-y-2">
+          {(() => {
+            const valMeta = getOperationValidation(validOp, opDef.templateKind);
+            const badgeTone =
+              valMeta.tag === 'jarimatika_kanonik'
+                ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                : valMeta.tag === 'metode_jari_teruji'
+                  ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200'
+                  : 'border-amber-400/40 bg-amber-500/15 text-amber-200';
+            return (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[11px]">
+                <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${badgeTone}`}>
+                  {valMeta.badge}
+                </span>
+                <span className="font-medium text-slate-300">{valMeta.reference}:</span>
+                <span className="text-slate-400">{valMeta.note}</span>
+              </div>
+            );
+          })()}
+
+          {introPhase !== 'lesson' && !isPlaying && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 text-xs">
+              <div>
+                <p className="font-bold text-emerald-200">
+                  👋 Halo{userName ? ` ${userName}` : ''}! Kak Nara menyapamu dulu sebelum pelajaran dimulai
+                </p>
+                <p className="mt-0.5 text-slate-200/90">
+                  Tarik napas pelan ya — klik tombol di samping jika kamu siap masuk ke penjelasan 3D Kak Raka untuk materi <b>{opDef.label}</b>.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    voiceDirector.playNarration(
+                      createPersonalizedIntroNarration(agentContext, voicePace, 'learn'),
+                      { voiceMode, pace: voicePace, cloudConfig, preferStudioClip: false },
+                    );
+                  }}
+                  className="rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-100 hover:bg-emerald-500/30"
+                >
+                  🎙️ Dengar Sapaan Nara
+                </button>
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  className="rounded-lg bg-emerald-500 px-3.5 py-1.5 font-bold text-slate-950 transition hover:bg-emerald-400"
+                >
+                  ▶ Mulai Penjelasan Pelajaran
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400">
             <p>
               <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-200">
@@ -1683,6 +1795,10 @@ export function Learn() {
                 externalAutoVoice={!sandboxMode}
                 suppressAutoGuide={sandboxMode}
                 onApplyAskedQuestion={handleApplyAskedQuestion}
+                onStopPlayback={() => {
+                  setIsPlaying(false);
+                  setIntroPhase('ready');
+                }}
               />
             ) : (
               <StepPanel

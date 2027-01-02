@@ -91,6 +91,17 @@ export const DEFAULT_CMS_MENUS: CMSMenu[] = [
     sort_order: 5,
     is_active: true,
   },
+  {
+    id: 'menu-school-portal',
+    slug: 'school-portal',
+    label: 'Portal Sekolah',
+    path: '/school-portal',
+    icon: '📑',
+    allowed_roles: ['teacher', 'school_admin', 'enterprise_admin'],
+    allowed_levels: ['paud', 'sd', 'smp', 'sma', 'umum'],
+    sort_order: 6,
+    is_active: true,
+  },
 ];
 
 export const DEFAULT_CMS_FEATURES: CMSFeatureFlag[] = [
