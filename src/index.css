@@ -196,4 +196,12 @@ body {
     border: 1px solid #94a3b8 !important;
     padding: 6px 8px !important;
   }
+  .print-page-break {
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  .print-no-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }

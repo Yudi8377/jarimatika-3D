@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './lib/supabaseClient';
 import {
   fetchProfile,
@@ -22,7 +22,9 @@ import {
 import { Scene3D } from './components/Scene3D';
 import { StepPanel } from './components/StepPanel';
 import { solve, type Operation } from './lib/jarimatika';
-import { voiceDirector } from './lib/agents/voiceDirector';
+import { voiceDirector, type VoicePlaybackState } from './lib/agents/voiceDirector';
+import { orchestrateStepTutorial } from './lib/agents/companionAgent';
+import type { AgentContext, VoicePace } from './lib/agents/types';
 import { useAppStore } from './store/useAppStore';
 import { PixarMenuIcon } from './components/PixarMenuIcon';
 
@@ -68,10 +70,17 @@ export default function SchoolApp() {
   const [simA, setSimA] = useState(7);
   const [simB, setSimB] = useState(8);
   const [autoPlaying, setAutoPlaying] = useState(false);
+  const [autoVoiceGuide, setAutoVoiceGuide] = useState(true);
+  const [playbackNonce, setPlaybackNonce] = useState(0);
+  const [voiceState, setVoiceState] = useState<VoicePlaybackState>(() => voiceDirector.getState());
+  const suppressCleanupStopRef = useRef(false);
 
   const voiceMode = useAppStore((s) => s.voiceMode);
   const voicePace = useAppStore((s) => s.voicePace);
+  const setVoicePace = useAppStore((s) => s.setVoicePace);
   const cloudConfig = useAppStore((s) => s.cloudConfig);
+
+  useEffect(() => voiceDirector.subscribe(setVoiceState), []);
 
   const publicWebsiteUrl = resolvePublicWebsiteHref();
 
@@ -144,17 +153,107 @@ export default function SchoolApp() {
     );
   }, [selectedStudioUnit, simA, simB]);
 
+  const safeStepIdx = Math.min(stepIdx, Math.max(0, studioSolution.steps.length - 1));
+
+  const studioAgentContext: AgentContext = useMemo(() => {
+    const opId = (selectedStudioUnit?.operationId as Operation) || 'multiplication';
+    const lvlId = selectedStudioUnit?.educationLevel || 'sd';
+    const lvlName = selectedStudioUnit
+      ? `${selectedStudioUnit.educationLevel.toUpperCase()} · ${selectedStudioUnit.faseLabel}`
+      : 'SD';
+    return {
+      levelId: lvlId,
+      levelName: lvlName,
+      opId,
+      problem: {
+        a: simA,
+        b: simB,
+        variant: selectedStudioUnit?.problemVariant,
+        templateKind: selectedStudioUnit?.templateKind,
+      },
+      solution: studioSolution,
+      stepIndex: safeStepIdx,
+      step: studioSolution.steps[safeStepIdx] ?? studioSolution.steps[0],
+      sessionScore: { correct: 0, total: 0 },
+      streakWrong: 0,
+      streakCorrect: 0,
+      progressHistory: [],
+      userName: profile?.display_name || null,
+    };
+  }, [selectedStudioUnit, simA, simB, studioSolution, safeStepIdx, profile?.display_name]);
+
+  // Lockstep synchronized auto-play for Studio Mengajar 3D:
+  // 1) Settle 3D Hand pose lerp (~280ms) -> 2) Kak Raka narrates current pose -> 3) Breath pause -> 4) Advance step
   useEffect(() => {
-    if (!autoPlaying) return;
-    if (stepIdx >= studioSolution.steps.length - 1) {
-      setAutoPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setStepIdx((prev) => Math.min(studioSolution.steps.length - 1, prev + 1));
-    }, 2200);
-    return () => window.clearTimeout(timer);
-  }, [autoPlaying, stepIdx, studioSolution.steps.length]);
+    if (!autoPlaying || portalMode !== 'studio') return;
+    let cancelled = false;
+    const startStopSeq = voiceDirector.getStopSeq();
+
+    const runStep = async () => {
+      if (autoVoiceGuide) {
+        await new Promise<void>((r) => window.setTimeout(r, 280));
+        if (cancelled || voiceDirector.getStopSeq() !== startStopSeq) return;
+        const narration = orchestrateStepTutorial(studioAgentContext, voicePace);
+        await voiceDirector.playNarration(narration, {
+          voiceMode,
+          pace: voicePace,
+          cloudConfig,
+          preferStudioClip: false,
+        });
+        if (cancelled) return;
+        if (voiceDirector.getStopSeq() !== startStopSeq) {
+          setAutoPlaying(false);
+          return;
+        }
+        const afterVoiceMs = voicePace === 'slow' ? 550 : voicePace === 'normal' ? 250 : 380;
+        await new Promise<void>((r) => window.setTimeout(r, afterVoiceMs));
+      } else {
+        const paceBase = voicePace === 'slow' ? 2800 : voicePace === 'normal' ? 1400 : 2100;
+        const delayMs =
+          safeStepIdx === 0
+            ? paceBase + 250
+            : studioAgentContext.opId === 'counting'
+              ? paceBase - 250
+              : paceBase;
+        await new Promise<void>((r) => window.setTimeout(r, delayMs));
+      }
+
+      if (cancelled) return;
+      if (voiceDirector.getStopSeq() !== startStopSeq) {
+        setAutoPlaying(false);
+        return;
+      }
+      if (safeStepIdx < studioSolution.steps.length - 1) {
+        setStepIdx((prev) => Math.min(studioSolution.steps.length - 1, prev + 1));
+      } else {
+        setAutoPlaying(false);
+      }
+    };
+
+    void runStep();
+    return () => {
+      cancelled = true;
+      if (suppressCleanupStopRef.current) {
+        suppressCleanupStopRef.current = false;
+      } else {
+        voiceDirector.stop();
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    autoPlaying,
+    portalMode,
+    safeStepIdx,
+    autoVoiceGuide,
+    studioSolution.steps.length,
+    simA,
+    simB,
+    selectedStudioUnit?.unitCode,
+    playbackNonce,
+    voiceMode,
+    voicePace,
+    cloudConfig,
+  ]);
 
   function launchUnitSimulation(unit: ResolvedCurriculumUnit) {
     voiceDirector.stop();
@@ -164,6 +263,32 @@ export default function SchoolApp() {
     setStepIdx(0);
     setAutoPlaying(false);
     setPortalMode('studio');
+  }
+
+  function handleToggleStudioAutoPlay() {
+    if (autoPlaying) {
+      voiceDirector.stop();
+      setAutoPlaying(false);
+      return;
+    }
+    voiceDirector.stop();
+    if (safeStepIdx >= studioSolution.steps.length - 1) {
+      setStepIdx(0);
+    }
+    setAutoPlaying(true);
+    setPlaybackNonce((n) => n + 1);
+  }
+
+  function handleSpeakStudioCurrentStep() {
+    setAutoPlaying(false);
+    voiceDirector.stop();
+    const narration = orchestrateStepTutorial(studioAgentContext, voicePace);
+    void voiceDirector.playNarration(narration, {
+      voiceMode,
+      pace: voicePace,
+      cloudConfig,
+      preferStudioClip: false,
+    });
   }
 
   async function handleSchoolLogin(e: React.FormEvent) {
@@ -319,11 +444,30 @@ export default function SchoolApp() {
               <p className="font-bold uppercase tracking-wider text-[#ffa500]">
                 Modul Tersedia untuk Sekolah Berlangganan:
               </p>
-              <p>🏛️ Pengaturan Kop Surat, Logo, NPSN, Kepala Sekolah &amp; KKM</p>
-              <p>🗺️ Kurikulum Terstruktur per Jenjang (PAUD, SD, SMP, SMA) &amp; Alur Belajar</p>
-              <p>🗂️ Master Data Guru, Siswa, Wali Murid &amp; Kode Undangan Kelas</p>
-              <p>📊 Analitik Ketuntasan &amp; Cetak Laporan Resmi A4 Berkepala Surat</p>
-              <p>🖐️ Studio Simulasi Mengajar 3D di Ruang Kelas</p>
+              <p className="flex items-center gap-2">
+                <PixarMenuIcon name="home" size={18} />
+                <span>Pengaturan Kop Surat, Logo, NPSN, Kepala Sekolah &amp; KKM</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <PixarMenuIcon name="program" size={18} />
+                <span>
+                  Kurikulum Auto Generator: Jadwal, Kelompok, RKH Harian &amp; Rapor Otomatis
+                </span>
+              </p>
+              <p className="flex items-center gap-2">
+                <PixarMenuIcon name="dashboard" size={18} />
+                <span>Master Data Guru, Siswa, Wali Murid &amp; Kode Undangan Kelas</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <PixarMenuIcon name="progress" size={18} />
+                <span>
+                  Rapor Perkembangan A4 Otomatis &amp; Kirim via WhatsApp / SMS ke Orang Tua
+                </span>
+              </p>
+              <p className="flex items-center gap-2">
+                <PixarMenuIcon name="demo3d" size={18} />
+                <span>Studio Mengajar 3D Sinkron Suara Kak Raka &amp; Pose Tangan</span>
+              </p>
             </div>
           </div>
 
@@ -756,79 +900,168 @@ export default function SchoolApp() {
             <div className="grid gap-5 lg:grid-cols-12">
               <div className="space-y-3 lg:col-span-7">
                 <div className="glass overflow-hidden rounded-3xl p-2">
-                  <div className="h-[420px] w-full">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-[11px]">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-bold ${
+                        autoPlaying || voiceState.playing
+                          ? 'bg-emerald-500/20 text-emerald-200'
+                          : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          autoPlaying || voiceState.playing
+                            ? 'animate-pulse bg-emerald-400'
+                            : 'bg-slate-400'
+                        }`}
+                      />
+                      {autoPlaying
+                        ? `Sinkron 3D & Suara Kak Raka · Langkah ${safeStepIdx + 1}/${studioSolution.steps.length}`
+                        : voiceState.playing
+                          ? `Kak Raka Menjelaskan Pose Langkah ${safeStepIdx + 1}`
+                          : `Siap Peraga · Langkah ${safeStepIdx + 1}/${studioSolution.steps.length}`}
+                    </span>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAutoVoiceGuide((v) => !v)}
+                        className={`rounded-lg border px-2.5 py-1 font-semibold transition ${
+                          autoVoiceGuide
+                            ? 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200'
+                            : 'border-white/15 bg-white/5 text-slate-400'
+                        }`}
+                      >
+                        {autoVoiceGuide ? '🔊 Suara Otomatis: AKTIF' : '🔇 Suara Otomatis: MATI'}
+                      </button>
+                      <select
+                        value={voicePace}
+                        onChange={(e) => setVoicePace(e.target.value as VoicePace)}
+                        className="rounded-lg border border-white/15 bg-slate-900 px-2 py-1 text-[11px] text-white"
+                      >
+                        <option value="slow">Tempo Pelan (PAUD/TK)</option>
+                        <option value="calm">Tempo Kalem (Standar)</option>
+                        <option value="normal">Tempo Normal</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="h-[400px] w-full">
                     <Scene3D
-                      left={studioSolution.steps[stepIdx]?.left ?? [false, false, false, false, false]}
+                      left={studioSolution.steps[safeStepIdx]?.left ?? [false, false, false, false, false]}
                       right={
-                        studioSolution.steps[stepIdx]?.right ?? [false, false, false, false, false]
+                        studioSolution.steps[safeStepIdx]?.right ?? [false, false, false, false, false]
                       }
-                      leftLabel={studioSolution.steps[stepIdx]?.leftLabel ?? ''}
-                      rightLabel={studioSolution.steps[stepIdx]?.rightLabel ?? ''}
+                      leftLabel={studioSolution.steps[safeStepIdx]?.leftLabel ?? ''}
+                      rightLabel={studioSolution.steps[safeStepIdx]?.rightLabel ?? ''}
                       leftHighlight={
-                        studioSolution.steps[stepIdx]?.highlight === 'left' ||
-                        studioSolution.steps[stepIdx]?.highlight === 'both'
+                        studioSolution.steps[safeStepIdx]?.highlight === 'left' ||
+                        studioSolution.steps[safeStepIdx]?.highlight === 'both'
                       }
                       rightHighlight={
-                        studioSolution.steps[stepIdx]?.highlight === 'right' ||
-                        studioSolution.steps[stepIdx]?.highlight === 'both'
+                        studioSolution.steps[safeStepIdx]?.highlight === 'right' ||
+                        studioSolution.steps[safeStepIdx]?.highlight === 'both'
                       }
                     />
                   </div>
+
+                  {voiceState.activeClause && (
+                    <div className="border-t border-cyan-400/20 bg-slate-900/90 px-4 py-2 text-center text-xs font-medium text-cyan-100">
+                      🎙️ <b className="text-cyan-300">Kak Raka:</b> &ldquo;{voiceState.activeClause}&rdquo;
+                    </div>
+                  )}
                 </div>
 
-                <div className="glass flex flex-wrap items-center gap-3 rounded-2xl p-4 text-xs">
-                  <label className="flex items-center gap-2 text-slate-300">
-                    Nilai A:
-                    <input
-                      type="number"
-                      value={simA}
-                      onChange={(e) => {
-                        setSimA(Number(e.target.value));
-                        setStepIdx(0);
+                <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-xs">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-2 text-slate-300">
+                      Nilai A:
+                      <input
+                        type="number"
+                        value={simA}
+                        onChange={(e) => {
+                          voiceDirector.stop();
+                          setAutoPlaying(false);
+                          setSimA(Number(e.target.value));
+                          setStepIdx(0);
+                        }}
+                        className="w-20 rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1 text-white"
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 text-slate-300">
+                      Nilai B:
+                      <input
+                        type="number"
+                        value={simB}
+                        onChange={(e) => {
+                          voiceDirector.stop();
+                          setAutoPlaying(false);
+                          setSimB(Number(e.target.value));
+                          setStepIdx(0);
+                        }}
+                        className="w-20 rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1 text-white"
+                      />
+                    </label>
+                    {selectedStudioUnit && (
+                      <span className="rounded-lg bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200">
+                        {selectedStudioUnit.validation.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safeStepIdx <= 0}
+                      onClick={() => {
+                        voiceDirector.stop();
+                        setStepIdx((i) => Math.max(0, i - 1));
                       }}
-                      className="w-20 rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1 text-white"
-                    />
-                  </label>
-                  <label className="flex items-center gap-2 text-slate-300">
-                    Nilai B:
-                    <input
-                      type="number"
-                      value={simB}
-                      onChange={(e) => {
-                        setSimB(Number(e.target.value));
-                        setStepIdx(0);
+                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-40"
+                    >
+                      ← Sebelumnya
+                    </button>
+                    <button
+                      type="button"
+                      disabled={safeStepIdx >= studioSolution.steps.length - 1}
+                      onClick={() => {
+                        voiceDirector.stop();
+                        setStepIdx((i) => Math.min(studioSolution.steps.length - 1, i + 1));
                       }}
-                      className="w-20 rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1 text-white"
-                    />
-                  </label>
-                  {selectedStudioUnit && (
-                    <span className="rounded-lg bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200">
-                      {selectedStudioUnit.validation.badge}
-                    </span>
-                  )}
+                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-40"
+                    >
+                      Berikutnya →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        voiceDirector.stop();
+                        setStepIdx(0);
+                        setAutoPlaying(true);
+                        setPlaybackNonce((n) => n + 1);
+                      }}
+                      className="rounded-lg bg-emerald-500 px-3 py-1 font-extrabold text-slate-950 hover:bg-emerald-400"
+                    >
+                      ↺ Putar Sinkron dari Awal
+                    </button>
+                  </div>
                 </div>
               </div>
 
               <div className="lg:col-span-5">
                 <StepPanel
                   steps={studioSolution.steps}
-                  current={stepIdx}
+                  current={safeStepIdx}
                   onSelect={(i) => {
                     voiceDirector.stop();
                     setStepIdx(i);
-                  }}
-                  isAutoPlaying={autoPlaying}
-                  onToggleAutoPlay={() => setAutoPlaying((v) => !v)}
-                  onSpeakCurrent={() => {
-                    const txt = studioSolution.steps[stepIdx]?.text;
-                    if (txt) {
-                      voiceDirector.speakPlain(txt, 'nara', {
-                        voiceMode,
-                        pace: voicePace,
-                        cloudConfig,
-                      });
+                    if (autoPlaying) {
+                      setPlaybackNonce((n) => n + 1);
                     }
                   }}
+                  isAutoPlaying={autoPlaying}
+                  onToggleAutoPlay={handleToggleStudioAutoPlay}
+                  onSpeakCurrent={handleSpeakStudioCurrentStep}
                 />
               </div>
             </div>
