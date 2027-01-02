@@ -256,7 +256,14 @@ export function Scene3D({
       </div>
 
       {interactive && (
-        <div className="pointer-events-none absolute inset-x-0 top-2.5 flex justify-center">
+        <div
+          className={`pointer-events-none absolute inset-x-0 flex justify-center ${
+            leftLabel !== undefined && leftLabel !== '' ||
+            (rightLabel !== undefined && rightLabel !== '')
+              ? 'top-10'
+              : 'top-2.5'
+          }`}
+        >
           <span className="rounded-full border border-cyan-400/40 bg-slate-900/80 px-3 py-0.5 text-[10px] font-semibold text-cyan-200 backdrop-blur sm:text-[11px]">
             👆 Klik langsung jari 3D untuk menekuk / membuka
           </span>

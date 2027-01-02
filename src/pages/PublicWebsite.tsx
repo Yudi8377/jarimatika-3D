@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Scene3D } from '../components/Scene3D';
 import { useSession } from '../lib/auth';
 import { supabase } from '../lib/supabaseClient';
-import { getHandLabels, solve } from '../lib/jarimatika';
 import { DEFAULT_PRICING_PLANS, fetchPricingPlans, type PricingPlan } from '../lib/pricing';
 import {
   DEFAULT_WEBSITE_SECTIONS,
@@ -13,6 +11,8 @@ import {
 } from '../lib/websiteCms';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import { PublicLiveHostWidget } from '../components/PublicLiveHostWidget';
+import { PixarMenuIcon, type PixarIconName } from '../components/PixarMenuIcon';
+import { PublicInteractiveDemo3D } from '../components/PublicInteractiveDemo3D';
 
 interface Props {
   onOpenLegalModal?: (tab: 'privacy' | 'terms' | 'license') => void;
@@ -247,21 +247,6 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
     };
   }, []);
 
-  // Single 3D Jarimatika Showcase Demo: Perkalian 7 × 8 = 56
-  const singleDemoSolution = useMemo(() => solve('multiplication', 7, 8), []);
-  const singleDemoStep = singleDemoSolution.steps[singleDemoSolution.steps.length - 1];
-  const singleDemoLabels = useMemo(
-    () =>
-      getHandLabels(
-        'multiplication',
-        7,
-        8,
-        singleDemoStep,
-        singleDemoSolution.steps.length - 1,
-      ),
-    [singleDemoStep, singleDemoSolution.steps.length],
-  );
-
   const heroSection = useMemo(
     () => cmsSections.find((s) => s.section_type === 'hero') ?? DEFAULT_WEBSITE_SECTIONS[0],
     [cmsSections],
@@ -396,12 +381,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
     }
   }
 
-  const navItems = [
-    { id: 'top', label: 'Beranda' },
-    { id: 'studio3d', label: 'Demo 3D' },
-    { id: 'kurikulum', label: 'Program' },
-    { id: 'harga', label: 'Harga' },
-    { id: 'kontak', label: 'Kontak' },
+  const navItems: Array<{ id: string; label: string; icon: PixarIconName }> = [
+    { id: 'top', label: 'Beranda', icon: 'home' },
+    { id: 'studio3d', label: 'Demo 3D', icon: 'demo3d' },
+    { id: 'kurikulum', label: 'Program', icon: 'program' },
+    { id: 'harga', label: 'Harga', icon: 'price' },
+    { id: 'kontak', label: 'Kontak', icon: 'contact' },
   ];
 
   const heroPrimaryCtaPath = sanitizePublicPath(heroSection.cta_path, '/auth?mode=signup');
@@ -411,23 +396,21 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
       {/* ONETEL FLOATING GLASS NAVBAR (STRICTLY PUBLIC WEBSITE NAVIGATION) */}
       <div className="sticky top-0 z-40 px-3 pt-4 sm:px-6">
         <header className="onetel-navbar mx-auto max-w-[1040px]">
-          <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
+          <div className="flex items-center justify-between gap-2 px-4 py-2 sm:px-6">
             {/* Iconic Pink Circle + Bold Wordmark */}
             <a
               href="#top"
               onClick={() => handleNavClick('top')}
-              className="group flex items-center gap-1.5 py-1 shrink-0"
+              className="group flex items-center gap-2 py-1 shrink-0"
             >
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d54ab6] text-base font-black text-white transition group-hover:scale-105">
-                ✋
-              </span>
+              <PixarMenuIcon name="demo3d" size={32} className="rounded-full" alt="Jarimatika 3D" />
               <span className="text-lg font-extrabold tracking-wide text-white sm:text-xl">
                 JARIMATIKA<span className="text-[#ffa500]">3D</span>
               </span>
             </a>
 
-            {/* Clean Public Showcase Navigation Links */}
-            <nav className="hidden items-center gap-0.5 text-[12px] font-medium lg:flex">
+            {/* Clean Public Showcase Navigation Links with 3D Pixar Menu Icons */}
+            <nav className="hidden items-center gap-1 text-[12px] font-semibold lg:flex">
               {navItems.map((item) => {
                 const isActive = activeNav === item.id;
                 return (
@@ -435,13 +418,14 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     key={item.id}
                     href={`#${item.id}`}
                     onClick={() => handleNavClick(item.id)}
-                    className={`rounded-full px-3 py-1.5 transition ${
+                    className={`group flex items-center gap-2 rounded-full px-3 py-1.5 transition ${
                       isActive
-                        ? 'bg-white/[0.08] text-[#ffa500]'
-                        : 'text-[#f2f2f2] hover:bg-white/[0.04] hover:text-[#ffa500]'
+                        ? 'bg-white/[0.09] text-[#ffa500]'
+                        : 'text-[#f2f2f2] hover:bg-white/[0.05] hover:text-[#ffa500]'
                     }`}
                   >
-                    {item.label}
+                    <PixarMenuIcon name={item.icon} size={22} />
+                    <span>{item.label}</span>
                   </a>
                 );
               })}
@@ -450,9 +434,10 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 <div className="ml-2 flex items-center gap-1.5">
                   <Link
                     to="/dashboard"
-                    className="rounded-full bg-[#009988] px-4 py-1.5 font-semibold text-white transition hover:bg-[#d54ab6]"
+                    className="group flex items-center gap-2 rounded-full bg-[#009988] px-3.5 py-1.5 font-semibold text-white transition hover:bg-[#d54ab6]"
                   >
-                    Buka Aplikasi
+                    <PixarMenuIcon name="dashboard" size={20} />
+                    <span>Buka Aplikasi</span>
                   </Link>
                   <button
                     type="button"
@@ -463,20 +448,13 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   </button>
                 </div>
               ) : (
-                <div className="ml-2 flex items-center gap-1.5">
-                  <Link
-                    to="/auth"
-                    className="rounded-full bg-white/[0.08] px-4 py-1.5 font-semibold text-white transition hover:bg-[#009988]"
-                  >
-                    Masuk Aplikasi
-                  </Link>
-                  <Link
-                    to="/auth?mode=signup"
-                    className="rounded-full bg-[#d54ab6] px-4 py-1.5 font-semibold text-white transition hover:bg-[#009988]"
-                  >
-                    Trial 14 Hari
-                  </Link>
-                </div>
+                <Link
+                  to="/auth?mode=signup"
+                  className="group ml-2 flex items-center gap-2 rounded-full bg-[#d54ab6] px-4 py-1.5 font-semibold text-white transition hover:bg-[#009988]"
+                >
+                  <PixarMenuIcon name="trial" size={20} />
+                  <span>Masuk / Trial 14 Hari</span>
+                </Link>
               )}
             </nav>
 
@@ -485,16 +463,18 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               {user ? (
                 <Link
                   to="/dashboard"
-                  className="rounded-full bg-[#009988] px-3 py-1.5 text-[11px] font-semibold text-white"
+                  className="flex items-center gap-1.5 rounded-full bg-[#009988] px-3 py-1.5 text-[11px] font-semibold text-white"
                 >
-                  Buka Aplikasi
+                  <PixarMenuIcon name="dashboard" size={18} />
+                  <span>Buka Aplikasi</span>
                 </Link>
               ) : (
                 <Link
                   to="/auth?mode=signup"
-                  className="rounded-full bg-[#d54ab6] px-3 py-1.5 text-[11px] font-semibold text-white"
+                  className="flex items-center gap-1.5 rounded-full bg-[#d54ab6] px-3 py-1.5 text-[11px] font-semibold text-white"
                 >
-                  Trial 14 Hari
+                  <PixarMenuIcon name="trial" size={18} />
+                  <span>Masuk / Trial</span>
                 </Link>
               )}
               <button
@@ -516,22 +496,24 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     key={item.id}
                     href={`#${item.id}`}
                     onClick={() => handleNavClick(item.id)}
-                    className={`rounded-xl px-3 py-2 ${
+                    className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 ${
                       activeNav === item.id ? 'bg-white/[0.08] text-[#ffa500]' : 'text-[#f2f2f2]'
                     }`}
                   >
-                    {item.label}
+                    <PixarMenuIcon name={item.icon} size={22} />
+                    <span>{item.label}</span>
                   </a>
                 ))}
-                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/[0.07] pt-3">
+                <div className="mt-2 border-t border-white/[0.07] pt-3">
                   {user ? (
-                    <>
+                    <div className="grid grid-cols-2 gap-2">
                       <Link
                         to="/dashboard"
                         onClick={() => setMobileMenuOpen(false)}
-                        className="rounded-full bg-[#009988] px-3 py-2 text-center font-semibold text-white"
+                        className="flex items-center justify-center gap-1.5 rounded-full bg-[#009988] px-3 py-2 font-semibold text-white"
                       >
-                        Buka Aplikasi
+                        <PixarMenuIcon name="dashboard" size={18} />
+                        <span>Buka Aplikasi</span>
                       </Link>
                       <button
                         type="button"
@@ -543,24 +525,16 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                       >
                         Keluar
                       </button>
-                    </>
+                    </div>
                   ) : (
-                    <>
-                      <Link
-                        to="/auth"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="rounded-full bg-white/[0.1] px-3 py-2 text-center font-semibold text-white"
-                      >
-                        Masuk Aplikasi
-                      </Link>
-                      <Link
-                        to="/auth?mode=signup"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="rounded-full bg-[#d54ab6] px-3 py-2 text-center font-semibold text-white"
-                      >
-                        Trial 14 Hari
-                      </Link>
-                    </>
+                    <Link
+                      to="/auth?mode=signup"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center justify-center gap-2 rounded-full bg-[#d54ab6] px-4 py-2.5 text-center font-semibold text-white"
+                    >
+                      <PixarMenuIcon name="trial" size={18} />
+                      <span>Masuk Aplikasi / Trial 14 Hari</span>
+                    </Link>
                   )}
                 </div>
               </div>
@@ -637,22 +611,26 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           <a
             href="#studio3d"
             onClick={() => handleNavClick('studio3d')}
-            className="onetel-divider-card block bg-[#c14000] px-6 py-10 text-center text-white"
+            className="onetel-divider-card group block bg-[#c14000] px-6 py-10 text-center text-white"
           >
-            <div className="onetel-icon-ring text-3xl">🖐️</div>
-            <h2 className="text-2xl font-bold tracking-tight text-white">Tangan 3D Responsif</h2>
+            <div className="onetel-icon-ring">
+              <PixarMenuIcon name="demo3d" size={44} className="rounded-full" />
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight text-white">Tangan 3D Interaktif</h2>
             <p className="mt-3 text-xs leading-relaxed text-white/95">
-              Model tangan kanan &amp; kiri anatomis proporsional di HP, tablet, &amp; laptop —
-              dengan gerakan ruas jari presisi.
+              Model tangan kanan &amp; kiri anatomis yang dapat disentuh langsung tiap jarinya di HP,
+              tablet, &amp; laptop.
             </p>
           </a>
 
           <a
             href="#kurikulum"
             onClick={() => handleNavClick('kurikulum')}
-            className="onetel-divider-card block bg-[#009988] px-6 py-10 text-center text-white"
+            className="onetel-divider-card group block bg-[#009988] px-6 py-10 text-center text-white"
           >
-            <div className="onetel-icon-ring text-3xl">🧭</div>
+            <div className="onetel-icon-ring">
+              <PixarMenuIcon name="program" size={44} className="rounded-full" />
+            </div>
             <h2 className="text-2xl font-bold tracking-tight text-white">Kurikulum 5 Jenjang</h2>
             <p className="mt-3 text-xs leading-relaxed text-white/95">
               Materi terstruktur PAUD, SD, SMP, SMA, hingga Umum lengkap dengan AI Pendamping &amp;
@@ -663,9 +641,11 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           <a
             href="#harga"
             onClick={() => handleNavClick('harga')}
-            className="onetel-divider-card block bg-[#ffa500] px-6 py-10 text-center text-white"
+            className="onetel-divider-card group block bg-[#ffa500] px-6 py-10 text-center text-white"
           >
-            <div className="onetel-icon-ring text-3xl">🏫</div>
+            <div className="onetel-icon-ring">
+              <PixarMenuIcon name="school" size={44} className="rounded-full" />
+            </div>
             <h2 className="text-2xl font-bold tracking-tight text-white drop-shadow-sm">
               Edisi Sekolah Terpadu
             </h2>
@@ -677,10 +657,10 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* ONETEL #about 50/50 SPLIT: 1 SINGLE DEMO JARIMATIKA 3D BOX + EDITORIAL STORY */}
+      {/* ONETEL #about 50/50 SPLIT: 1 SINGLE INTERACTIVE DEMO JARIMATIKA 3D BOX + EDITORIAL STORY */}
       <section id="studio3d" className="mx-auto max-w-[1040px] px-4 pt-12 pb-12">
         <div className="onetel-card grid overflow-hidden lg:grid-cols-2">
-          {/* Left 50%: Strictly 1 Single Jarimatika 3D Demo Box */}
+          {/* Left 50%: Interactive Jarimatika 3D Demo Box */}
           <div className="flex flex-col bg-[#121212]">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3 text-[11px]">
               <div className="flex gap-1.5 font-semibold">
@@ -691,7 +671,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     studioTab === '3d' ? 'bg-[#009988] text-white' : 'text-[#9e9e9e] hover:text-white'
                   }`}
                 >
-                  Demo 3D (7 × 8 = 56)
+                  Demo 3D Interaktif
                 </button>
                 <button
                   type="button"
@@ -705,33 +685,11 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   Foto Studio
                 </button>
               </div>
-              <span className="font-semibold text-[#ffa500]">Pratinjau 3D Tunggal</span>
+              <span className="font-semibold text-[#ffa500]">Sentuh &amp; Putar 3D</span>
             </div>
 
             {studioTab === '3d' ? (
-              <div className="flex flex-1 flex-col justify-between p-5">
-                <div className="h-80 overflow-hidden rounded-xl bg-[#0a0a0a]">
-                  <Scene3D
-                    left={singleDemoStep.left}
-                    right={singleDemoStep.right}
-                    leftLabel={singleDemoLabels.leftLabel}
-                    rightLabel={singleDemoLabels.rightLabel}
-                    leftTitle="✋ Demo Jarimatika 3D · 7 × 8 = 56"
-                    rightTitle="Putar tangan 3D dengan mouse / sentuh"
-                    leftHighlight
-                    rightHighlight
-                  />
-                </div>
-                <div className="mt-3 rounded-xl bg-white/[0.04] px-3.5 py-3 text-xs leading-relaxed text-white">
-                  💡 <b>Contoh Demo 3D (Perkalian 7 × 8 = 56):</b> Lipat jari puluhan (2+3=5 → 50) +
-                  kalikan jari berdiri (3×2=6) = <b>56</b>. Putar tangan 3D secara bebas untuk melihat
-                  kualitas model anatomis — puluhan topik &amp; latihan adaptif lengkap ada di dalam{' '}
-                  <Link to="/auth?mode=signup" className="font-bold text-[#ffa500] hover:underline">
-                    Aplikasi User
-                  </Link>
-                  .
-                </div>
-              </div>
+              <PublicInteractiveDemo3D />
             ) : (
               <div className="relative flex-1 min-h-[380px]">
                 <img
@@ -1267,9 +1225,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           <div className="grid gap-10 md:grid-cols-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-[#d54ab6] text-sm text-white">
-                  ✋
-                </span>
+                <PixarMenuIcon name="demo3d" size={28} className="rounded-full" alt="Jarimatika 3D" />
                 <span className="text-lg font-extrabold tracking-wide text-white">
                   {footerContactSection?.title || 'JARIMATIKA 3D'}
                 </span>

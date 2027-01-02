@@ -47,6 +47,7 @@ import { AdminCMS } from '../components/admin/AdminCMS';
 import { AdminCurriculumOps } from '../components/admin/AdminCurriculumOps';
 import { AdminSchoolPanel } from '../components/admin/AdminSchoolPanel';
 import { AdminKnowledgeBase, type KnowledgeFilterTab } from '../components/admin/AdminKnowledgeBase';
+import { PixarMenuIcon, resolveMenuPixarIcon } from '../components/PixarMenuIcon';
 import type { DynamicCurriculumModule } from '../lib/agents/curriculumUpdaterAgent';
 import type { KnowledgeEntry } from '../lib/agents/knowledgeBase';
 import type { DynamicTemplateKind } from '../lib/jarimatika';
@@ -1074,14 +1075,14 @@ export function AdminDashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold whitespace-nowrap transition ${
+                  className={`group flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold whitespace-nowrap transition ${
                     tab === item.id
                       ? 'bg-cyan-500 text-slate-950 shadow-soft'
                       : 'text-slate-300 hover:bg-white/5 hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <span className="text-base">{item.icon}</span>
+                    <PixarMenuIcon name={resolveMenuPixarIcon(item.id)} size={22} />
                     <span>{item.label}</span>
                   </span>
                   {badgeCount > 0 && (

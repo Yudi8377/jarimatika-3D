@@ -3,6 +3,7 @@ import { AdminDashboard } from './pages/AdminDashboard';
 import { supabase } from './lib/supabaseClient';
 import { fetchProfile, sendPasswordReset, updateUserPassword, useSession, type Profile } from './lib/auth';
 import { isSuperAdminRole } from './lib/enterpriseStore';
+import { PixarMenuIcon } from './components/PixarMenuIcon';
 
 function resolvePublicWebsiteHref(): string {
   const base = import.meta.env.BASE_URL || '/';
@@ -108,9 +109,7 @@ export default function EnterpriseApp() {
       <header className="no-print sticky top-0 z-40 border-b border-cyan-500/20 bg-[#0b1220]/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-500 text-lg font-black text-slate-950">
-              🏢
-            </span>
+            <PixarMenuIcon name="enterprise" size={36} className="rounded-xl" alt="Enterprise" />
             <div>
               <span className="text-base font-extrabold text-white">
                 Jarimatika<span className="text-cyan-300">Enterprise</span>

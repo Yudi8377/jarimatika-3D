@@ -21,6 +21,7 @@ import {
   type ResolvedCurriculumUnit,
   type SchoolCurriculumUnitOverride,
 } from '../../lib/structuredCurriculum';
+import { PixarMenuIcon, type PixarIconName } from '../PixarMenuIcon';
 
 export type SchoolWorkspaceTab =
   | 'classes'
@@ -870,26 +871,27 @@ export function SchoolWorkspace({
       <div className="no-print flex flex-wrap gap-2">
         {(
           [
-            ['classes', `👩‍🏫 Kelas & Progres (${classrooms.length})`],
-            ['curriculum', `🗺️ Kurikulum & Alur Belajar (${resolvedCurriculum.filter((u) => u.isEnabled).length})`],
-            ['master', `🗂️ Master Data (${teachers.length + students.length + effectiveGuardians.length})`],
-            ['reports', `📊 Laporan Analitik (${studentReportRows.length})`],
-            ['print', '🖨️ Cetak Laporan Resmi (PDF)'],
-            ['settings', '🏛️ Kop Surat & Identitas Sekolah'],
-            ['license', `🔑 Kuota Lisensi (${license.used_seats}/${license.max_seats})`],
-          ] as const
-        ).map(([id, label]) => (
+            ['classes', `Kelas & Progres (${classrooms.length})`, 'school'],
+            ['curriculum', `Kurikulum & Alur Belajar (${resolvedCurriculum.filter((u) => u.isEnabled).length})`, 'program'],
+            ['master', `Master Data (${teachers.length + students.length + effectiveGuardians.length})`, 'dashboard'],
+            ['reports', `Laporan Analitik (${studentReportRows.length})`, 'progress'],
+            ['print', 'Cetak Laporan Resmi (PDF)', 'practice'],
+            ['settings', 'Kop Surat & Identitas Sekolah', 'home'],
+            ['license', `Kuota Lisensi (${license.used_seats}/${license.max_seats})`, 'enterprise'],
+          ] as Array<readonly [MainTab, string, PixarIconName]>
+        ).map(([id, label, iconName]) => (
           <button
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+            className={`group flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
               tab === id
                 ? 'bg-brand-500 text-white shadow-soft'
                 : 'border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
             }`}
           >
-            {label}
+            <PixarMenuIcon name={iconName} size={20} />
+            <span>{label}</span>
           </button>
         ))}
       </div>

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { useSession, fetchProfile, type Profile } from '../lib/auth';
 import { useAppStore } from '../store/useAppStore';
 import { getRoleMeta } from '../lib/rbac';
+import { PixarMenuIcon, resolveMenuPixarIcon } from './PixarMenuIcon';
 
 export function NavBar() {
   const { user } = useSession();
@@ -102,9 +103,7 @@ export function NavBar() {
         <div className="flex items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           {/* Sleek Brand Lockup -> returns to User Dashboard */}
           <Link to="/dashboard" className="group flex items-center gap-2.5 shrink-0">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d54ab6] text-sm text-white transition group-hover:scale-105">
-              ✋
-            </span>
+            <PixarMenuIcon name="demo3d" size={32} className="rounded-full" alt="Jarimatika 3D" />
             <div className="flex items-baseline gap-2">
               <span className="text-base font-bold tracking-wide text-white sm:text-lg">
                 Jarimatika<span className="text-[#ffa500]">3D</span>
@@ -124,32 +123,36 @@ export function NavBar() {
                 <a
                   key={m.slug}
                   href={`${import.meta.env.BASE_URL || '/'}school/`}
-                  className="rounded-full px-3 py-1.5 text-[13px] font-medium text-[#5eead4] transition hover:bg-white/[0.05] hover:text-white whitespace-nowrap"
+                  className="group flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#5eead4] transition hover:bg-white/[0.05] hover:text-white whitespace-nowrap"
                 >
-                  SIM Sekolah
+                  <PixarMenuIcon name="school" size={20} />
+                  <span>SIM Sekolah</span>
                 </a>
               ) : (
-                <Link key={m.slug} to={m.path} className={linkClass(m.path)}>
-                  {m.label}
+                <Link key={m.slug} to={m.path} className={`group flex items-center gap-2 ${linkClass(m.path)}`}>
+                  <PixarMenuIcon name={resolveMenuPixarIcon(m.path)} size={20} />
+                  <span>{m.label}</span>
                 </Link>
               ),
             )}
             <Link
               to="/dashboard"
-              className={
+              className={`group flex items-center gap-2 ${
                 location.pathname === '/dashboard' || location.pathname === '/home'
                   ? 'relative rounded-full bg-white/[0.08] px-3 py-1.5 text-[13px] font-medium text-[#ffa500] whitespace-nowrap'
                   : 'relative rounded-full px-3 py-1.5 text-[13px] font-medium text-neutral-300 transition hover:bg-white/[0.04] hover:text-white whitespace-nowrap'
-              }
+              }`}
             >
-              Dashboard
+              <PixarMenuIcon name="dashboard" size={20} />
+              <span>Dashboard</span>
             </Link>
             {isEnterpriseAdmin && (
               <a
                 href={`${import.meta.env.BASE_URL || '/'}enterprise/`}
-                className="rounded-full bg-cyan-500/15 px-3 py-1.5 text-[12px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 whitespace-nowrap"
+                className="group flex items-center gap-2 rounded-full bg-cyan-500/15 px-3 py-1.5 text-[12px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 whitespace-nowrap"
               >
-                🏢 Enterprise
+                <PixarMenuIcon name="enterprise" size={20} />
+                <span>Enterprise</span>
               </a>
             )}
           </nav>
@@ -200,35 +203,38 @@ export function NavBar() {
                     key={m.slug}
                     href={`${import.meta.env.BASE_URL || '/'}school/`}
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-xl px-3 py-2 text-xs font-medium text-[#5eead4] hover:bg-white/[0.05]"
+                    className="group flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-[#5eead4] hover:bg-white/[0.05]"
                   >
-                    SIM Sekolah
+                    <PixarMenuIcon name="school" size={20} />
+                    <span>SIM Sekolah</span>
                   </a>
                 ) : (
                   <Link
                     key={m.slug}
                     to={m.path}
                     onClick={() => setMobileOpen(false)}
-                    className={`rounded-xl px-3 py-2 text-xs font-medium ${
+                    className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium ${
                       location.pathname === m.path
                         ? 'bg-white/[0.08] text-[#ffa500]'
                         : 'text-neutral-300 hover:bg-white/[0.05]'
                     }`}
                   >
-                    {m.label}
+                    <PixarMenuIcon name={resolveMenuPixarIcon(m.path)} size={20} />
+                    <span>{m.label}</span>
                   </Link>
                 ),
               )}
               <Link
                 to="/dashboard"
                 onClick={() => setMobileOpen(false)}
-                className={`rounded-xl px-3 py-2 text-xs font-medium ${
+                className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium ${
                   location.pathname === '/dashboard' || location.pathname === '/home'
                     ? 'bg-white/[0.08] text-[#ffa500]'
                     : 'text-neutral-300 hover:bg-white/[0.05]'
                 }`}
               >
-                Dashboard Saya
+                <PixarMenuIcon name="dashboard" size={20} />
+                <span>Dashboard Saya</span>
               </Link>
               <button
                 type="button"

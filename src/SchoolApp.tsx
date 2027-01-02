@@ -24,6 +24,7 @@ import { StepPanel } from './components/StepPanel';
 import { solve, type Operation } from './lib/jarimatika';
 import { voiceDirector } from './lib/agents/voiceDirector';
 import { useAppStore } from './store/useAppStore';
+import { PixarMenuIcon } from './components/PixarMenuIcon';
 
 type PortalMode = 'sim' | 'studio';
 
@@ -281,9 +282,7 @@ export default function SchoolApp() {
           <header className="onetel-navbar mx-auto max-w-6xl">
             <div className="flex items-center justify-between px-5 py-3.5">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#d54ab6] text-lg font-extrabold text-white">
-                  🏫
-                </div>
+                <PixarMenuIcon name="school" size={40} className="rounded-full" alt="SIM Sekolah" />
                 <div>
                   <p className="text-sm font-extrabold uppercase tracking-wide text-white">
                     SIM Pembelajaran <span className="text-[#ffa500]">Jarimatika 3D</span>
@@ -525,9 +524,7 @@ export default function SchoolApp() {
                 className="h-10 w-10 rounded-xl bg-white object-contain p-1"
               />
             ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/20 text-lg">
-                🏫
-              </div>
+              <PixarMenuIcon name="school" size={40} className="rounded-xl" alt="SIM Sekolah" />
             )}
             <div>
               <p className="text-sm font-extrabold text-white">{headerSchoolName}</p>
@@ -547,24 +544,26 @@ export default function SchoolApp() {
                 <button
                   type="button"
                   onClick={() => setPortalMode('sim')}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  className={`group flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                     portalMode === 'sim'
                       ? 'bg-cyan-500 text-slate-950'
                       : 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
                   }`}
                 >
-                  📊 Dasbor SIM Sekolah
+                  <PixarMenuIcon name="dashboard" size={18} />
+                  <span>Dasbor SIM Sekolah</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPortalMode('studio')}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  className={`group flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                     portalMode === 'studio'
                       ? 'bg-brand-500 text-white'
                       : 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
                   }`}
                 >
-                  🖐️ Studio Mengajar 3D
+                  <PixarMenuIcon name="demo3d" size={18} />
+                  <span>Studio Mengajar 3D</span>
                 </button>
                 <button
                   type="button"
@@ -572,9 +571,10 @@ export default function SchoolApp() {
                     setPortalMode('sim');
                     setWorkspaceTab('settings');
                   }}
-                  className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-white/10"
+                  className="group flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-white/10"
                 >
-                  🏛️ Kop Surat
+                  <PixarMenuIcon name="home" size={18} />
+                  <span>Kop Surat</span>
                 </button>
               </>
             )}
