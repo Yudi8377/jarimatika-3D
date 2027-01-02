@@ -48,6 +48,10 @@ jobs:
           rm -rf _site
           cp -r dist _site
           cp _site/index.html _site/404.html
+          for route in auth login learn practice profile school school-portal; do
+            mkdir -p "_site/$route"
+            cp _site/index.html "_site/$route/index.html"
+          done
           cp -r dist-enterprise _site/enterprise
           mv _site/enterprise/enterprise.html _site/enterprise/index.html
           cp _site/enterprise/index.html _site/enterprise/404.html
