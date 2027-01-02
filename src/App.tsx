@@ -10,8 +10,18 @@ const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })
 const Learn = lazy(() => import('./pages/Learn').then((m) => ({ default: m.Learn })));
 const Practice = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Practice })));
 const Profile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.Profile })));
-const SchoolPanel = lazy(() => import('./pages/SchoolPanel').then((m) => ({ default: m.SchoolPanel })));
-const SchoolPortal = lazy(() => import('./pages/SchoolPortal').then((m) => ({ default: m.SchoolPortal })));
+const SchoolApp = lazy(() => import('./SchoolApp'));
+
+function isStandaloneSchoolPath(): boolean {
+  if (typeof window === 'undefined') return false;
+  const p = window.location.pathname.replace(/\/+$/, '');
+  return (
+    p.endsWith('/school') ||
+    p.includes('/school/') ||
+    p.endsWith('/school-portal') ||
+    p.includes('/school-portal/')
+  );
+}
 
 export default function App() {
   const { user, loading, isRecoveryMode, clearRecoveryMode } = useSession();
@@ -25,6 +35,20 @@ export default function App() {
     import.meta.env.BASE_URL && import.meta.env.BASE_URL !== '/'
       ? import.meta.env.BASE_URL.replace(/\/$/, '')
       : undefined;
+
+  if (isStandaloneSchoolPath()) {
+    return (
+      <Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center bg-slate-950 text-sm text-slate-300">
+            Memuat SIM Pembelajaran Sekolah Jarimatika 3D…
+          </div>
+        }
+      >
+        <SchoolApp />
+      </Suspense>
+    );
+  }
 
   return (
     <BrowserRouter basename={routerBase}>
@@ -79,7 +103,8 @@ export default function App() {
                     />
                   }
                 />
-                <Route path="/school-portal" element={<SchoolPortal />} />
+                <Route path="/school/*" element={<SchoolApp />} />
+                <Route path="/school-portal/*" element={<SchoolApp />} />
                 <Route path="*" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
               </Routes>
             </Suspense>
@@ -96,8 +121,8 @@ export default function App() {
                 <Route path="/learn" element={<Learn />} />
                 <Route path="/practice" element={<Practice />} />
                 <Route path="/profile" element={<Profile />} />
-                <Route path="/school" element={<SchoolPanel />} />
-                <Route path="/school-portal" element={<SchoolPortal />} />
+                <Route path="/school/*" element={<SchoolApp />} />
+                <Route path="/school-portal/*" element={<SchoolApp />} />
                 <Route path="*" element={<Home />} />
               </Routes>
             </Suspense>
@@ -119,9 +144,9 @@ export default function App() {
                   Masuk / Daftar
                 </Link>
               )}
-              <Link to="/school-portal" className="text-cyan-300 hover:underline">
-                Portal Sekolah
-              </Link>
+              <a href={`${import.meta.env.BASE_URL || '/'}school/`} className="text-cyan-300 hover:underline">
+                Portal SIM Sekolah
+              </a>
               <button
                 type="button"
                 onClick={() => setLegalModal('privacy')}

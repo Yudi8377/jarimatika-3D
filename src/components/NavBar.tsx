@@ -87,12 +87,23 @@ export function NavBar() {
         </Link>
 
         <nav className="flex items-center gap-1 overflow-x-auto">
-          {visibleMenus.map((m) => (
-            <Link key={m.slug} to={m.path} className={linkClass(m.path)}>
-              <span className="mr-1 hidden sm:inline">{m.icon}</span>
-              {m.label}
-            </Link>
-          ))}
+          {visibleMenus.map((m) =>
+            m.path === '/school' || m.path === '/school-portal' ? (
+              <a
+                key={m.slug}
+                href={`${import.meta.env.BASE_URL || '/'}school/`}
+                className={linkClass('/school')}
+              >
+                <span className="mr-1 hidden sm:inline">{m.icon}</span>
+                {m.label}
+              </a>
+            ) : (
+              <Link key={m.slug} to={m.path} className={linkClass(m.path)}>
+                <span className="mr-1 hidden sm:inline">{m.icon}</span>
+                {m.label}
+              </Link>
+            ),
+          )}
         </nav>
 
         <div className="flex items-center gap-2">

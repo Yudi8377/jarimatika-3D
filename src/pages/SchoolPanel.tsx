@@ -191,6 +191,8 @@ export function SchoolPanel() {
           operationStats={overview.operation_stats ?? []}
           guardians={overview.guardians ?? []}
           rosterEntries={overview.roster_entries ?? []}
+          settings={overview.settings}
+          curriculumUnits={overview.curriculum_units ?? []}
           isLivePostgres
           canCreateClassroom
           canManageLicenseSeats={isSchoolAdmin}

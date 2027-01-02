@@ -1,5 +1,51 @@
 import { supabase } from './supabaseClient';
 import { LEVELS, getOperationValidation, type OperationValidationMeta } from './levels';
+import type { SchoolCurriculumUnitOverride } from './structuredCurriculum';
+
+export interface SchoolSettings {
+  id?: string;
+  school_license_code: string;
+  institution_foundation: string;
+  school_name: string;
+  npsn: string;
+  accreditation: string;
+  address: string;
+  phone: string;
+  email: string;
+  website: string;
+  logo_data_url: string;
+  principal_name: string;
+  principal_nip: string;
+  report_city: string;
+  academic_year: string;
+  semester: 'Ganjil' | 'Genap';
+  kkm_threshold: number;
+  footer_note: string;
+  updated_at?: string;
+}
+
+export function defaultSchoolSettings(license?: Partial<SchoolLicenseInfo>): SchoolSettings {
+  return {
+    school_license_code: license?.license_key ?? '',
+    institution_foundation: 'DINAS PENDIDIKAN / YAYASAN PENYELENGGARA PENDIDIKAN',
+    school_name: license?.holder_name ?? 'Sekolah Mitra Jarimatika 3D',
+    npsn: '',
+    accreditation: 'A',
+    address: '',
+    phone: '',
+    email: '',
+    website: '',
+    logo_data_url: '',
+    principal_name: '',
+    principal_nip: '',
+    report_city: 'Indonesia',
+    academic_year: '2026/2027',
+    semester: 'Genap',
+    kkm_threshold: 75,
+    footer_note:
+      'Dokumen ini diterbitkan melalui Sistem Informasi Manajemen Pembelajaran Jarimatika 3D.',
+  };
+}
 
 export interface SchoolLicenseInfo {
   license_key: string;
@@ -113,6 +159,8 @@ export interface SchoolPanelOverview {
   guardians?: SchoolGuardian[];
   roster_entries?: SchoolRosterEntry[];
   module_allocations?: SchoolModuleAllocation[];
+  settings?: SchoolSettings | null;
+  curriculum_units?: SchoolCurriculumUnitOverride[];
 }
 
 export function getSubscribedJarimatikaModules(
@@ -270,4 +318,70 @@ export async function deleteSchoolRosterEntry(
     p_school_license_code: schoolLicenseCode ?? null,
   });
   if (error) throw error;
+}
+
+export async function upsertSchoolSettings(
+  input: SchoolSettings,
+): Promise<SchoolSettings> {
+  const { data, error } = await supabase.rpc('upsert_school_settings', {
+    p_school_license_code: input.school_license_code || null,
+    p_institution_foundation: input.institution_foundation,
+    p_school_name: input.school_name,
+    p_npsn: input.npsn,
+    p_accreditation: input.accreditation,
+    p_address: input.address,
+    p_phone: input.phone,
+    p_email: input.email,
+    p_website: input.website,
+    p_logo_data_url: input.logo_data_url,
+    p_principal_name: input.principal_name,
+    p_principal_nip: input.principal_nip,
+    p_report_city: input.report_city,
+    p_academic_year: input.academic_year,
+    p_semester: input.semester,
+    p_kkm_threshold: input.kkm_threshold,
+    p_footer_note: input.footer_note,
+  });
+  if (error) throw error;
+  return data as SchoolSettings;
+}
+
+export async function upsertSchoolCurriculumUnit(
+  input: SchoolCurriculumUnitOverride & { school_license_code?: string },
+): Promise<SchoolCurriculumUnitOverride> {
+  const { data, error } = await supabase.rpc('upsert_school_curriculum_unit', {
+    p_school_license_code: input.school_license_code || null,
+    p_unit_code: input.unit_code,
+    p_education_level: input.education_level,
+    p_fase_label: input.fase_label,
+    p_grade_label: input.grade_label,
+    p_order_index: input.order_index,
+    p_title: input.title,
+    p_operation_id: input.operation_id,
+    p_problem_variant: input.problem_variant,
+    p_prerequisite_unit_code: input.prerequisite_unit_code,
+    p_target_accuracy: input.target_accuracy,
+    p_min_practice_count: input.min_practice_count,
+    p_teacher_notes: input.teacher_notes,
+    p_is_enabled: input.is_enabled,
+  });
+  if (error) throw error;
+  return data as SchoolCurriculumUnitOverride;
+}
+
+export interface StudentSchoolCurriculumResponse {
+  linked: boolean;
+  license?: Partial<SchoolLicenseInfo>;
+  settings?: SchoolSettings | null;
+  curriculum_units?: SchoolCurriculumUnitOverride[];
+}
+
+export async function fetchStudentSchoolCurriculum(): Promise<StudentSchoolCurriculumResponse> {
+  try {
+    const { data, error } = await supabase.rpc('get_student_school_curriculum');
+    if (error || !data) return { linked: false };
+    return data as StudentSchoolCurriculumResponse;
+  } catch {
+    return { linked: false };
+  }
 }

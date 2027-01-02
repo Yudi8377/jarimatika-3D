@@ -93,12 +93,12 @@ const FAQ_ITEMS = [
     a: 'Saat anak masuk aplikasi, Kak Nara menyapa anak dengan namanya secara hangat terlebih dahulu (tidak langsung membombardir materi). Setelah anak siap, Kak Raka memandu pose jari 3D langkah demi langkah selaras antara gerakan tangan dan suara.',
   },
   {
-    q: 'Apa perbedaan Akun Sekolah (Portal Sekolah) dan Akun Personal?',
-    a: 'Akun Personal cocok untuk anak & orang tua belajar mandiri di rumah. Akun Sekolah terhubung ke kode lisensi institusi dan menyediakan Portal Sekolah terintegrasi: Master Data Guru, Siswa, Wali Murid, daftar Modul Jarimatika sesuai paket langganan, analitik per kelas/siswa, serta Cetak Laporan Resmi (PDF/Print & CSV).',
+    q: 'Apa perbedaan Portal SIM Sekolah (/school/) dan Website Umum (/)?',
+    a: 'Website Umum (/) ditujukan untuk masyarakat umum dan pengguna personal/siswa belajar mandiri. Sementara itu, Portal SIM Sekolah (/school/) adalah aplikasi Sistem Informasi Manajemen Pembelajaran terpisah khusus untuk sekolah berlangganan aktif — mencakup Pengaturan Kop Surat & Identitas Sekolah, Kurikulum Terstruktur per Jenjang, Master Data Guru/Siswa/Wali Murid, analitik ketuntasan KKM, serta Cetak Laporan Resmi A4.',
   },
   {
     q: 'Apakah sekolah bisa mencoba dulu sebelum berlangganan?',
-    a: 'Ya! Tersedia kode lisensi Trial Sekolah gratis untuk 30 kursi (PAUD–SD maupun SMP–SMA–Umum), dan Anda juga dapat langsung mengintip Pratinjau Portal Sekolah melalui menu Portal Sekolah.',
+    a: 'Ya! Tersedia kode lisensi Trial Sekolah gratis untuk 30 kursi (PAUD–SD maupun SMP–SMA–Umum). Sekolah mitra yang telah menerima kode lisensi dapat langsung masuk dan mengaktifkannya di Portal SIM Sekolah (/school/).',
   },
 ];
 
@@ -193,12 +193,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           </nav>
 
           <div className="flex items-center gap-2 text-xs">
-            <Link
-              to="/school-portal"
+            <a
+              href={`${import.meta.env.BASE_URL || '/'}school/`}
               className="hidden rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 font-bold text-cyan-200 transition hover:bg-cyan-500/20 sm:inline-block"
             >
-              🏫 Portal Sekolah
-            </Link>
+              🏫 SIM Sekolah (Langganan)
+            </a>
             <Link
               to="/auth"
               className="rounded-xl border border-white/15 px-3.5 py-1.5 font-semibold text-white transition hover:bg-white/10"
@@ -582,12 +582,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     Daftar Paket Ini
                   </Link>
                   {p.account_type === 'school' && (
-                    <Link
-                      to="/school-portal"
+                    <a
+                      href={`${import.meta.env.BASE_URL || '/'}school/`}
                       className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/20"
                     >
-                      Portal
-                    </Link>
+                      SIM Sekolah
+                    </a>
                   )}
                 </div>
               </div>
@@ -637,12 +637,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link
-              to="/school-portal"
+            <a
+              href={`${import.meta.env.BASE_URL || '/'}school/`}
               className="rounded-xl border border-cyan-400/45 bg-cyan-500/15 px-5 py-3 text-xs font-bold text-cyan-100 hover:bg-cyan-500/25"
             >
-              🏫 Portal Sekolah
-            </Link>
+              🏫 Portal SIM Sekolah
+            </a>
             <Link
               to="/auth"
               className="rounded-xl border border-white/20 px-5 py-3 text-xs font-bold text-white hover:bg-white/10"

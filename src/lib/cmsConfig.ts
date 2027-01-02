@@ -83,7 +83,7 @@ export const DEFAULT_CMS_MENUS: CMSMenu[] = [
   {
     id: 'menu-school-panel',
     slug: 'school-panel',
-    label: 'Panel Sekolah',
+    label: 'Portal SIM Sekolah',
     path: '/school',
     icon: '🏫',
     allowed_roles: ['teacher', 'school_admin', 'enterprise_admin'],
@@ -100,7 +100,7 @@ export const DEFAULT_CMS_MENUS: CMSMenu[] = [
     allowed_roles: ['teacher', 'school_admin', 'enterprise_admin'],
     allowed_levels: ['paud', 'sd', 'smp', 'sma', 'umum'],
     sort_order: 6,
-    is_active: true,
+    is_active: false,
   },
 ];
 

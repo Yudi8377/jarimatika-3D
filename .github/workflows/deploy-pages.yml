@@ -33,25 +33,34 @@ jobs:
 
       - run: npm ci
 
-      - name: Build Jarimatika 3D APK App (Root /jarimatika-3D/)
+      - name: Build Jarimatika 3D APK & Public Website (Root /jarimatika-3D/)
         env:
           VITE_BASE_PATH: /jarimatika-3D/
         run: npm run build
+
+      - name: Build Separate SIM Sekolah Portal (/jarimatika-3D/school/)
+        env:
+          VITE_BASE_PATH: /jarimatika-3D/school/
+        run: npm run build:school
 
       - name: Build Separate Enterprise Web Portal (/jarimatika-3D/enterprise/)
         env:
           VITE_BASE_PATH: /jarimatika-3D/enterprise/
         run: npm run build:enterprise
 
-      - name: Assemble Dual GitHub Pages Artifact
+      - name: Assemble Triple GitHub Pages Artifact
         run: |
           rm -rf _site
           cp -r dist _site
           cp _site/index.html _site/404.html
-          for route in auth login learn practice profile school school-portal; do
+          for route in auth login learn practice profile; do
             mkdir -p "_site/$route"
             cp _site/index.html "_site/$route/index.html"
           done
+          cp -r dist-school _site/school
+          mv _site/school/school.html _site/school/index.html
+          cp _site/school/index.html _site/school/404.html
+          cp -r _site/school _site/school-portal
           cp -r dist-enterprise _site/enterprise
           mv _site/enterprise/enterprise.html _site/enterprise/index.html
           cp _site/enterprise/index.html _site/enterprise/404.html

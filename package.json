@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:school": "vite --config vite.school.config.ts",
     "dev:enterprise": "vite --config vite.enterprise.config.ts",
     "build": "tsc --noEmit && vite build",
+    "build:school": "tsc --noEmit && vite build --config vite.school.config.ts",
     "build:enterprise": "tsc --noEmit && vite build --config vite.enterprise.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"

@@ -1,0 +1,829 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from './lib/supabaseClient';
+import {
+  fetchProfile,
+  updateProfileSettings,
+  useSession,
+  verifySchoolLicense,
+  type Profile,
+} from './lib/auth';
+import {
+  createSchoolClassroom,
+  fetchSchoolPanelOverview,
+  releaseSchoolMember,
+  type SchoolPanelOverview,
+} from './lib/schoolPanel';
+import { SchoolWorkspace, type SchoolWorkspaceTab } from './components/school/SchoolWorkspace';
+import {
+  buildStructuredCurriculum,
+  type ResolvedCurriculumUnit,
+} from './lib/structuredCurriculum';
+import { Scene3D } from './components/Scene3D';
+import { StepPanel } from './components/StepPanel';
+import { solve, type Operation } from './lib/jarimatika';
+import { voiceDirector } from './lib/agents/voiceDirector';
+import { useAppStore } from './store/useAppStore';
+
+type PortalMode = 'sim' | 'studio';
+
+function resolvePublicWebsiteHref(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  // When running as dist-school at /jarimatika-3D/school/, parent is /jarimatika-3D/
+  if (base.endsWith('/school/')) return base.slice(0, -'school/'.length);
+  if (typeof window !== 'undefined') {
+    const p = window.location.pathname;
+    if (p.includes('/jarimatika-3D')) return '/jarimatika-3D/';
+  }
+  return '/';
+}
+
+export default function SchoolApp() {
+  const { session, user, loading: authLoading } = useSession();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [overview, setOverview] = useState<SchoolPanelOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Auth / School Subscription Gate state
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [schoolOrg, setSchoolOrg] = useState('');
+  const [licenseInput, setLicenseInput] = useState('');
+  const [staffRole, setStaffRole] = useState<'school_admin' | 'teacher'>('school_admin');
+  const [submitting, setSubmitting] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  // Multi-school override when enterprise_admin views a specific school
+  const [adminLicenseCode, setAdminLicenseCode] = useState('');
+
+  // Portal View Mode: SIM Sekolah vs Studio Mengajar 3D
+  const [portalMode, setPortalMode] = useState<PortalMode>('sim');
+  const [workspaceTab, setWorkspaceTab] = useState<SchoolWorkspaceTab>('classes');
+  const [activeUnit, setActiveUnit] = useState<ResolvedCurriculumUnit | null>(null);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [simA, setSimA] = useState(7);
+  const [simB, setSimB] = useState(8);
+  const [autoPlaying, setAutoPlaying] = useState(false);
+
+  const voiceMode = useAppStore((s) => s.voiceMode);
+  const voicePace = useAppStore((s) => s.voicePace);
+  const cloudConfig = useAppStore((s) => s.cloudConfig);
+
+  const publicWebsiteUrl = resolvePublicWebsiteHref();
+
+  const loadSchoolContext = useCallback(
+    async (explicitCode?: string) => {
+      if (!user) {
+        setProfile(null);
+        setOverview(null);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setErr(null);
+      try {
+        const p = await fetchProfile(user.id);
+        setProfile(p);
+        if (
+          p &&
+          (p.role === 'teacher' ||
+            p.role === 'school_admin' ||
+            p.role === 'enterprise_admin' ||
+            p.role === 'admin')
+        ) {
+          const code = explicitCode ?? (adminLicenseCode || p.school_license_code || undefined);
+          const ov = await fetchSchoolPanelOverview(code);
+          setOverview(ov);
+        } else {
+          setOverview(null);
+        }
+      } catch (e: unknown) {
+        setErr(e instanceof Error ? e.message : 'Gagal memuat SIM Pembelajaran Sekolah.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user, adminLicenseCode],
+  );
+
+  useEffect(() => {
+    if (!authLoading) {
+      void loadSchoolContext();
+    }
+  }, [authLoading, loadSchoolContext]);
+
+  const schoolCurriculum = useMemo(() => {
+    if (!overview?.license) return [];
+    return buildStructuredCurriculum({
+      educationLevels: overview.license.education_levels,
+      entitlements: overview.license.entitlements,
+      overrides: overview.curriculum_units,
+      defaultKkm: overview.settings?.kkm_threshold ?? 75,
+    });
+  }, [overview]);
+
+  const selectedStudioUnit = useMemo(
+    () => activeUnit ?? schoolCurriculum[0] ?? null,
+    [activeUnit, schoolCurriculum],
+  );
+
+  const studioSolution = useMemo(() => {
+    if (!selectedStudioUnit) {
+      return solve('multiplication', simA, simB);
+    }
+    return solve(
+      selectedStudioUnit.operationId as Operation,
+      simA,
+      simB,
+      selectedStudioUnit.problemVariant,
+      selectedStudioUnit.templateKind,
+    );
+  }, [selectedStudioUnit, simA, simB]);
+
+  useEffect(() => {
+    if (!autoPlaying) return;
+    if (stepIdx >= studioSolution.steps.length - 1) {
+      setAutoPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setStepIdx((prev) => Math.min(studioSolution.steps.length - 1, prev + 1));
+    }, 2200);
+    return () => window.clearTimeout(timer);
+  }, [autoPlaying, stepIdx, studioSolution.steps.length]);
+
+  function launchUnitSimulation(unit: ResolvedCurriculumUnit) {
+    voiceDirector.stop();
+    setActiveUnit(unit);
+    setSimA(unit.initialA);
+    setSimB(unit.initialB);
+    setStepIdx(0);
+    setAutoPlaying(false);
+    setPortalMode('studio');
+  }
+
+  async function handleSchoolLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) throw error;
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Login SIM Sekolah gagal. Periksa email dan sandi.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSchoolRegister(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const licCode = licenseInput.trim().toUpperCase();
+      const check = await verifySchoolLicense(licCode);
+      if (!check.valid) {
+        setErr(
+          check.reason ||
+            'Kode Lisensi Sekolah tidak valid atau belum berlangganan aktif. Hubungi admin atau pilih paket sekolah di Website Umum.',
+        );
+        return;
+      }
+      const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            display_name: displayName.trim(),
+            role: staffRole,
+            account_type: 'school',
+            organization: schoolOrg.trim() || check.holder_name || 'Sekolah Mitra',
+            education_level: (check.education_levels?.[0] as Profile['education_level']) || 'sd',
+            school_license_code: licCode,
+          },
+        },
+      });
+      if (signUpErr) throw signUpErr;
+      if (signUpData.session) {
+        setMsg(`Selamat datang! Akun SIM Sekolah terhubung ke lisensi ${licCode}.`);
+      } else {
+        setMsg(
+          'Pendaftaran berhasil! Cek email untuk konfirmasi lalu masuk menggunakan akun sekolah Anda.',
+        );
+        setAuthTab('login');
+      }
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Gagal mendaftarkan akun sekolah.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleActivateSchoolLicense(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user || !licenseInput.trim()) return;
+    setSubmitting(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const licCode = licenseInput.trim().toUpperCase();
+      const check = await verifySchoolLicense(licCode);
+      if (!check.valid) {
+        setErr(check.reason || 'Kode lisensi sekolah tidak valid atau tidak aktif.');
+        return;
+      }
+      await updateProfileSettings(user.id, {
+        role:
+          profile?.role === 'enterprise_admin' || profile?.role === 'admin'
+            ? profile.role
+            : staffRole,
+        account_type: 'school',
+        organization: check.holder_name || profile?.organization || undefined,
+        school_license_code: licCode,
+      });
+      setMsg(`Lisensi sekolah ${licCode} (${check.holder_name ?? ''}) berhasil diaktifkan!`);
+      await loadSchoolContext(licCode);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Gagal mengaktifkan lisensi sekolah.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Loading state
+  if (authLoading || (session && loading)) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-slate-950 text-slate-200">
+        <div className="space-y-2 text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-cyan-400 border-t-transparent" />
+          <p className="text-sm font-semibold">
+            Memuat SIM Pembelajaran Sekolah Jarimatika 3D…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // 1. UNAUTHENTICATED GATE: STRICTLY SCHOOL SIM LOGIN (NEVER FALLS BACK TO PUBLIC WEBSITE)
+  if (!session || !user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-100">
+        <header className="no-print border-b border-white/10 bg-slate-950/90 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-brand-500 text-lg font-extrabold text-slate-950 shadow">
+                🏫
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-white">
+                  SIM Pembelajaran Jarimatika 3D
+                </p>
+                <p className="text-[11px] text-cyan-300">
+                  Aplikasi Portal Khusus Sekolah Berlangganan
+                </p>
+              </div>
+            </div>
+            <a
+              href={publicWebsiteUrl}
+              className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+            >
+              ← Website Umum
+            </a>
+          </div>
+        </header>
+
+        <main className="mx-auto grid max-w-5xl gap-8 px-4 py-12 lg:grid-cols-5 lg:items-start">
+          <div className="space-y-5 lg:col-span-2">
+            <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 text-xs font-bold text-cyan-200">
+              🔐 Portal Sekolah Terpisah · Langganan Institusi
+            </span>
+            <h1 className="text-3xl font-extrabold leading-tight text-white">
+              Sistem Informasi Manajemen Pembelajaran Sekolah
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-300">
+              Aplikasi khusus untuk sekolah mitra berlangganan Jarimatika 3D. Terpisah sepenuhnya
+              dari website publik agar data guru, siswa, wali murid, kop surat sekolah, dan rapor
+              digital terjaga aman.
+            </p>
+            <div className="space-y-2.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs text-slate-300">
+              <p className="font-bold text-white">Modul Tersedia untuk Sekolah Berlangganan:</p>
+              <p>🏛️ Pengaturan Kop Surat, Logo, NPSN, Kepala Sekolah &amp; KKM</p>
+              <p>🗺️ Kurikulum Terstruktur per Jenjang (PAUD, SD, SMP, SMA) &amp; Alur Belajar</p>
+              <p>🗂️ Master Data Guru, Siswa, Wali Murid &amp; Kode Undangan Kelas</p>
+              <p>📊 Analitik Ketuntasan &amp; Cetak Laporan Resmi A4 Berkepala Surat</p>
+              <p>🖐️ Studio Simulasi Mengajar 3D di Ruang Kelas</p>
+            </div>
+          </div>
+
+          <div className="glass rounded-3xl border-cyan-400/30 p-6 sm:p-8 lg:col-span-3">
+            <div className="mb-5 flex gap-2 rounded-xl bg-slate-900/80 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('login');
+                  setErr(null);
+                  setMsg(null);
+                }}
+                className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+                  authTab === 'login' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
+                }`}
+              >
+                Masuk Operator / Guru Sekolah
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('register');
+                  setErr(null);
+                  setMsg(null);
+                }}
+                className={`flex-1 rounded-lg py-2 text-xs font-bold transition ${
+                  authTab === 'register' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
+                }`}
+              >
+                Aktivasi Akun + Lisensi Sekolah
+              </button>
+            </div>
+
+            {err && (
+              <div className="mb-4 rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 py-2.5 text-xs text-rose-100">
+                ⚠️ {err}
+              </div>
+            )}
+            {msg && (
+              <div className="mb-4 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-xs text-emerald-100">
+                ✅ {msg}
+              </div>
+            )}
+
+            {authTab === 'login' ? (
+              <form onSubmit={handleSchoolLogin} className="space-y-4 text-xs">
+                <div>
+                  <label className="mb-1 block text-slate-300">Email Sekolah / Operator / Guru</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="operator@sekolah.sch.id"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2.5 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-slate-300">Kata Sandi</label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2.5 text-sm text-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full rounded-xl bg-cyan-500 py-3 text-sm font-extrabold text-slate-950 hover:bg-cyan-400 disabled:opacity-60"
+                >
+                  {submitting ? 'Memverifikasi Akses…' : 'Masuk ke SIM Sekolah →'}
+                </button>
+                <p className="text-center text-[11px] text-slate-400">
+                  Belum berlangganan lisensi sekolah?{' '}
+                  <a href={publicWebsiteUrl} className="font-semibold text-cyan-300 hover:underline">
+                    Lihat Paket Sekolah di Website Utama
+                  </a>
+                </p>
+              </form>
+            ) : (
+              <form onSubmit={handleSchoolRegister} className="grid gap-3.5 text-xs sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-cyan-200 font-bold">
+                    Kode Lisensi Langganan Sekolah (Wajib)
+                  </label>
+                  <input
+                    required
+                    value={licenseInput}
+                    onChange={(e) => setLicenseInput(e.target.value.toUpperCase())}
+                    placeholder="cth. JRM-ENT-2026-SDN01M"
+                    className="w-full rounded-xl border border-cyan-400/50 bg-slate-900/80 px-3.5 py-2.5 font-mono text-sm text-cyan-200"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-slate-300">Nama Lengkap Operator / Guru</label>
+                  <input
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Ibu Ratna Sari, S.Pd"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-slate-300">Peran di Sekolah</label>
+                  <select
+                    value={staffRole}
+                    onChange={(e) => setStaffRole(e.target.value as 'school_admin' | 'teacher')}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2.5 text-white"
+                  >
+                    <option value="school_admin">Operator / Admin Sekolah</option>
+                    <option value="teacher">Guru / Wali Kelas</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-slate-300">Nama Sekolah / Institusi</label>
+                  <input
+                    required
+                    value={schoolOrg}
+                    onChange={(e) => setSchoolOrg(e.target.value)}
+                    placeholder="SD Negeri 01 Mojokerto"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-slate-300">Email Resmi Sekolah</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="guru@sekolah.sch.id"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-slate-300">Buat Kata Sandi</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2.5 text-white"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full rounded-xl bg-emerald-500 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
+                  >
+                    {submitting ? 'Memverifikasi Lisensi…' : 'Aktifkan SIM Sekolah & Masuk →'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const isStaff =
+    profile?.role === 'teacher' ||
+    profile?.role === 'school_admin' ||
+    profile?.role === 'enterprise_admin' ||
+    profile?.role === 'admin';
+
+  const lic = overview?.license;
+  const isSubscriptionActive =
+    Boolean(overview?.has_license && lic) &&
+    lic!.status !== 'Expired' &&
+    lic!.status !== 'Nonaktif';
+
+  const headerSchoolName =
+    overview?.settings?.school_name || lic?.holder_name || profile?.organization || 'SIM Sekolah Jarimatika 3D';
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      {/* Standalone SIM Sekolah Top Navigation */}
+      <header className="no-print sticky top-0 z-40 border-b border-white/10 bg-slate-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            {overview?.settings?.logo_data_url ? (
+              <img
+                src={overview.settings.logo_data_url}
+                alt="Logo Sekolah"
+                className="h-10 w-10 rounded-xl bg-white object-contain p-1"
+              />
+            ) : (
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/20 text-lg">
+                🏫
+              </div>
+            )}
+            <div>
+              <p className="text-sm font-extrabold text-white">{headerSchoolName}</p>
+              <p className="text-[11px] text-cyan-300">
+                SIM Pembelajaran Jarimatika 3D
+                {overview?.settings?.npsn ? ` · NPSN ${overview.settings.npsn}` : ''}
+                {overview?.settings?.academic_year
+                  ? ` · TA ${overview.settings.academic_year} (${overview.settings.semester})`
+                  : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isSubscriptionActive && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPortalMode('sim')}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                    portalMode === 'sim'
+                      ? 'bg-cyan-500 text-slate-950'
+                      : 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  📊 Dasbor SIM Sekolah
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPortalMode('studio')}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                    portalMode === 'studio'
+                      ? 'bg-brand-500 text-white'
+                      : 'border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  🖐️ Studio Mengajar 3D
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPortalMode('sim');
+                    setWorkspaceTab('settings');
+                  }}
+                  className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-white/10"
+                >
+                  🏛️ Kop Surat
+                </button>
+              </>
+            )}
+            {(profile?.role === 'enterprise_admin' || profile?.role === 'admin') && (
+              <input
+                value={adminLicenseCode}
+                onChange={(e) => setAdminLicenseCode(e.target.value.toUpperCase())}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void loadSchoolContext(adminLicenseCode);
+                }}
+                placeholder="Ganti Kode Lisensi Sekolah"
+                className="w-44 rounded-xl border border-cyan-400/35 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white"
+              />
+            )}
+            <a
+              href={publicWebsiteUrl}
+              className="rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
+            >
+              Website Umum
+            </a>
+            <button
+              type="button"
+              onClick={() => void supabase.auth.signOut()}
+              className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/25"
+            >
+              Keluar
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 py-6">
+        {err && (
+          <div className="mb-4 rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 py-2.5 text-xs text-rose-100">
+            ⚠️ {err}
+          </div>
+        )}
+        {msg && (
+          <div className="mb-4 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-xs text-emerald-100">
+            ✅ {msg}
+          </div>
+        )}
+
+        {/* 2. SUBSCRIPTION / ROLE GATES */}
+        {(!isStaff || !isSubscriptionActive) && (
+          <div className="mx-auto max-w-2xl glass rounded-3xl border-amber-400/35 p-8 text-center">
+            <div className="text-4xl">{!isStaff ? '🔒' : '🏫'}</div>
+            <h1 className="mt-3 text-2xl font-extrabold text-white">
+              {!isStaff
+                ? 'Akses Terbatas: Khusus Sekolah Berlangganan'
+                : 'Aktifkan Lisensi Langganan Sekolah'}
+            </h1>
+            <p className="mt-2 text-sm text-slate-300">
+              {!isStaff
+                ? `Akun Anda (${profile?.display_name || user.email}) saat ini berstatus "${profile?.role || 'umum'}". SIM Pembelajaran Sekolah hanya dapat dibuka oleh akun Operator Sekolah / Guru dengan Kode Lisensi Sekolah aktif.`
+                : overview?.reason ||
+                  'Masukkan Kode Lisensi Sekolah aktif Anda untuk membuka seluruh fitur SIM Pembelajaran Sekolah Jarimatika 3D.'}
+            </p>
+
+            <form onSubmit={handleActivateSchoolLicense} className="mt-6 space-y-3 text-left text-xs">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-slate-300">Kode Lisensi Sekolah</label>
+                  <input
+                    required
+                    value={licenseInput}
+                    onChange={(e) => setLicenseInput(e.target.value.toUpperCase())}
+                    placeholder="cth. JRM-ENT-2026-SDN01M"
+                    className="w-full rounded-xl border border-cyan-400/40 bg-slate-900 px-3.5 py-2.5 font-mono text-sm text-cyan-200"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-slate-300">Peran Pengelola</label>
+                  <select
+                    value={staffRole}
+                    onChange={(e) => setStaffRole(e.target.value as 'school_admin' | 'teacher')}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white"
+                  >
+                    <option value="school_admin">Operator / Admin Sekolah</option>
+                    <option value="teacher">Guru Pengampu</option>
+                  </select>
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-xl bg-cyan-500 py-3 text-sm font-extrabold text-slate-950 hover:bg-cyan-400 disabled:opacity-60"
+              >
+                {submitting ? 'Memverifikasi Langganan…' : 'Verifikasi & Buka SIM Sekolah'}
+              </button>
+            </form>
+
+            <div className="mt-5 flex flex-wrap justify-center gap-3 text-xs">
+              <a
+                href={publicWebsiteUrl}
+                className="rounded-xl border border-white/15 px-4 py-2 text-slate-300 hover:bg-white/10"
+              >
+                ← Kembali ke Website Umum
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* 3. ACTIVE SUBSCRIBED SCHOOL DASHBOARD */}
+        {isStaff && isSubscriptionActive && lic && portalMode === 'sim' && (
+          <SchoolWorkspace
+            key={`${lic.license_key}-${workspaceTab}`}
+            license={lic}
+            classrooms={overview?.classrooms ?? []}
+            members={overview?.members ?? []}
+            operationStats={overview?.operation_stats ?? []}
+            guardians={overview?.guardians ?? []}
+            rosterEntries={overview?.roster_entries ?? []}
+            settings={overview?.settings}
+            curriculumUnits={overview?.curriculum_units ?? []}
+            initialTab={workspaceTab}
+            isLivePostgres
+            canCreateClassroom
+            canManageLicenseSeats={
+              profile?.role === 'school_admin' ||
+              profile?.role === 'enterprise_admin' ||
+              profile?.role === 'admin'
+            }
+            onSimulateUnit={launchUnitSimulation}
+            onCreateClassroom={async (name, lvl) => {
+              await createSchoolClassroom(name, lvl);
+              await loadSchoolContext();
+            }}
+            onReleaseMember={async (id) => {
+              await releaseSchoolMember(id);
+              await loadSchoolContext();
+            }}
+            onRefresh={() => loadSchoolContext()}
+          />
+        )}
+
+        {/* 4. BUILT-IN CLASSROOM 3D TEACHING STUDIO (INSIDE SCHOOL PORTAL) */}
+        {isStaff && isSubscriptionActive && lic && portalMode === 'studio' && (
+          <div className="space-y-4">
+            <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border-cyan-400/30 p-4 text-xs">
+              <div>
+                <p className="font-bold text-cyan-300">
+                  🖐️ Studio Peraga Mengajar 3D Sekolah · {headerSchoolName}
+                </p>
+                <p className="text-slate-300">
+                  {selectedStudioUnit
+                    ? `${selectedStudioUnit.faseLabel} (${selectedStudioUnit.gradeLabel}) — ${selectedStudioUnit.title}`
+                    : 'Pilih unit kurikulum di samping untuk diperagakan di kelas.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedStudioUnit?.unitCode ?? ''}
+                  onChange={(e) => {
+                    const found = schoolCurriculum.find((u) => u.unitCode === e.target.value);
+                    if (found) launchUnitSimulation(found);
+                  }}
+                  className="rounded-xl border border-white/15 bg-slate-900 px-3 py-2 text-xs text-white"
+                >
+                  {schoolCurriculum
+                    .filter((u) => u.isEnabled)
+                    .map((u) => (
+                      <option key={u.unitCode} value={u.unitCode}>
+                        [{u.educationLevel.toUpperCase()} · {u.gradeLabel}] {u.title}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setPortalMode('sim')}
+                  className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 font-bold text-white hover:bg-white/10"
+                >
+                  ← Kembali ke SIM Sekolah
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-12">
+              <div className="space-y-3 lg:col-span-7">
+                <div className="glass overflow-hidden rounded-3xl p-2">
+                  <div className="h-[420px] w-full">
+                    <Scene3D
+                      left={studioSolution.steps[stepIdx]?.left ?? [false, false, false, false, false]}
+                      right={
+                        studioSolution.steps[stepIdx]?.right ?? [false, false, false, false, false]
+                      }
+                      leftLabel={studioSolution.steps[stepIdx]?.leftLabel ?? ''}
+                      rightLabel={studioSolution.steps[stepIdx]?.rightLabel ?? ''}
+                      leftHighlight={
+                        studioSolution.steps[stepIdx]?.highlight === 'left' ||
+                        studioSolution.steps[stepIdx]?.highlight === 'both'
+                      }
+                      rightHighlight={
+                        studioSolution.steps[stepIdx]?.highlight === 'right' ||
+                        studioSolution.steps[stepIdx]?.highlight === 'both'
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="glass flex flex-wrap items-center gap-3 rounded-2xl p-4 text-xs">
+                  <label className="flex items-center gap-2 text-slate-300">
+                    Nilai A:
+                    <input
+                      type="number"
+                      value={simA}
+                      onChange={(e) => {
+                        setSimA(Number(e.target.value));
+                        setStepIdx(0);
+                      }}
+                      className="w-20 rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1 text-white"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-slate-300">
+                    Nilai B:
+                    <input
+                      type="number"
+                      value={simB}
+                      onChange={(e) => {
+                        setSimB(Number(e.target.value));
+                        setStepIdx(0);
+                      }}
+                      className="w-20 rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1 text-white"
+                    />
+                  </label>
+                  {selectedStudioUnit && (
+                    <span className="rounded-lg bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200">
+                      {selectedStudioUnit.validation.badge}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5">
+                <StepPanel
+                  steps={studioSolution.steps}
+                  current={stepIdx}
+                  onSelect={(i) => {
+                    voiceDirector.stop();
+                    setStepIdx(i);
+                  }}
+                  isAutoPlaying={autoPlaying}
+                  onToggleAutoPlay={() => setAutoPlaying((v) => !v)}
+                  onSpeakCurrent={() => {
+                    const txt = studioSolution.steps[stepIdx]?.text;
+                    if (txt) {
+                      voiceDirector.speakPlain(txt, 'nara', {
+                        voiceMode,
+                        pace: voicePace,
+                        cloudConfig,
+                      });
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

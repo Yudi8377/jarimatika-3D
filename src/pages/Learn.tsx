@@ -23,6 +23,14 @@ import { AICompanionPanel } from '../components/AICompanionPanel';
 import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
 import { useSession, fetchProgress, fetchProfile, type ProgressRow } from '../lib/auth';
 import {
+  fetchStudentSchoolCurriculum,
+  type StudentSchoolCurriculumResponse,
+} from '../lib/schoolPanel';
+import {
+  buildStructuredCurriculum,
+  type ResolvedCurriculumUnit,
+} from '../lib/structuredCurriculum';
+import {
   createPersonalizedIntroNarration,
   orchestrateStepTutorial,
 } from '../lib/agents/companionAgent';
@@ -643,6 +651,10 @@ export function Learn() {
     initialLearnProblem(level.id, validOp, extraOps),
   );
   const [customAsked, setCustomAsked] = useState<ResolvedMathQuestion | null>(null);
+  const [schoolCurriculum, setSchoolCurriculum] = useState<StudentSchoolCurriculumResponse | null>(
+    null,
+  );
+  const [showCurriculumPath, setShowCurriculumPath] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [introPhase, setIntroPhase] = useState<'greeting' | 'ready' | 'lesson'>('greeting');
@@ -680,6 +692,7 @@ export function Learn() {
         : null;
     if (metaName) setUserName(metaName);
     fetchProgress(user.id).then((rows) => active && setProgressHistory(rows));
+    fetchStudentSchoolCurriculum().then((res) => active && setSchoolCurriculum(res));
     fetchProfile(user.id).then((p) => {
       if (!active) return;
       setUserName(p?.display_name ?? metaName ?? user.email?.split('@')[0] ?? null);
@@ -999,6 +1012,33 @@ export function Learn() {
 
   const methodTutorial = useMemo(() => getMethodTutorial(validOp, opDef), [validOp, opDef]);
   const whyReasons = useMemo(() => getWhyFingerRule(validOp, opDef), [validOp, opDef]);
+
+  const structuredUnits = useMemo(
+    () =>
+      buildStructuredCurriculum({
+        educationLevels: [level.id],
+        overrides: schoolCurriculum?.curriculum_units,
+        progressRows: progressHistory,
+        defaultKkm: schoolCurriculum?.settings?.kkm_threshold ?? 75,
+      }).filter((u) => u.isEnabled),
+    [level.id, schoolCurriculum, progressHistory],
+  );
+
+  function launchStructuredUnit(unit: ResolvedCurriculumUnit) {
+    voiceDirector.stop();
+    setIntroPhase('lesson');
+    setCustomAsked(null);
+    setSandboxMode(false);
+    setOp(unit.operationId);
+    setProblem({
+      a: unit.initialA,
+      b: unit.initialB,
+      variant: unit.problemVariant,
+    });
+    setStepIndex(0);
+    setIsPlaying(true);
+    setPlaybackNonce((n) => n + 1);
+  }
   const problemText = customAsked
     ? `${customAsked.label} = ?`
     : validOp === 'counting'
@@ -1052,6 +1092,92 @@ export function Learn() {
           🔄 Update Kurikulum AI
         </button>
       </div>
+
+      {/* Structured Curriculum Flow per Jenjang */}
+      {structuredUnits.length > 0 && (
+        <div className="mb-4 rounded-2xl border border-cyan-400/25 bg-cyan-500/[0.06] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs">
+              <span className="font-bold text-cyan-200">
+                🗺️ Alur Belajar Kurikulum Terstruktur · {level.name} ({level.fase})
+              </span>
+              {schoolCurriculum?.linked && schoolCurriculum.settings?.school_name && (
+                <span className="ml-2 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                  🏫 {schoolCurriculum.settings.school_name} · KKM{' '}
+                  {schoolCurriculum.settings.kkm_threshold}%
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCurriculumPath((v) => !v)}
+              className="rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 text-[11px] font-bold text-cyan-100 hover:bg-cyan-500/25"
+            >
+              {showCurriculumPath
+                ? '▲ Sembunyikan Jalur Kurikulum'
+                : `▼ Lihat ${structuredUnits.length} Unit Bertahap`}
+            </button>
+          </div>
+
+          {showCurriculumPath && (
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {structuredUnits.map((u, idx) => {
+                const isCurrentOp = validOp === u.operationId;
+                return (
+                  <div
+                    key={u.unitCode}
+                    className={`rounded-xl border p-3 text-xs transition ${
+                      u.completed
+                        ? 'border-emerald-400/40 bg-emerald-500/10'
+                        : isCurrentOp
+                          ? 'border-cyan-400/50 bg-slate-900/90'
+                          : 'border-white/10 bg-slate-900/60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                      <span className="font-bold text-cyan-300">
+                        Unit {idx + 1} · {u.gradeLabel}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-bold ${
+                          u.completed
+                            ? 'bg-emerald-500/25 text-emerald-200'
+                            : u.unlockedByPrereq
+                              ? 'bg-cyan-500/20 text-cyan-200'
+                              : 'bg-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {u.completed
+                          ? `✓ Tuntas (${u.accuracyPct}%)`
+                          : u.unlockedByPrereq
+                            ? 'Siap Dipelajari'
+                            : `Prasyarat: ${u.prerequisiteUnitCode}`}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-bold text-white">{u.title}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-300">{u.objective}</p>
+                    {u.teacherNotes && (
+                      <p className="mt-1 text-[10px] text-amber-200">📝 {u.teacherNotes}</p>
+                    )}
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="text-[10px] text-slate-400">
+                        Target {u.targetAccuracy}% · Min {u.minPracticeCount} latihan
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => launchStructuredUnit(u)}
+                        className="rounded-lg bg-cyan-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-cyan-400"
+                      >
+                        Mulai Unit →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Operation selectors */}
       <div className="mb-2 flex flex-wrap items-center gap-2">

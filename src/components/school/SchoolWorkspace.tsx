@@ -1,17 +1,35 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  defaultSchoolSettings,
   deleteSchoolGuardian,
   deleteSchoolRosterEntry,
   getSubscribedJarimatikaModules,
+  upsertSchoolCurriculumUnit,
   upsertSchoolGuardian,
   upsertSchoolRosterEntry,
+  upsertSchoolSettings,
   type SchoolClassroom,
   type SchoolGuardian,
   type SchoolLicenseInfo,
   type SchoolMemberProgress,
   type SchoolOperationStat,
   type SchoolRosterEntry,
+  type SchoolSettings,
 } from '../../lib/schoolPanel';
+import {
+  buildStructuredCurriculum,
+  type ResolvedCurriculumUnit,
+  type SchoolCurriculumUnitOverride,
+} from '../../lib/structuredCurriculum';
+
+export type SchoolWorkspaceTab =
+  | 'classes'
+  | 'curriculum'
+  | 'master'
+  | 'reports'
+  | 'print'
+  | 'settings'
+  | 'license';
 
 export interface SchoolWorkspaceProps {
   license: SchoolLicenseInfo;
@@ -20,17 +38,20 @@ export interface SchoolWorkspaceProps {
   operationStats: SchoolOperationStat[];
   guardians: SchoolGuardian[];
   rosterEntries: SchoolRosterEntry[];
+  settings?: SchoolSettings | null;
+  curriculumUnits?: SchoolCurriculumUnitOverride[];
   isLivePostgres?: boolean;
   canManageLicenseSeats?: boolean;
   canCreateClassroom?: boolean;
   onCreateClassroom?: (name: string, level: string) => Promise<void>;
   onReleaseMember?: (memberId: string, displayName: string) => Promise<void>;
+  onSimulateUnit?: (unit: ResolvedCurriculumUnit) => void;
   onRefresh?: () => Promise<void>;
   onAudit?: (module: string, action: string, target: string) => Promise<void>;
-  initialTab?: 'classes' | 'master' | 'reports' | 'print' | 'license';
+  initialTab?: SchoolWorkspaceTab;
 }
 
-type MainTab = 'classes' | 'master' | 'reports' | 'print' | 'license';
+type MainTab = SchoolWorkspaceTab;
 type MasterSubTab = 'teachers' | 'students' | 'guardians' | 'modules';
 type PrintMode = 'class_student_report' | 'master_roster_report' | 'subscribed_modules_report';
 
@@ -41,11 +62,14 @@ export function SchoolWorkspace({
   operationStats,
   guardians,
   rosterEntries,
+  settings: initialSettings,
+  curriculumUnits = [],
   isLivePostgres = true,
   canManageLicenseSeats = true,
   canCreateClassroom = true,
   onCreateClassroom,
   onReleaseMember,
+  onSimulateUnit,
   onRefresh,
   onAudit,
   initialTab = 'classes',
@@ -63,9 +87,63 @@ export function SchoolWorkspace({
   // Local mirror for non-DB offline preview fallback
   const [localGuardians, setLocalGuardians] = useState<SchoolGuardian[]>(guardians);
   const [localRoster, setLocalRoster] = useState<SchoolRosterEntry[]>(rosterEntries);
+  const [localCurriculumOverrides, setLocalCurriculumOverrides] =
+    useState<SchoolCurriculumUnitOverride[]>(curriculumUnits);
+
+  const [settingsForm, setSettingsForm] = useState<SchoolSettings>(() => ({
+    ...defaultSchoolSettings(license),
+    ...(initialSettings ?? {}),
+    school_license_code: license.license_key,
+  }));
+
+  useEffect(() => {
+    setSettingsForm({
+      ...defaultSchoolSettings(license),
+      ...(initialSettings ?? {}),
+      school_license_code: license.license_key,
+    });
+  }, [license.license_key, license.holder_name, initialSettings]);
+
+  useEffect(() => {
+    setLocalCurriculumOverrides(curriculumUnits);
+  }, [curriculumUnits]);
+
+  const [selectedCurrLevel, setSelectedCurrLevel] = useState<string>(
+    license.education_levels?.[0] ?? 'sd',
+  );
+  const [editingUnit, setEditingUnit] = useState<ResolvedCurriculumUnit | null>(null);
+  const [uTargetAcc, setUTargetAcc] = useState(75);
+  const [uMinPractice, setUMinPractice] = useState(5);
+  const [uEnabled, setUEnabled] = useState(true);
+  const [uNotes, setUNotes] = useState('');
 
   const effectiveGuardians = isLivePostgres ? guardians : localGuardians;
   const effectiveRoster = isLivePostgres ? rosterEntries : localRoster;
+  const activeSettings = settingsForm;
+  const kkmThreshold = activeSettings.kkm_threshold || 75;
+
+  const resolvedCurriculum = useMemo(
+    () =>
+      buildStructuredCurriculum({
+        educationLevels: license.education_levels,
+        entitlements: license.entitlements,
+        overrides: isLivePostgres ? curriculumUnits : localCurriculumOverrides,
+        defaultKkm: kkmThreshold,
+      }),
+    [
+      license.education_levels,
+      license.entitlements,
+      isLivePostgres,
+      curriculumUnits,
+      localCurriculumOverrides,
+      kkmThreshold,
+    ],
+  );
+
+  const levelFilteredCurriculum = useMemo(
+    () => resolvedCurriculum.filter((u) => u.educationLevel === selectedCurrLevel),
+    [resolvedCurriculum, selectedCurrLevel],
+  );
 
   // Create Classroom state
   const [className, setClassName] = useState('');
@@ -538,23 +616,199 @@ export function SchoolWorkspace({
     dateStyle: 'long',
   }).format(new Date());
 
+  async function handleSaveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      if (isLivePostgres) {
+        const saved = await upsertSchoolSettings({
+          ...settingsForm,
+          school_license_code: license.license_key,
+        });
+        setSettingsForm(saved);
+        await onRefresh?.();
+      }
+      await onAudit?.(
+        'Kop Surat & Identitas',
+        'Simpan Identitas Sekolah',
+        `${settingsForm.school_name} (${license.license_key})`,
+      );
+      setMsg(
+        `Identitas & Kop Surat "${settingsForm.school_name}" berhasil disimpan dan otomatis diterapkan ke dokumen cetak.`,
+      );
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Gagal menyimpan pengaturan sekolah.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleLogoUpload(file?: File) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 180;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setSettingsForm((prev) => ({
+            ...prev,
+            logo_data_url: canvas.toDataURL('image/png'),
+          }));
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function openUnitEditor(u: ResolvedCurriculumUnit) {
+    setEditingUnit(u);
+    setUTargetAcc(u.targetAccuracy);
+    setUMinPractice(u.minPracticeCount);
+    setUEnabled(u.isEnabled);
+    setUNotes(u.teacherNotes);
+  }
+
+  async function handleSaveCurriculumUnit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingUnit) return;
+    setBusy(true);
+    setErr(null);
+    setMsg(null);
+    const payload: SchoolCurriculumUnitOverride & { school_license_code?: string } = {
+      school_license_code: license.license_key,
+      unit_code: editingUnit.unitCode,
+      education_level: editingUnit.educationLevel,
+      fase_label: editingUnit.faseLabel,
+      grade_label: editingUnit.gradeLabel,
+      order_index: editingUnit.orderIndex,
+      title: editingUnit.title,
+      operation_id: editingUnit.operationId,
+      problem_variant: editingUnit.problemVariant ?? '',
+      prerequisite_unit_code: editingUnit.prerequisiteUnitCode ?? '',
+      target_accuracy: uTargetAcc,
+      min_practice_count: uMinPractice,
+      teacher_notes: uNotes.trim(),
+      is_enabled: uEnabled,
+    };
+    try {
+      if (isLivePostgres) {
+        await upsertSchoolCurriculumUnit(payload);
+        await onRefresh?.();
+      } else {
+        setLocalCurriculumOverrides((prev) => {
+          const exists = prev.some((x) => x.unit_code === payload.unit_code);
+          return exists
+            ? prev.map((x) => (x.unit_code === payload.unit_code ? payload : x))
+            : [...prev, payload];
+        });
+      }
+      await onAudit?.(
+        'Kurikulum Sekolah',
+        'Sesuaikan Unit Kurikulum',
+        `${editingUnit.unitCode} (${license.license_key})`,
+      );
+      setEditingUnit(null);
+      setMsg(`Unit kurikulum ${editingUnit.unitCode} (${editingUnit.title}) diperbarui.`);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Gagal memperbarui unit kurikulum.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function quickToggleUnit(u: ResolvedCurriculumUnit) {
+    setBusy(true);
+    setErr(null);
+    const payload: SchoolCurriculumUnitOverride & { school_license_code?: string } = {
+      school_license_code: license.license_key,
+      unit_code: u.unitCode,
+      education_level: u.educationLevel,
+      fase_label: u.faseLabel,
+      grade_label: u.gradeLabel,
+      order_index: u.orderIndex,
+      title: u.title,
+      operation_id: u.operationId,
+      problem_variant: u.problemVariant ?? '',
+      prerequisite_unit_code: u.prerequisiteUnitCode ?? '',
+      target_accuracy: u.targetAccuracy,
+      min_practice_count: u.minPracticeCount,
+      teacher_notes: u.teacherNotes,
+      is_enabled: !u.isEnabled,
+    };
+    try {
+      if (isLivePostgres) {
+        await upsertSchoolCurriculumUnit(payload);
+        await onRefresh?.();
+      } else {
+        setLocalCurriculumOverrides((prev) => {
+          const exists = prev.some((x) => x.unit_code === payload.unit_code);
+          return exists
+            ? prev.map((x) => (x.unit_code === payload.unit_code ? payload : x))
+            : [...prev, payload];
+        });
+      }
+      setMsg(`Unit ${u.unitCode} sekarang ${!u.isEnabled ? 'diaktifkan' : 'dinonaktifkan'}.`);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Gagal mengubah status unit kurikulum.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       {/* Header Banner */}
       <div className="no-print glass flex flex-wrap items-center justify-between gap-4 rounded-2xl border-cyan-400/30 p-5">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/15 px-3 py-0.5 text-[11px] font-bold text-cyan-200">
-            🏫 {license.plan} · {license.status} · Berlaku s.d.{' '}
-            {new Date(license.expires_at).toLocaleDateString('id-ID')}
-          </span>
-          <h2 className="mt-2 text-xl font-extrabold text-white">{license.holder_name}</h2>
-          <p className="mt-0.5 text-xs text-slate-300">
-            Kode Lisensi: <code className="font-bold text-cyan-300">{license.license_key}</code> ·
-            Jenjang: <b>{license.education_levels.map((l) => l.toUpperCase()).join(', ')}</b> · Hak
-            Akses: {(license.entitlements ?? ['3d_hands', 'ai_companion']).join(', ')}
-          </p>
+        <div className="flex items-center gap-3.5">
+          {activeSettings.logo_data_url ? (
+            <img
+              src={activeSettings.logo_data_url}
+              alt="Logo Sekolah"
+              className="h-14 w-14 rounded-xl border border-white/15 bg-white object-contain p-1"
+            />
+          ) : (
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/15 text-2xl">
+              🏫
+            </div>
+          )}
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/15 px-3 py-0.5 text-[11px] font-bold text-cyan-200">
+              {license.plan} · {license.status} · TA {activeSettings.academic_year} (
+              {activeSettings.semester}) · KKM {kkmThreshold}%
+            </span>
+            <h2 className="mt-1.5 text-xl font-extrabold text-white">
+              {activeSettings.school_name || license.holder_name}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-300">
+              {activeSettings.npsn ? (
+                <>
+                  NPSN: <b className="text-white">{activeSettings.npsn}</b> ·{' '}
+                </>
+              ) : null}
+              Lisensi: <code className="font-bold text-cyan-300">{license.license_key}</code> ·
+              Jenjang: <b>{license.education_levels.map((l) => l.toUpperCase()).join(', ')}</b> ·
+              Berlaku s.d. {new Date(license.expires_at).toLocaleDateString('id-ID')}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('settings')}
+            className="rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/25"
+          >
+            🏛️ Kop Surat &amp; Sekolah
+          </button>
           <button
             type="button"
             onClick={() => setTab('print')}
@@ -610,9 +864,11 @@ export function SchoolWorkspace({
         {(
           [
             ['classes', `👩‍🏫 Kelas & Progres (${classrooms.length})`],
+            ['curriculum', `🗺️ Kurikulum & Alur Belajar (${resolvedCurriculum.filter((u) => u.isEnabled).length})`],
             ['master', `🗂️ Master Data (${teachers.length + students.length + effectiveGuardians.length})`],
             ['reports', `📊 Laporan Analitik (${studentReportRows.length})`],
             ['print', '🖨️ Cetak Laporan Resmi (PDF)'],
+            ['settings', '🏛️ Kop Surat & Identitas Sekolah'],
             ['license', `🔑 Kuota Lisensi (${license.used_seats}/${license.max_seats})`],
           ] as const
         ).map(([id, label]) => (
@@ -630,6 +886,200 @@ export function SchoolWorkspace({
           </button>
         ))}
       </div>
+
+      {/* TAB: KURIKULUM TERSTRUKTUR PER JENJANG */}
+      {tab === 'curriculum' && (
+        <div className="space-y-4">
+          <div className="glass rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold text-white">
+                  🗺️ Kurikulum Terstruktur &amp; Alur Pembelajaran Sekolah
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  Disusun berjenjang sesuai Kurikulum Merdeka (Fase → Kelas → Prasyarat → Target KKM{' '}
+                  {kkmThreshold}%) khusus jenjang langganan sekolah ini:{' '}
+                  <b className="text-cyan-300">
+                    {license.education_levels.map((l) => l.toUpperCase()).join(', ')}
+                  </b>
+                  .
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {license.education_levels.map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setSelectedCurrLevel(lvl)}
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold uppercase transition ${
+                      selectedCurrLevel === lvl
+                        ? 'bg-cyan-500 text-slate-950'
+                        : 'border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    Jenjang {lvl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {editingUnit && (
+              <form
+                onSubmit={handleSaveCurriculumUnit}
+                className="grid gap-3 rounded-xl border border-cyan-400/40 bg-cyan-500/10 p-4 text-xs sm:grid-cols-4"
+              >
+                <div className="sm:col-span-4 flex items-center justify-between">
+                  <p className="font-bold text-cyan-200">
+                    ✏️ Pengaturan Unit {editingUnit.unitCode}: {editingUnit.title} ({editingUnit.gradeLabel})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setEditingUnit(null)}
+                    className="text-slate-400 hover:text-white"
+                  >
+                    ✕ Tutup
+                  </button>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-300">Target KKM Unit (%)</label>
+                  <input
+                    type="number"
+                    min={50}
+                    max={100}
+                    value={uTargetAcc}
+                    onChange={(e) => setUTargetAcc(Number(e.target.value))}
+                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-300">Min. Latihan Tuntas</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={uMinPractice}
+                    onChange={(e) => setUMinPractice(Number(e.target.value))}
+                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-300">Status Unit untuk Siswa</label>
+                  <select
+                    value={uEnabled ? 'enabled' : 'disabled'}
+                    onChange={(e) => setUEnabled(e.target.value === 'enabled')}
+                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-white"
+                  >
+                    <option value="enabled">Aktif di Jalur Belajar</option>
+                    <option value="disabled">Disembunyikan / Nonaktif</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="mb-1 block text-[11px] text-slate-300">Catatan / Instruksi Guru Pengampu</label>
+                  <input
+                    value={uNotes}
+                    onChange={(e) => setUNotes(e.target.value)}
+                    placeholder="cth. Wajib didampingi peraga tangan kanan-kiri selama 10 menit awal kelas…"
+                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-white"
+                  />
+                </div>
+                <div className="sm:col-span-4 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="rounded-lg bg-cyan-500 px-4 py-1.5 font-bold text-slate-950 hover:bg-cyan-400"
+                  >
+                    {busy ? 'Menyimpan…' : 'Simpan Pengaturan Unit'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Sequential Timeline Cards */}
+            <div className="space-y-3">
+              {levelFilteredCurriculum.map((u, idx) => (
+                <div
+                  key={u.unitCode}
+                  className={`relative rounded-2xl border p-4 transition ${
+                    u.isEnabled
+                      ? 'border-white/15 bg-slate-900/65 hover:border-cyan-400/35'
+                      : 'border-white/5 bg-white/[0.02] opacity-60'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500/20 font-mono text-xs font-extrabold text-cyan-200">
+                        {idx + 1}
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className="rounded bg-brand-500/20 px-2 py-0.5 font-bold text-brand-200">
+                            {u.faseLabel} · {u.gradeLabel}
+                          </span>
+                          <span className="font-mono text-slate-400">{u.unitCode}</span>
+                          {u.prerequisiteUnitCode ? (
+                            <span className="rounded bg-amber-500/15 px-2 py-0.5 text-amber-200">
+                              Prasyarat: {u.prerequisiteUnitCode}
+                            </span>
+                          ) : (
+                            <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
+                              Unit Pembuka
+                            </span>
+                          )}
+                          <span className="rounded bg-slate-800 px-2 py-0.5 text-cyan-200">
+                            {u.validation.badge}
+                          </span>
+                        </div>
+                        <h4 className="mt-1.5 text-sm font-bold text-white">{u.title}</h4>
+                        <p className="mt-0.5 text-xs text-slate-300">{u.objective}</p>
+                        <p className="mt-1.5 text-[11px] text-slate-400">
+                          Target Ketuntasan: <b className="text-emerald-300">{u.targetAccuracy}%</b> ·
+                          Min. Latihan: <b className="text-white">{u.minPracticeCount} soal</b> ·
+                          Operasi: <code className="text-cyan-300">{u.operationId}</code>
+                        </p>
+                        {u.teacherNotes && (
+                          <p className="mt-1.5 rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-100">
+                            📝 Catatan Guru: {u.teacherNotes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onSimulateUnit && (
+                        <button
+                          type="button"
+                          onClick={() => onSimulateUnit(u)}
+                          className="rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400"
+                        >
+                          🖐️ Simulasikan 3D
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openUnitEditor(u)}
+                        className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+                      >
+                        ✏️ Atur KKM &amp; Catatan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => quickToggleUnit(u)}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                          u.isEnabled
+                            ? 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                            : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                        }`}
+                      >
+                        {u.isEnabled ? '✓ Aktif' : 'Nonaktif'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: KELAS & PROGRES */}
       {tab === 'classes' && (
@@ -1296,7 +1746,7 @@ export function SchoolWorkspace({
                     <th className="py-2 pr-3">Wali Murid</th>
                     <th className="py-2 pr-3">Latihan</th>
                     <th className="py-2 pr-3">Akurasi</th>
-                    <th className="py-2">Ketuntasan (KKM 75%)</th>
+                    <th className="py-2">Ketuntasan (KKM {kkmThreshold}%)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -1307,7 +1757,7 @@ export function SchoolWorkspace({
                     const ketuntasan =
                       s.total_attempts === 0
                         ? 'Belum Latihan'
-                        : acc >= 75
+                        : acc >= kkmThreshold
                           ? 'Tuntas (Baik)'
                           : 'Perlu Bimbingan';
                     return (
@@ -1379,17 +1829,48 @@ export function SchoolWorkspace({
 
           {/* Printable Institutional Paper Sheet */}
           <div className="print-sheet rounded-2xl bg-white p-8 text-slate-900 shadow-xl">
-            <div className="border-b-2 border-slate-800 pb-4 text-center">
-              <p className="text-xs font-bold uppercase tracking-widest text-slate-500">
-                Laporan Resmi Program Pembelajaran Jarimatika 3D · Kurikulum Merdeka
+            <div className="flex items-center gap-4 border-b-4 border-double border-slate-900 pb-4">
+              {activeSettings.logo_data_url ? (
+                <img
+                  src={activeSettings.logo_data_url}
+                  alt="Logo Sekolah"
+                  className="h-20 w-20 shrink-0 object-contain"
+                />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border-2 border-slate-300 text-3xl">
+                  🏫
+                </div>
+              )}
+              <div className="flex-1 text-center">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  {activeSettings.institution_foundation ||
+                    'DINAS PENDIDIKAN / YAYASAN PENYELENGGARA'}
+                </p>
+                <h2 className="mt-0.5 text-2xl font-extrabold uppercase text-slate-900">
+                  {activeSettings.school_name || license.holder_name}
+                </h2>
+                <p className="mt-0.5 text-[11px] text-slate-700">
+                  {activeSettings.address || 'Alamat sekolah belum diatur di Pengaturan Sekolah'}
+                </p>
+                <p className="mt-0.5 text-[10px] text-slate-600">
+                  {activeSettings.npsn ? `NPSN: ${activeSettings.npsn} · ` : ''}
+                  {activeSettings.accreditation ? `Akreditasi: ${activeSettings.accreditation} · ` : ''}
+                  {activeSettings.phone ? `Telp: ${activeSettings.phone} · ` : ''}
+                  {activeSettings.email ? `Email: ${activeSettings.email} · ` : ''}
+                  {activeSettings.website ? activeSettings.website : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 text-center">
+              <p className="text-sm font-extrabold uppercase tracking-wide text-slate-900">
+                LAPORAN RESMI PROGRAM PEMBELAJARAN JARIMATIKA 3D
               </p>
-              <h2 className="mt-1 text-2xl font-extrabold uppercase text-slate-900">
-                {license.holder_name}
-              </h2>
-              <p className="mt-1 text-xs text-slate-600">
-                Kode Lisensi: <b>{license.license_key}</b> · Paket: <b>{license.plan}</b> ·
-                Jenjang: <b>{license.education_levels.map((l) => l.toUpperCase()).join(', ')}</b> ·
-                Tanggal Cetak: <b>{todayFormatted}</b>
+              <p className="text-[11px] text-slate-600">
+                Tahun Ajaran <b>{activeSettings.academic_year}</b> · Semester{' '}
+                <b>{activeSettings.semester}</b> · KKM <b>{kkmThreshold}%</b> · Lisensi{' '}
+                <b>{license.license_key}</b> · Jenjang{' '}
+                <b>{license.education_levels.map((l) => l.toUpperCase()).join(', ')}</b>
               </p>
             </div>
 
@@ -1593,16 +2074,24 @@ export function SchoolWorkspace({
             <div className="mt-10 grid grid-cols-2 gap-8 text-center text-xs">
               <div>
                 <p>Mengetahui,</p>
-                <p className="font-bold">Kepala Sekolah / Koordinator Kurikulum</p>
-                <div className="mx-auto mt-14 w-48 border-t border-slate-700 pt-1">
-                  <p className="font-semibold">( ........................................ )</p>
-                  <p className="text-[11px] text-slate-500">NIP. ..................................</p>
+                <p className="font-bold">Kepala Sekolah</p>
+                <div className="mx-auto mt-14 w-56 border-t border-slate-700 pt-1">
+                  <p className="font-semibold">
+                    {activeSettings.principal_name || '( ........................................ )'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {activeSettings.principal_nip
+                      ? `NIP. ${activeSettings.principal_nip}`
+                      : 'NIP. ..................................'}
+                  </p>
                 </div>
               </div>
               <div>
-                <p>{todayFormatted}</p>
+                <p>
+                  {activeSettings.report_city || 'Indonesia'}, {todayFormatted}
+                </p>
                 <p className="font-bold">Operator / Guru Pengampu Jarimatika 3D</p>
-                <div className="mx-auto mt-14 w-48 border-t border-slate-700 pt-1">
+                <div className="mx-auto mt-14 w-56 border-t border-slate-700 pt-1">
                   <p className="font-semibold">
                     {teachers[0]?.full_name ?? '( ........................................ )'}
                   </p>
@@ -1613,6 +2102,288 @@ export function SchoolWorkspace({
                   </p>
                 </div>
               </div>
+            </div>
+            {activeSettings.footer_note && (
+              <p className="mt-6 border-t border-slate-200 pt-2 text-center text-[10px] text-slate-500">
+                {activeSettings.footer_note}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: PENGATURAN IDENTITAS SEKOLAH & KOP SURAT */}
+      {tab === 'settings' && (
+        <div className="grid gap-5 lg:grid-cols-5">
+          <form
+            onSubmit={handleSaveSettings}
+            className="glass space-y-3.5 rounded-2xl p-5 text-xs lg:col-span-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-extrabold text-white">
+                  🏛️ Pengaturan Kop Surat &amp; Identitas Sekolah
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Data di bawah otomatis tampil pada portal SIM Sekolah dan kop surat cetak laporan
+                  resmi A4.
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-xl bg-emerald-500 px-4 py-2 font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+              >
+                {busy ? 'Menyimpan…' : '💾 Simpan Kop Surat'}
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-slate-300">
+                  Instansi Induk / Dinas Pendidikan / Yayasan (Baris 1 Kop Surat)
+                </label>
+                <input
+                  value={settingsForm.institution_foundation}
+                  onChange={(e) =>
+                    setSettingsForm((p) => ({ ...p, institution_foundation: e.target.value }))
+                  }
+                  placeholder="cth. PEMERINTAH KOTA MOJOKERTO · DINAS PENDIDIKAN"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-slate-300">
+                  Nama Resmi Sekolah (Baris Utama Kop Surat)
+                </label>
+                <input
+                  required
+                  value={settingsForm.school_name}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, school_name: e.target.value }))}
+                  placeholder="cth. SD NEGERI 01 MOJOKERTO"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white font-semibold"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">NPSN</label>
+                <input
+                  value={settingsForm.npsn}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, npsn: e.target.value }))}
+                  placeholder="8 digit NPSN"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Akreditasi</label>
+                <input
+                  value={settingsForm.accreditation}
+                  onChange={(e) =>
+                    setSettingsForm((p) => ({ ...p, accreditation: e.target.value }))
+                  }
+                  placeholder="A (Unggul) / B"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-slate-300">Alamat Lengkap Sekolah</label>
+                <input
+                  value={settingsForm.address}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, address: e.target.value }))}
+                  placeholder="Jl. Pendidikan No. 10, Kec..., Kota..., Kode Pos"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Telepon</label>
+                <input
+                  value={settingsForm.phone}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="(0321) 321456"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Email Resmi</label>
+                <input
+                  value={settingsForm.email}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="tu@sekolah.sch.id"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Website Sekolah</label>
+                <input
+                  value={settingsForm.website}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, website: e.target.value }))}
+                  placeholder="https://sekolah.sch.id"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Kota Penandatanganan Laporan</label>
+                <input
+                  value={settingsForm.report_city}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, report_city: e.target.value }))}
+                  placeholder="Mojokerto"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Nama Kepala Sekolah</label>
+                <input
+                  value={settingsForm.principal_name}
+                  onChange={(e) =>
+                    setSettingsForm((p) => ({ ...p, principal_name: e.target.value }))
+                  }
+                  placeholder="Nama lengkap & gelar"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">NIP Kepala Sekolah</label>
+                <input
+                  value={settingsForm.principal_nip}
+                  onChange={(e) =>
+                    setSettingsForm((p) => ({ ...p, principal_nip: e.target.value }))
+                  }
+                  placeholder="196905141994032005"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Tahun Ajaran</label>
+                <input
+                  value={settingsForm.academic_year}
+                  onChange={(e) =>
+                    setSettingsForm((p) => ({ ...p, academic_year: e.target.value }))
+                  }
+                  placeholder="2026/2027"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-slate-300">Semester</label>
+                  <select
+                    value={settingsForm.semester}
+                    onChange={(e) =>
+                      setSettingsForm((p) => ({
+                        ...p,
+                        semester: e.target.value as 'Ganjil' | 'Genap',
+                      }))
+                    }
+                    className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-2.5 py-2 text-white"
+                  >
+                    <option value="Ganjil">Ganjil</option>
+                    <option value="Genap">Genap</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-slate-300">KKM (%)</label>
+                  <input
+                    type="number"
+                    min={50}
+                    max={100}
+                    value={settingsForm.kkm_threshold}
+                    onChange={(e) =>
+                      setSettingsForm((p) => ({ ...p, kkm_threshold: Number(e.target.value) || 75 }))
+                    }
+                    className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-2.5 py-2 text-white"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-slate-300">Upload Logo Sekolah (PNG/JPG)</label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleLogoUpload(e.target.files?.[0])}
+                    className="text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-500/20 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-cyan-200 hover:file:bg-cyan-500/30"
+                  />
+                  {settingsForm.logo_data_url && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsForm((p) => ({ ...p, logo_data_url: '' }))}
+                      className="rounded-lg border border-rose-400/40 px-2.5 py-1 text-[11px] text-rose-200"
+                    >
+                      Hapus Logo
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-slate-300">Catatan Kaki Dokumen Cetak</label>
+                <input
+                  value={settingsForm.footer_note}
+                  onChange={(e) =>
+                    setSettingsForm((p) => ({ ...p, footer_note: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-white/15 bg-slate-900/75 px-3 py-2 text-white"
+                />
+              </div>
+            </div>
+          </form>
+
+          {/* Live Preview Kop Surat */}
+          <div className="space-y-3 lg:col-span-2">
+            <div className="glass rounded-2xl p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                👁️ Pratinjau Langsung Kop Surat Resmi
+              </p>
+              <div className="mt-3 rounded-xl bg-white p-5 text-slate-900 shadow-lg">
+                <div className="flex items-center gap-3 border-b-4 border-double border-slate-900 pb-3">
+                  {settingsForm.logo_data_url ? (
+                    <img
+                      src={settingsForm.logo_data_url}
+                      alt="Preview Logo"
+                      className="h-14 w-14 shrink-0 object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-slate-300 text-2xl">
+                      🏫
+                    </div>
+                  )}
+                  <div className="flex-1 text-center">
+                    <p className="text-[9px] font-bold uppercase tracking-wider text-slate-600">
+                      {settingsForm.institution_foundation || 'INSTANSI INDUK'}
+                    </p>
+                    <p className="text-sm font-extrabold uppercase text-slate-900">
+                      {settingsForm.school_name || 'NAMA SEKOLAH'}
+                    </p>
+                    <p className="text-[9px] text-slate-700">{settingsForm.address || 'Alamat sekolah'}</p>
+                    <p className="text-[8px] text-slate-500">
+                      NPSN: {settingsForm.npsn || '—'} · Akreditasi {settingsForm.accreditation || 'A'}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center justify-between text-[10px] text-slate-600">
+                  <span>TA {settingsForm.academic_year} ({settingsForm.semester})</span>
+                  <span>KKM {settingsForm.kkm_threshold}%</span>
+                </div>
+                <div className="mt-6 flex justify-between text-center text-[9px] text-slate-700">
+                  <div>
+                    <p>Kepala Sekolah,</p>
+                    <p className="mt-6 font-bold underline">
+                      {settingsForm.principal_name || '..........................'}
+                    </p>
+                    <p>NIP. {settingsForm.principal_nip || '..............'}</p>
+                  </div>
+                  <div>
+                    <p>{settingsForm.report_city || 'Indonesia'}, {todayFormatted}</p>
+                    <p className="mt-6 font-bold underline">Operator / Guru</p>
+                    <p>{license.license_key}</p>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab('print')}
+                className="mt-3 w-full rounded-xl border border-cyan-400/40 bg-cyan-500/15 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-500/25"
+              >
+                🖨️ Buka Cetak Laporan Lengkap (A4) →
+              </button>
             </div>
           </div>
         </div>

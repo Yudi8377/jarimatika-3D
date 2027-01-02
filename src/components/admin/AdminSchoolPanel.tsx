@@ -9,7 +9,9 @@ import {
   type SchoolMemberProgress,
   type SchoolOperationStat,
   type SchoolRosterEntry,
+  type SchoolSettings,
 } from '../../lib/schoolPanel';
+import type { SchoolCurriculumUnitOverride } from '../../lib/structuredCurriculum';
 import { SchoolWorkspace } from '../school/SchoolWorkspace';
 
 interface Props {
@@ -232,6 +234,8 @@ export function AdminSchoolPanel({
     operation_stats: SchoolOperationStat[];
     guardians: SchoolGuardian[];
     roster_entries: SchoolRosterEntry[];
+    settings?: SchoolSettings | null;
+    curriculum_units?: SchoolCurriculumUnitOverride[];
   } | null>(null);
   const [previewClassrooms, setPreviewClassrooms] =
     useState<SchoolClassroom[]>(PREVIEW_CLASSROOMS);
@@ -265,6 +269,8 @@ export function AdminSchoolPanel({
           operation_stats: ov.operation_stats ?? [],
           guardians: ov.guardians ?? [],
           roster_entries: ov.roster_entries ?? [],
+          settings: ov.settings ?? null,
+          curriculum_units: ov.curriculum_units ?? [],
         });
       } else {
         setLiveOverview(null);
@@ -367,12 +373,12 @@ export function AdminSchoolPanel({
             ))}
           </select>
           <a
-            href={`${(import.meta.env.BASE_URL || '/').replace(/enterprise\/?$/, '')}school-portal`}
+            href={`${(import.meta.env.BASE_URL || '/').replace(/enterprise\/?$/, '')}school/`}
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-white/10"
           >
-            ↗ Portal Sekolah
+            ↗ SIM Sekolah Mandiri (/school/)
           </a>
           {loadingLive && <span className="text-[11px] text-cyan-300">Menyinkronkan…</span>}
         </div>
@@ -386,6 +392,8 @@ export function AdminSchoolPanel({
         operationStats={effectiveOpStats}
         guardians={effectiveGuardians}
         rosterEntries={effectiveRoster}
+        settings={liveOverview?.settings}
+        curriculumUnits={liveOverview?.curriculum_units ?? []}
         isLivePostgres={isLivePostgres && Boolean(liveOverview)}
         canCreateClassroom
         canManageLicenseSeats
