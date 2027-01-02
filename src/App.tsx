@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from 'react';
-import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { NavBar } from './components/NavBar';
 import { LandingAuth } from './pages/LandingAuth';
 import { PublicWebsite } from './pages/PublicWebsite';
@@ -85,12 +85,14 @@ function AppShell({
   latestVersion,
 }: AppShellProps) {
   const location = useLocation();
+  const isPublicLanding = location.pathname === '/' || location.pathname === '';
   const isAuthPage = location.pathname === '/auth' || location.pathname === '/login';
-  const showPublicOnetelFooter = !loading && !isRecoveryMode && !isAuthenticated && !isAuthPage;
+  const showAppNavBar = !loading && !isRecoveryMode && !isPublicLanding && !isAuthPage;
+  const showPublicOnetelFooter = !loading && !isRecoveryMode && isPublicLanding;
 
   return (
       <div className="flex min-h-screen flex-col bg-[#101010]">
-        {isAuthenticated && <NavBar />}
+        {showAppNavBar && <NavBar />}
 
         <main className="flex-1">
           {loading ? (
@@ -110,41 +112,6 @@ function AppShell({
               onRecoveryDone={clearRecoveryMode}
               onOpenLegalModal={setLegalModal}
             />
-          ) : !isAuthenticated ? (
-            <Suspense
-              fallback={
-                <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-[#9e9e9e]">
-                  Memuat halaman…
-                </div>
-              }
-            >
-              <Routes>
-                <Route path="/" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
-                <Route
-                  path="/auth"
-                  element={
-                    <LandingAuth
-                      isRecoveryMode={false}
-                      onRecoveryDone={clearRecoveryMode}
-                      onOpenLegalModal={setLegalModal}
-                    />
-                  }
-                />
-                <Route
-                  path="/login"
-                  element={
-                    <LandingAuth
-                      isRecoveryMode={false}
-                      onRecoveryDone={clearRecoveryMode}
-                      onOpenLegalModal={setLegalModal}
-                    />
-                  }
-                />
-                <Route path="/school/*" element={<SchoolApp />} />
-                <Route path="/school-portal/*" element={<SchoolApp />} />
-                <Route path="*" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
-              </Routes>
-            </Suspense>
           ) : (
             <Suspense
               fallback={
@@ -154,13 +121,49 @@ function AppShell({
               }
             >
               <Routes>
-                <Route path="/" element={<Home />} />
+                {/* Public Website Root (always open to public, even if signed in) */}
+                <Route path="/" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
+                {/* Public Interactive Learning & Practice (no login required) */}
                 <Route path="/learn" element={<Learn />} />
                 <Route path="/practice" element={<Practice />} />
+                {/* Progress & Profile (shows guest preview or signed-in cloud progress) */}
                 <Route path="/profile" element={<Profile />} />
+                {/* Personal Account Dashboard (for signed-in users, or friendly invite for guests) */}
+                <Route path="/dashboard" element={<Home />} />
+                <Route path="/home" element={<Home />} />
+                {/* Auth Portal (redirects to /dashboard once signed in) */}
+                <Route
+                  path="/auth"
+                  element={
+                    isAuthenticated ? (
+                      <Navigate to="/dashboard" replace />
+                    ) : (
+                      <LandingAuth
+                        isRecoveryMode={false}
+                        onRecoveryDone={clearRecoveryMode}
+                        onOpenLegalModal={setLegalModal}
+                      />
+                    )
+                  }
+                />
+                <Route
+                  path="/login"
+                  element={
+                    isAuthenticated ? (
+                      <Navigate to="/dashboard" replace />
+                    ) : (
+                      <LandingAuth
+                        isRecoveryMode={false}
+                        onRecoveryDone={clearRecoveryMode}
+                        onOpenLegalModal={setLegalModal}
+                      />
+                    )
+                  }
+                />
+                {/* School Portal (requires school institution login) */}
                 <Route path="/school/*" element={<SchoolApp />} />
                 <Route path="/school-portal/*" element={<SchoolApp />} />
-                <Route path="*" element={<Home />} />
+                <Route path="*" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
               </Routes>
             </Suspense>
           )}
@@ -170,15 +173,24 @@ function AppShell({
         <footer className="no-print border-t border-[#282828] bg-[#1c1c1c] py-6 text-center text-xs text-[#999999]">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4">
             <p>
-              Jarimatika 3D {latestVersion} · Website Produk &amp; Aplikasi Belajar Kurikulum Merdeka
+              Jarimatika 3D {latestVersion} · Website Umum &amp; Studio Belajar Kurikulum Merdeka
             </p>
             <div className="flex flex-wrap items-center gap-4">
+              <Link to="/" className="text-[#d4d4d4] hover:text-white">
+                Beranda Umum
+              </Link>
+              <Link to="/learn" className="text-[#ffa500] hover:underline">
+                Belajar 3D
+              </Link>
+              <Link to="/practice" className="text-[#ffa500] hover:underline">
+                Latihan
+              </Link>
               {isAuthenticated ? (
-                <Link to="/learn" className="text-[#ffa500] hover:underline">
-                  Belajar 3D
+                <Link to="/dashboard" className="text-[#f3a6e1] hover:underline">
+                  Dashboard Akun
                 </Link>
               ) : (
-                <Link to="/auth" className="text-[#ffa500] hover:underline">
+                <Link to="/auth" className="text-[#f3a6e1] hover:underline">
                   Masuk / Daftar
                 </Link>
               )}

@@ -16,6 +16,7 @@ import {
 import { getRoleMeta, type AccountType } from '../lib/rbac';
 import { UpgradeCheckoutModal } from '../components/UpgradeCheckoutModal';
 import { fetchMyBillingOrders, type BillingOrder } from '../lib/pricing';
+import { clearGuestProgress, loadGuestProgress } from '../lib/guestProgress';
 
 const OP_LABEL: Record<string, string> = {
   counting: 'Menghitung (1–100)',
@@ -73,7 +74,7 @@ export function Profile() {
   useEffect(() => {
     if (!user) {
       setProfile(null);
-      setProgress([]);
+      setProgress(loadGuestProgress());
       return;
     }
     let active = true;
@@ -113,7 +114,90 @@ export function Profile() {
   }
 
   if (!user) {
-    return <Centered>Silakan masuk terlebih dahulu.</Centered>;
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10">
+        <div className="onetel-card p-6 sm:p-8">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#009988]/15 px-3.5 py-1 text-xs font-semibold text-[#5eead4]">
+            📊 Progres Mode Umum (Tanpa Akun)
+          </div>
+          <h1 className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
+            Progres Latihan Lokal &amp; Akun Belajar
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#b8b8b8]">
+            Anda dapat belajar di <b className="text-white">Belajar 3D</b> dan mengerjakan soal di{' '}
+            <b className="text-white">Latihan</b> tanpa login. Namun,{' '}
+            <strong className="text-white">Progres &amp; Profil Cloud</strong> memerlukan akun agar
+            riwayat nilai tersimpan permanen lintas perangkat, bisa dipantau orang tua/guru, dan
+            terhubung dengan kelas sekolah.
+          </p>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link to="/auth" className="onetel-btn-magenta px-6 py-2.5">
+              Masuk dengan Akun
+            </Link>
+            <Link to="/auth?mode=signup" className="onetel-btn px-6 py-2.5">
+              Daftar Gratis (Gmail / Sekolah)
+            </Link>
+            <Link
+              to="/practice"
+              className="rounded-full bg-white/[0.06] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#009988]"
+            >
+              Lanjut Latihan →
+            </Link>
+          </div>
+        </div>
+
+        {/* Local Guest Session Stats */}
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <Stat label="Soal Latihan (Browser Ini)" value={stats.total} />
+          <Stat label="Jawaban Benar" value={stats.correct} />
+          <Stat label="Akurasi Sesi" value={`${stats.accuracy}%`} />
+        </div>
+
+        <div className="onetel-card mt-6 p-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold text-white">Riwayat Latihan Sementara (Perangkat Ini)</h2>
+            {progress.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearGuestProgress();
+                  setProgress([]);
+                }}
+                className="rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-neutral-300 hover:bg-rose-500/20 hover:text-rose-200"
+              >
+                Bersihkan Skor Lokal
+              </button>
+            )}
+          </div>
+          {progress.length === 0 ? (
+            <p className="text-sm text-[#9e9e9e]">
+              Belum ada latihan yang dikerjakan di perangkat ini. Yuk coba kerjakan soal di menu{' '}
+              <Link to="/practice" className="font-semibold text-[#ffa500] hover:underline">
+                Latihan
+              </Link>
+              !
+            </p>
+          ) : (
+            <div className="thin-scroll max-h-72 space-y-2 overflow-y-auto pr-1">
+              {progress.slice(0, 20).map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3.5 py-2 text-sm"
+                >
+                  <span className="text-neutral-200">
+                    {OP_LABEL[p.operation] ?? p.operation}: <b>{p.problem}</b>
+                  </span>
+                  <span className={p.correct ? 'text-emerald-300' : 'text-rose-300'}>
+                    {p.correct ? '✓ Benar' : `✗ ${p.given_answer ?? '—'}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
   async function saveProfile() {

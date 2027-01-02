@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import {
   LEVELS,
@@ -22,6 +23,7 @@ import { StepPanel } from '../components/StepPanel';
 import { AICompanionPanel } from '../components/AICompanionPanel';
 import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
 import { useSession, fetchProgress, fetchProfile, type ProgressRow } from '../lib/auth';
+import { loadGuestProgress } from '../lib/guestProgress';
 import {
   fetchStudentSchoolCurriculum,
   type StudentSchoolCurriculumResponse,
@@ -680,7 +682,8 @@ export function Learn() {
 
   useEffect(() => {
     if (!user) {
-      setProgressHistory([]);
+      setProgressHistory(loadGuestProgress());
+      setSchoolCurriculum(null);
       setUserName(null);
       setProfileLoaded(true);
       return;
@@ -1067,6 +1070,25 @@ export function Learn() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
+      {/* Subtle Non-Blocking Public Mode Info Chip */}
+      {!user && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.04] px-4 py-2.5 text-xs text-neutral-300">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#009988]" />
+            <span>
+              <strong className="text-white">Mode Belajar Umum (Tanpa Login)</strong> — Seluruh
+              materi PAUD–Umum &amp; Tangan 3D terbuka gratis untuk semua pengunjung.
+            </span>
+          </div>
+          <Link
+            to="/auth"
+            className="rounded-full bg-[#d54ab6]/20 px-3 py-1 font-semibold text-[#f3a6e1] transition hover:bg-[#d54ab6] hover:text-white"
+          >
+            Masuk untuk Simpan Progres →
+          </Link>
+        </div>
+      )}
+
       {/* Level selectors */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">

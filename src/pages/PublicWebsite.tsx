@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Scene3D } from '../components/Scene3D';
+import { useSession } from '../lib/auth';
+import { supabase } from '../lib/supabaseClient';
 import {
   binaryToHands,
   getHandLabels,
@@ -192,8 +194,8 @@ const FAQ_ITEMS = [
     a: 'Saat anak masuk aplikasi, Kak Nara menyapa anak dengan namanya secara hangat terlebih dahulu (tidak langsung membombardir materi). Setelah anak siap, Kak Raka memandu pose jari 3D langkah demi langkah selaras antara gerakan tangan dan suara.',
   },
   {
-    q: 'Apa perbedaan Portal SIM Sekolah (/school/) dan Website Umum (/)?',
-    a: 'Website Umum (/) ditujukan untuk masyarakat umum dan pengguna personal/siswa belajar mandiri. Sementara itu, Portal SIM Sekolah (/school/) adalah aplikasi Sistem Informasi Manajemen Pembelajaran terpisah khusus untuk sekolah berlangganan aktif — mencakup Pengaturan Kop Surat & Identitas Sekolah, Kurikulum Terstruktur per Jenjang, Master Data Guru/Siswa/Wali Murid, analitik ketuntasan KKM, serta Cetak Laporan Resmi A4.',
+    q: 'Apakah Belajar 3D, Latihan, Progres, dan SIM Sekolah harus login akun dulu?',
+    a: 'Website Utama (/), menu Belajar 3D (/learn), dan menu Latihan (/practice) TERBUKA GRATIS UNTUK UMUM tanpa wajib login akun! Siapa pun bisa langsung mencoba gerakan tangan 3D dan soal latihan. Sementara itu, Progres & Profil (/profile) memerlukan akun hanya jika ingin menyimpan riwayat belajar ke cloud secara permanen, dan Portal SIM Sekolah (/school/) wajib login menggunakan akun sekolah berlangganan demi keamanan data guru, siswa, kop surat, serta rapor A4.',
   },
   {
     q: 'Apakah sekolah bisa mencoba dulu sebelum berlangganan?',
@@ -211,6 +213,7 @@ function formatIDR(val: number): string {
 }
 
 export function PublicWebsite({ onOpenLegalModal }: Props) {
+  const { user } = useSession();
   const baseUrl = import.meta.env.BASE_URL || '/';
   const [activeDemoIdx, setActiveDemoIdx] = useState(0);
   const [stepIdx, setStepIdx] = useState<number | null>(null);
@@ -309,36 +312,33 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
   }
 
   const navItems = [
-    { id: 'top', label: 'BERANDA' },
-    { id: 'studio3d', label: 'STUDIO 3D' },
-    { id: 'galeri', label: 'GALERI' },
-    { id: 'kurikulum', label: 'KURIKULUM' },
-    { id: 'harga', label: 'HARGA' },
-    { id: 'kontak', label: 'KONTAK' },
+    { id: 'top', label: 'Beranda' },
+    { id: 'kurikulum', label: 'Kurikulum' },
+    { id: 'harga', label: 'Harga' },
   ];
 
   return (
     <div className="min-h-screen bg-[#101010] text-[#b8b8b8]">
-      {/* ONETEL FLOATING NAVBAR (#202020 + 6px solid #d54ab6 left bar) */}
+      {/* ONETEL FLOATING GLASS NAVBAR */}
       <div className="sticky top-0 z-40 px-3 pt-4 sm:px-6">
         <header className="onetel-navbar mx-auto max-w-[1040px]">
           <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
-            {/* Onetel Iconic Pink Circle + Bold Wordmark */}
+            {/* Iconic Pink Circle + Bold Wordmark */}
             <a
               href="#top"
               onClick={() => handleNavClick('top')}
-              className="group flex items-center gap-1.5 py-1"
+              className="group flex items-center gap-1.5 py-1 shrink-0"
             >
               <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d54ab6] text-base font-black text-white transition group-hover:scale-105">
                 ✋
               </span>
-              <span className="text-xl font-extrabold tracking-wide text-white sm:text-2xl">
+              <span className="text-lg font-extrabold tracking-wide text-white sm:text-xl">
                 JARIMATIKA<span className="text-[#ffa500]">3D</span>
               </span>
             </a>
 
-            {/* Clean Onetel Uppercase Links (Non-boxy airy spacing) */}
-            <nav className="hidden items-center gap-1 text-[12px] font-medium tracking-wider lg:flex">
+            {/* Clean Airy Public-First Navigation Links */}
+            <nav className="hidden items-center gap-0.5 text-[12px] font-medium lg:flex">
               {navItems.map((item) => {
                 const isActive = activeNav === item.id;
                 return (
@@ -346,7 +346,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                     key={item.id}
                     href={`#${item.id}`}
                     onClick={() => handleNavClick(item.id)}
-                    className={`rounded-full px-3.5 py-2 transition ${
+                    className={`rounded-full px-3 py-1.5 transition ${
                       isActive
                         ? 'bg-white/[0.08] text-[#ffa500]'
                         : 'text-[#f2f2f2] hover:bg-white/[0.04] hover:text-[#ffa500]'
@@ -356,67 +356,144 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   </a>
                 );
               })}
+              <Link
+                to="/learn"
+                className="rounded-full px-3 py-1.5 text-[#f2f2f2] transition hover:bg-white/[0.06] hover:text-[#ffa500]"
+              >
+                Belajar 3D
+              </Link>
+              <Link
+                to="/practice"
+                className="rounded-full px-3 py-1.5 text-[#f2f2f2] transition hover:bg-white/[0.06] hover:text-[#ffa500]"
+              >
+                Latihan
+              </Link>
+              <Link
+                to="/profile"
+                className="rounded-full px-3 py-1.5 text-[#f2f2f2] transition hover:bg-white/[0.06] hover:text-[#ffa500]"
+              >
+                Progres
+              </Link>
               <a
                 href={`${baseUrl}school/`}
-                className="rounded-full px-3.5 py-2 font-semibold text-[#5eead4] transition hover:bg-white/[0.05] hover:text-white"
+                className="rounded-full px-3 py-1.5 font-semibold text-[#5eead4] transition hover:bg-white/[0.05] hover:text-white"
               >
-                SIM SEKOLAH
+                SIM Sekolah
               </a>
-              <Link
-                to="/auth"
-                className="ml-2 rounded-full bg-white/[0.08] px-4 py-2 font-semibold text-white transition hover:bg-[#009988]"
-              >
-                MASUK
-              </Link>
+              {user ? (
+                <div className="ml-2 flex items-center gap-1.5">
+                  <Link
+                    to="/dashboard"
+                    className="rounded-full bg-[#009988] px-3.5 py-1.5 font-semibold text-white transition hover:bg-[#d54ab6]"
+                  >
+                    Dashboard
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void supabase.auth.signOut()}
+                    className="rounded-full px-3 py-1.5 text-neutral-300 transition hover:bg-white/[0.08] hover:text-white"
+                  >
+                    Keluar
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  to="/auth"
+                  className="ml-2 rounded-full bg-white/[0.08] px-4 py-1.5 font-semibold text-white transition hover:bg-[#d54ab6]"
+                >
+                  Masuk / Daftar
+                </Link>
+              )}
             </nav>
 
-            {/* Mobile Controls + Onetel Magenta Toggle */}
+            {/* Mobile Controls */}
             <div className="flex items-center gap-2 lg:hidden">
-              <Link
-                to="/auth"
-                className="border border-white/70 px-3 py-1.5 text-[11px] font-bold uppercase text-white"
-              >
-                Masuk
-              </Link>
+              {user ? (
+                <Link
+                  to="/dashboard"
+                  className="rounded-full bg-[#009988] px-3 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  Dashboard
+                </Link>
+              ) : (
+                <Link
+                  to="/learn"
+                  className="rounded-full bg-white/[0.1] px-3 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  Belajar 3D
+                </Link>
+              )}
               <button
                 type="button"
                 aria-label="Toggle Menu"
                 onClick={() => setMobileMenuOpen((v) => !v)}
-                className="grid h-10 w-10 place-items-center bg-[#d54ab6] text-white transition hover:bg-[#009988]"
+                className="grid h-9 w-9 place-items-center rounded-full bg-[#d54ab6] text-white transition hover:bg-[#009988]"
               >
-                <span className="text-lg font-bold">{mobileMenuOpen ? '✕' : '☰'}</span>
+                <span className="text-base font-bold">{mobileMenuOpen ? '✕' : '☰'}</span>
               </button>
             </div>
           </div>
 
           {mobileMenuOpen && (
-            <div className="border-t border-[#303030] bg-[#191919] px-4 py-3 lg:hidden">
-              <div className="flex flex-col gap-1 text-xs font-bold tracking-wider">
+            <div className="border-t border-white/[0.07] px-4 py-3 lg:hidden">
+              <div className="flex flex-col gap-1 text-xs font-medium">
                 {navItems.map((item) => (
                   <a
                     key={item.id}
                     href={`#${item.id}`}
                     onClick={() => handleNavClick(item.id)}
-                    className={`px-3 py-2 ${
-                      activeNav === item.id ? 'bg-[#333333] text-[#ffa500]' : 'text-[#f2f2f2]'
+                    className={`rounded-xl px-3 py-2 ${
+                      activeNav === item.id ? 'bg-white/[0.08] text-[#ffa500]' : 'text-[#f2f2f2]'
                     }`}
                   >
                     {item.label}
                   </a>
                 ))}
-                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#303030] pt-3">
+                <Link
+                  to="/learn"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3 py-2 text-[#f2f2f2] hover:bg-white/[0.05]"
+                >
+                  Belajar 3D (Gratis Umum)
+                </Link>
+                <Link
+                  to="/practice"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3 py-2 text-[#f2f2f2] hover:bg-white/[0.05]"
+                >
+                  Latihan Kuis (Gratis Umum)
+                </Link>
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl px-3 py-2 text-[#f2f2f2] hover:bg-white/[0.05]"
+                >
+                  Progres &amp; Profil
+                </Link>
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/[0.07] pt-3">
                   <a
                     href={`${baseUrl}school/`}
-                    className="bg-[#009988] px-3 py-2.5 text-center uppercase text-white"
+                    className="rounded-full bg-[#009988] px-3 py-2 text-center font-semibold text-white"
                   >
                     🏫 SIM Sekolah
                   </a>
-                  <Link
-                    to="/auth?mode=signup"
-                    className="bg-[#d54ab6] px-3 py-2.5 text-center uppercase text-white"
-                  >
-                    Daftar Gratis
-                  </Link>
+                  {user ? (
+                    <Link
+                      to="/dashboard"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="rounded-full bg-[#d54ab6] px-3 py-2 text-center font-semibold text-white"
+                    >
+                      Dashboard Saya
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/auth"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="rounded-full bg-[#d54ab6] px-3 py-2 text-center font-semibold text-white"
+                    >
+                      Masuk / Daftar
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>
@@ -448,16 +525,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link to="/auth?mode=signup" className="onetel-btn-magenta px-6 py-3">
-                Mulai Belajar Gratis
+              <Link to="/learn" className="onetel-btn-magenta px-6 py-3">
+                Mulai Belajar 3D Gratis
               </Link>
-              <a
-                href="#studio3d"
-                onClick={() => handleNavClick('studio3d')}
-                className="onetel-btn px-6 py-3"
-              >
-                Coba Tangan 3D ↓
-              </a>
+              <Link to="/practice" className="onetel-btn px-6 py-3">
+                Coba Latihan Kuis
+              </Link>
               <button
                 type="button"
                 onClick={() => playPersonaDemo('nara')}
@@ -947,8 +1020,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 demi langkah.
               </p>
             </div>
-            <Link to="/auth?mode=signup" className="onetel-btn-magenta px-5 py-3">
-              Coba Tanya AI →
+            <Link to="/learn" className="onetel-btn-magenta px-5 py-3">
+              Coba Tanya AI di Belajar 3D →
             </Link>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1364,8 +1437,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   Buka SIM Sekolah →
                 </a>
               ) : (
-                <Link to="/auth?mode=signup" className="onetel-btn-magenta px-5 py-2.5">
-                  Coba Praktik di Aplikasi →
+                <Link to="/learn" className="onetel-btn-magenta px-5 py-2.5">
+                  Coba Praktik Belajar 3D →
                 </Link>
               )}
             </div>

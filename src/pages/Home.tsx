@@ -150,6 +150,40 @@ export function Home() {
 
   const baseUrl = import.meta.env.BASE_URL || '/';
 
+  if (!user && profileReady) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-12">
+        <div className="onetel-card p-7 sm:p-10">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#009988]/15 px-3.5 py-1 text-xs font-semibold text-[#5eead4]">
+            🌿 Dashboard Pribadi Kak Nara · Memerlukan Akun
+          </div>
+          <h1 className="mt-3 text-3xl font-extrabold text-white">
+            Masuk untuk Dashboard Personal &amp; Simpan Progres
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#b8b8b8]">
+            Dashboard pribadi menampilkan sapaan nama Anda, progres cloud lintas perangkat, hak
+            akses jenjang, dan pengelola kelas. Jika Anda pengunjung umum yang ingin langsung
+            mencoba berhitung 3D tanpa akun, silakan langsung ke Belajar 3D atau Latihan!
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link to="/auth" className="onetel-btn-magenta px-6 py-3">
+              Masuk / Daftar Akun
+            </Link>
+            <Link to="/learn" className="onetel-btn px-6 py-3">
+              Langsung Belajar 3D (Gratis)
+            </Link>
+            <Link
+              to="/practice"
+              className="rounded-full bg-white/[0.06] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#009988]"
+            >
+              Langsung Latihan Kuis →
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#101010] text-[#b8b8b8]">
       {/* SLEEK ONETEL LOGGED-IN HERO WITH INTEGRATED KAK NARA GREETING (ZERO STIFF BOXES) */}

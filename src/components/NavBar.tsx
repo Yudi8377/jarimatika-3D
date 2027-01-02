@@ -34,8 +34,8 @@ export function NavBar() {
     };
   }, [user]);
 
-  const effectiveRole = profile?.role ?? 'student';
-  const roleMeta = getRoleMeta(effectiveRole);
+  const effectiveRole = user ? (profile?.role ?? 'student') : 'guest';
+  const roleMeta = getRoleMeta(effectiveRole === 'guest' ? 'student' : effectiveRole);
   const accountType =
     profile?.account_type === 'school' || effectiveRole === 'teacher' || effectiveRole === 'school_admin'
       ? 'school'
@@ -46,9 +46,13 @@ export function NavBar() {
   const avatarInitial = displayName.charAt(0).toUpperCase();
 
   const visibleMenus = useMemo(() => {
-    return [...cmsMenus]
+    const base = [...cmsMenus]
       .filter((m) => m.is_active && m.path !== '/admin' && m.slug !== 'admin')
       .filter((m) => {
+        if (!user) {
+          // Public visitors always see Beranda, Belajar, Latihan, Progres, SIM Sekolah
+          return ['/','/learn','/practice','/profile','/school'].includes(m.path);
+        }
         const roleMatch =
           !m.allowed_roles?.length ||
           m.allowed_roles.includes(effectiveRole) ||
@@ -57,7 +61,23 @@ export function NavBar() {
         return roleMatch && levelMatch;
       })
       .sort((a, b) => a.sort_order - b.sort_order);
-  }, [cmsMenus, effectiveRole, levelId]);
+
+    // Ensure SIM Sekolah is always reachable cleanly on public / app navbar
+    if (!base.some((m) => m.path === '/school')) {
+      base.push({
+        id: 'menu-school-panel-fallback',
+        slug: 'school-panel',
+        label: 'SIM Sekolah',
+        path: '/school',
+        icon: '🏫',
+        allowed_roles: [],
+        allowed_levels: [],
+        sort_order: 99,
+        is_active: true,
+      });
+    }
+    return base;
+  }, [cmsMenus, user, effectiveRole, levelId]);
 
   async function logout() {
     await supabase.auth.signOut();
@@ -75,7 +95,7 @@ export function NavBar() {
     <div className="no-print sticky top-0 z-40 px-3 pt-3 sm:px-6">
       <header className="onetel-navbar mx-auto max-w-6xl">
         <div className="flex items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
-          {/* Sleek Brand Lockup without boxed clutter */}
+          {/* Sleek Brand Lockup -> always returns to Public Website Root */}
           <Link to="/" className="group flex items-center gap-2.5 shrink-0">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d54ab6] text-sm text-white transition group-hover:scale-105">
               ✋
@@ -109,11 +129,23 @@ export function NavBar() {
                 </Link>
               ),
             )}
+            {user && (
+              <Link
+                to="/dashboard"
+                className={
+                  location.pathname === '/dashboard' || location.pathname === '/home'
+                    ? 'relative rounded-full bg-white/[0.08] px-3 py-1.5 text-[13px] font-medium text-[#ffa500] whitespace-nowrap'
+                    : 'relative rounded-full px-3 py-1.5 text-[13px] font-medium text-neutral-300 transition hover:bg-white/[0.04] hover:text-white whitespace-nowrap'
+                }
+              >
+                Dashboard
+              </Link>
+            )}
           </nav>
 
-          {/* Unified Sleek User Pill + Logout */}
+          {/* Right User Pill (if logged in) OR Public Mode + Masuk / Daftar */}
           <div className="flex items-center gap-2.5 shrink-0">
-            {user && (
+            {user ? (
               <>
                 <Link
                   to="/profile"
@@ -137,6 +169,18 @@ export function NavBar() {
                 >
                   Keluar
                 </button>
+              </>
+            ) : (
+              <>
+                <span className="hidden rounded-full bg-[#009988]/15 px-3 py-1 text-[11px] font-medium text-[#5eead4] sm:inline-block">
+                  Mode Umum
+                </span>
+                <Link
+                  to="/auth"
+                  className="rounded-full bg-[#d54ab6] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#009988]"
+                >
+                  Masuk / Daftar
+                </Link>
               </>
             )}
 
@@ -180,14 +224,35 @@ export function NavBar() {
                   </Link>
                 ),
               )}
-              {user && (
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="mt-1 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-300 hover:bg-white/[0.05]"
+              {user ? (
+                <>
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setMobileOpen(false)}
+                    className={`rounded-xl px-3 py-2 text-xs font-medium ${
+                      location.pathname === '/dashboard' || location.pathname === '/home'
+                        ? 'bg-white/[0.08] text-[#ffa500]'
+                        : 'text-neutral-300 hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    Dashboard Saya
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="mt-1 rounded-xl px-3 py-2 text-left text-xs font-medium text-rose-300 hover:bg-white/[0.05]"
+                  >
+                    Keluar Akun
+                  </button>
+                </>
+              ) : (
+                <Link
+                  to="/auth"
+                  onClick={() => setMobileOpen(false)}
+                  className="mt-1 rounded-xl bg-[#d54ab6]/20 px-3 py-2 text-xs font-semibold text-[#f3a6e1]"
                 >
-                  Keluar Akun
-                </button>
+                  Masuk / Daftar Akun →
+                </Link>
               )}
             </div>
           </div>

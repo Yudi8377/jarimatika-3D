@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import { LEVELS, getLevel, getOperation, generateProblem, type OperationDef } from '../lib/levels';
 import {
@@ -15,6 +16,7 @@ import { StepPanel } from '../components/StepPanel';
 import { AICompanionPanel } from '../components/AICompanionPanel';
 import { CurriculumUpdaterModal } from '../components/CurriculumUpdaterModal';
 import { useSession, saveProgress, fetchProgress, fetchProfile, type ProgressRow } from '../lib/auth';
+import { loadGuestProgress, saveGuestProgress } from '../lib/guestProgress';
 import { createPracticeReaction, orchestrateStepTutorial } from '../lib/agents/companionAgent';
 import { buildMistakeAnalysis } from '../lib/agents/mistakeCoach';
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
@@ -183,7 +185,7 @@ export function Practice() {
 
   useEffect(() => {
     if (!user) {
-      setProgressHistory([]);
+      setProgressHistory(loadGuestProgress());
       setUserName(null);
       return;
     }
@@ -416,6 +418,17 @@ export function Practice() {
           fetchProgress(user.id).then(setProgressHistory);
         })
         .catch(() => setSaved(false));
+    } else {
+      const updated = saveGuestProgress({
+        level: level.id,
+        operation: validOp,
+        problem: solution.answerType === 'choice' ? `${problemText} [${displayGiven}]` : problemText,
+        given_answer: numericVal,
+        correct: isCorrect,
+        answer_ms: ms,
+      });
+      setProgressHistory(updated);
+      setSaved(true);
     }
   }
 
@@ -514,6 +527,25 @@ export function Practice() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
+      {/* Subtle Non-Blocking Public Mode Info Chip */}
+      {!user && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.04] px-4 py-2.5 text-xs text-neutral-300">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#009988]" />
+            <span>
+              <strong className="text-white">Mode Latihan Umum (Tanpa Login)</strong> — Skor sesi
+              tersimpan sementara di browser ini.
+            </span>
+          </div>
+          <Link
+            to="/auth"
+            className="rounded-full bg-[#d54ab6]/20 px-3 py-1 font-semibold text-[#f3a6e1] transition hover:bg-[#d54ab6] hover:text-white"
+          >
+            Masuk untuk Simpan Progres ke Cloud →
+          </Link>
+        </div>
+      )}
+
       {/* Selectors */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
