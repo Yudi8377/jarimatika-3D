@@ -269,8 +269,26 @@ export interface EnterpriseProposal {
   status: 'Draft' | 'Sent' | 'Negotiation' | 'Approved' | 'Converted';
   requires_human_approval: boolean;
   valid_until: string;
+  public_token?: string;
+  proforma_no?: string;
+  spk_no?: string;
+  bast_no?: string;
+  client_signed_by?: string;
+  client_signed_role?: string;
+  client_signed_at?: string | null;
+  client_approval_note?: string;
+  converted_order_id?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface EnterpriseRuntimeSettings {
+  host_name: string;
+  alert_webhook_url: string;
+  webhook_provider: string;
+  auto_notify_escalations: boolean;
+  trial_warning_days: number;
+  churn_inactive_days: number;
 }
 
 export interface EnterpriseSnapshot {
@@ -293,6 +311,7 @@ export interface EnterpriseSnapshot {
   hostSessions: EnterpriseHostSession[];
   escalations: EnterpriseEscalation[];
   proposals: EnterpriseProposal[];
+  runtimeSettings?: EnterpriseRuntimeSettings;
   userAnalytics?: AdminUserAnalytics | null;
   auditLogs: AuditLog[];
 }
@@ -855,6 +874,10 @@ function createDefaultSandbox(): EnterpriseSnapshot {
       {
         id: 'prop-seed-1',
         proposal_no: 'PROP/JRM/2026/001',
+        public_token: 'f11268bf3d21cd5ae1479fff8210120e',
+        proforma_no: 'INV-PF/JRM/2026/001',
+        spk_no: 'SPK/JRM/2026/001',
+        bast_no: 'BAST/JRM/2026/001',
         title: 'Proposal Implementasi Jarimatika 3D & SIM Pembelajaran Matematika (160 Kursi)',
         client_name: 'Ibu Sari Wijayanti (Kepala Sekolah)',
         client_org: 'SDN 01 Mojokerto',
@@ -904,6 +927,14 @@ function createDefaultSandbox(): EnterpriseSnapshot {
         updated_at: '2026-12-29T07:00:00Z',
       },
     ],
+    runtimeSettings: {
+      host_name: 'Sinta',
+      alert_webhook_url: '',
+      webhook_provider: 'auto',
+      auto_notify_escalations: true,
+      trial_warning_days: 5,
+      churn_inactive_days: 14,
+    },
     userAnalytics: null,
   };
 }
@@ -982,6 +1013,7 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
       hostSessionsRes,
       escalationsRes,
       proposalsRes,
+      runtimeCfgRes,
     ] = await Promise.all([
       supabase.from('crm_accounts').select('*').order('created_at', { ascending: false }),
       supabase.from('erp_operations').select('*').order('created_at', { ascending: false }),
@@ -1003,6 +1035,11 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
       supabase.from('enterprise_host_sessions').select('*').order('updated_at', { ascending: false }).limit(50),
       supabase.from('enterprise_escalations').select('*').order('created_at', { ascending: false }).limit(100),
       supabase.from('enterprise_proposals').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase
+        .from('enterprise_runtime_config')
+        .select('config_value')
+        .eq('config_key', 'live_host_settings')
+        .maybeSingle(),
     ]);
 
     const mappedUsers: AdminUserAccount[] = (profs.data ?? []).map((p: Record<string, unknown>) => ({
@@ -1043,6 +1080,14 @@ export async function loadEnterpriseSnapshot(role: string | null | undefined): P
       hostSessions: (hostSessionsRes.data as EnterpriseHostSession[]) ?? [],
       escalations: (escalationsRes.data as EnterpriseEscalation[]) ?? [],
       proposals: (proposalsRes.data as EnterpriseProposal[]) ?? [],
+      runtimeSettings: {
+        host_name: String((runtimeCfgRes.data?.config_value as Record<string, unknown> | undefined)?.host_name || 'Sinta'),
+        alert_webhook_url: String((runtimeCfgRes.data?.config_value as Record<string, unknown> | undefined)?.alert_webhook_url || ''),
+        webhook_provider: String((runtimeCfgRes.data?.config_value as Record<string, unknown> | undefined)?.webhook_provider || 'auto'),
+        auto_notify_escalations: Boolean((runtimeCfgRes.data?.config_value as Record<string, unknown> | undefined)?.auto_notify_escalations ?? true),
+        trial_warning_days: Number((runtimeCfgRes.data?.config_value as Record<string, unknown> | undefined)?.trial_warning_days ?? 5),
+        churn_inactive_days: Number((runtimeCfgRes.data?.config_value as Record<string, unknown> | undefined)?.churn_inactive_days ?? 14),
+      },
       userAnalytics: (analyticsRes.data as AdminUserAnalytics | null) ?? null,
       auditLogs: (logs.data as AuditLog[]) ?? [],
     };

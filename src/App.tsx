@@ -17,6 +17,9 @@ const Learn = lazy(() => import('./pages/Learn').then((m) => ({ default: m.Learn
 const Practice = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Practice })));
 const Profile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.Profile })));
 const SchoolApp = lazy(() => import('./SchoolApp'));
+const PublicProposalPage = lazy(() =>
+  import('./pages/PublicProposalPage').then((m) => ({ default: m.PublicProposalPage })),
+);
 
 function isStandaloneSchoolPath(): boolean {
   if (typeof window === 'undefined') return false;
@@ -130,9 +133,10 @@ function AppShell({
   const location = useLocation();
   const isPublicLanding = location.pathname === '/' || location.pathname === '';
   const isAuthPage = location.pathname === '/auth' || location.pathname === '/login';
+  const isPublicProposal = location.pathname.startsWith('/proposal');
   const showAppNavBar =
-    isAuthenticated && !loading && !isRecoveryMode && !isPublicLanding && !isAuthPage;
-  const showPublicOnetelFooter = !loading && !isRecoveryMode && isPublicLanding;
+    isAuthenticated && !loading && !isRecoveryMode && !isPublicLanding && !isAuthPage && !isPublicProposal;
+  const showPublicOnetelFooter = !loading && !isRecoveryMode && (isPublicLanding || isPublicProposal);
   const postAuthTarget = resolvePostAuthDestination(location.search);
 
   useEffect(() => {
@@ -266,6 +270,8 @@ function AppShell({
                     )
                   }
                 />
+                {/* Public Online Proposal Link & Digital Approval */}
+                <Route path="/proposal/:token" element={<PublicProposalPage />} />
                 {/* School Portal (requires school institution login) */}
                 <Route path="/school/*" element={<SchoolApp />} />
                 <Route path="/school-portal/*" element={<SchoolApp />} />

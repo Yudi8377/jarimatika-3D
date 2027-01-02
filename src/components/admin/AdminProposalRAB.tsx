@@ -28,6 +28,7 @@ interface Props {
   ) => Promise<void>;
   onUpdateProposalStatus: (id: string, status: EnterpriseProposal['status']) => Promise<void>;
   onPushToCRM: (proposal: EnterpriseProposal) => Promise<void>;
+  onConvertProposalToOrder: (proposalId: string, channelCode?: string) => Promise<void>;
   onCreateApprovalEscalation: (proposal: EnterpriseProposal, reason: string) => Promise<void>;
   onNotify: (msg: string) => void;
 }
@@ -51,6 +52,7 @@ export function AdminProposalRAB({
   onSaveProposal,
   onUpdateProposalStatus,
   onPushToCRM,
+  onConvertProposalToOrder,
   onCreateApprovalEscalation,
   onNotify,
 }: Props) {
@@ -60,7 +62,7 @@ export function AdminProposalRAB({
     [activePlans],
   );
 
-  const [docView, setDocView] = useState<'full' | 'rab' | 'saved'>('full');
+  const [docView, setDocView] = useState<'full' | 'rab' | 'procurement' | 'saved'>('full');
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
 
   // Builder Inputs
@@ -353,6 +355,37 @@ export function AdminProposalRAB({
     year: 'numeric',
   });
 
+  const activeSavedProposal = useMemo(
+    () => proposals.find((p) => p.id === editingId || p.proposal_no === proposalNo) ?? null,
+    [proposals, editingId, proposalNo],
+  );
+
+  const proformaNo =
+    activeSavedProposal?.proforma_no || proposalNo.replace(/^PROP\//, 'INV-PF/');
+  const spkNo = activeSavedProposal?.spk_no || proposalNo.replace(/^PROP\//, 'SPK/');
+  const bastNo = activeSavedProposal?.bast_no || proposalNo.replace(/^PROP\//, 'BAST/');
+
+  function buildPublicProposalLink(token?: string) {
+    if (!token) return '';
+    const baseRoot = import.meta.env.BASE_URL.replace(/enterprise\/?$/, '');
+    const cleanRoot = baseRoot.endsWith('/') ? baseRoot : `${baseRoot}/`;
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}${cleanRoot}proposal/${token}`;
+  }
+
+  function handleCopyPublicLink(p?: EnterpriseProposal | null) {
+    const token = p?.public_token || activeSavedProposal?.public_token;
+    if (!token) {
+      onNotify('Simpan proposal ke DB terlebih dahulu untuk menerbitkan link proposal online.');
+      return;
+    }
+    const url = buildPublicProposalLink(token);
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(url);
+      onNotify(`Link Proposal Online disalin: ${url}`);
+    }
+  }
+
   return (
     <div className="space-y-5">
       {/* Top Action Header (hidden when printing PDF) */}
@@ -388,6 +421,15 @@ export function AdminProposalRAB({
             }`}
           >
             📊 Lampiran RAB Saja
+          </button>
+          <button
+            type="button"
+            onClick={() => setDocView('procurement')}
+            className={`rounded-xl px-3.5 py-2 font-bold ${
+              docView === 'procurement' ? 'bg-emerald-400 text-slate-950' : 'bg-white/5 text-slate-300'
+            }`}
+          >
+            📦 Berkas BOS (Proforma·SPK·BAST·SKL)
           </button>
           <button
             type="button"
@@ -475,13 +517,33 @@ export function AdminProposalRAB({
                     </select>
                   </td>
                   <td className="px-3 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleLoadSavedProposal(p)}
-                      className="rounded-lg bg-cyan-500/20 px-3 py-1 font-bold text-cyan-200 hover:bg-cyan-500/35"
-                    >
-                      Buka / Cetak PDF →
-                    </button>
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {p.public_token && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyPublicLink(p)}
+                          className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-semibold text-slate-200 hover:bg-white/15"
+                        >
+                          🔗 Link
+                        </button>
+                      )}
+                      {p.status !== 'Converted' && (
+                        <button
+                          type="button"
+                          onClick={() => void onConvertProposalToOrder(p.id)}
+                          className="rounded-lg bg-emerald-500/20 px-2.5 py-1 font-bold text-emerald-200 hover:bg-emerald-500/35"
+                        >
+                          ⚡ Konversi Order
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleLoadSavedProposal(p)}
+                        className="rounded-lg bg-cyan-500/20 px-3 py-1 font-bold text-cyan-200 hover:bg-cyan-500/35"
+                      >
+                        Buka / PDF →
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -919,6 +981,15 @@ export function AdminProposalRAB({
               </div>
 
               <div className="flex flex-wrap gap-2">
+                {activeSavedProposal?.public_token && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPublicLink(activeSavedProposal)}
+                    className="rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2 font-bold text-cyan-200 hover:bg-cyan-500/25"
+                  >
+                    🔗 Salin Link Proposal Online
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -939,10 +1010,180 @@ export function AdminProposalRAB({
                 >
                   🤝 Push ke CRM
                 </button>
+                {activeSavedProposal && activeSavedProposal.status !== 'Converted' && (
+                  <button
+                    type="button"
+                    onClick={() => void onConvertProposalToOrder(activeSavedProposal.id)}
+                    className="rounded-xl bg-emerald-400 px-3.5 py-2 font-extrabold text-slate-950 hover:bg-emerald-300"
+                  >
+                    ⚡ Konversi ke Billing &amp; Lisensi
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* PRINTABLE A4 PROPOSAL & RAB SHEET */}
+            {activeSavedProposal?.client_signed_at && (
+              <div className="no-print rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-xs text-emerald-100">
+                ✅ <b>Sudah Ditandatangani Digital oleh Klien:</b>{' '}
+                {activeSavedProposal.client_signed_by} ({activeSavedProposal.client_signed_role}) pada{' '}
+                {new Date(activeSavedProposal.client_signed_at).toLocaleString('id-ID')}
+                {activeSavedProposal.client_approval_note
+                  ? ` — Catatan: "${activeSavedProposal.client_approval_note}"`
+                  : ''}
+              </div>
+            )}
+
+            {/* PROCUREMENT BUNDLE (PROFORMA + SPK + BAST + SKL) OR PROPOSAL/RAB SHEET */}
+            {docView === 'procurement' ? (
+              <div className="space-y-6">
+                {/* DOC 1: INVOICE PROFORMA BOS */}
+                <div className="print-sheet rounded-2xl bg-white p-8 text-slate-900 shadow-2xl" style={{ pageBreakAfter: 'always' }}>
+                  <div className="flex items-center justify-between border-b-4 border-double border-slate-900 pb-4">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-teal-700">
+                        PT JARIMATIKA EDUKASI NUSANTARA
+                      </p>
+                      <h2 className="text-xl font-black text-slate-900">INVOICE PROFORMA BOS / RKAS</h2>
+                      <p className="text-[11px] text-slate-600">Tagihan Resmi Pengadaan Platform Pembelajaran Digital</p>
+                    </div>
+                    <div className="text-right text-[11px]">
+                      <p className="font-mono font-bold text-slate-900">{proformaNo}</p>
+                      <p>Ref. Proposal: {proposalNo}</p>
+                      <p>Tanggal: {todayFormatted}</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-4 text-xs">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-500">Ditagihkan Kepada</p>
+                      <p className="font-bold text-slate-900">{clientOrg}</p>
+                      <p>{clientName}</p>
+                      {clientNpsn && <p className="text-slate-600">NPSN: {clientNpsn}</p>}
+                    </div>
+                    <div className="rounded-lg border border-slate-200 p-2.5 text-[11px]">
+                      <p className="font-bold">Tagihan Termin Awal / Proforma</p>
+                      <p className="mt-1 text-base font-black text-slate-900">{formatIDR(effectiveTerm1)}</p>
+                      <p className="text-slate-600">
+                        {isSplit ? `Dari total kontrak ${formatIDR(effectiveTotal)} (DP 50%)` : 'Pembayaran penuh 100%'}
+                      </p>
+                    </div>
+                  </div>
+                  <table className="mt-4 w-full border-collapse text-[11px]">
+                    <thead>
+                      <tr className="bg-slate-100">
+                        <th className="border border-slate-300 px-2.5 py-2 text-left">Uraian Barang / Jasa</th>
+                        <th className="border border-slate-300 px-2.5 py-2 text-center">Qty</th>
+                        <th className="border border-slate-300 px-2.5 py-2 text-right">Harga</th>
+                        <th className="border border-slate-300 px-2.5 py-2 text-right">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeRabItems.map((it) => (
+                        <tr key={it.id}>
+                          <td className="border border-slate-300 px-2.5 py-1.5">{it.name}</td>
+                          <td className="border border-slate-300 px-2.5 py-1.5 text-center">{it.qty} {it.unit}</td>
+                          <td className="border border-slate-300 px-2.5 py-1.5 text-right">{formatIDR(it.unitPrice)}</td>
+                          <td className="border border-slate-300 px-2.5 py-1.5 text-right">{formatIDR(it.qty * it.unitPrice)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={3} className="border border-slate-300 px-2.5 py-1.5 text-right font-bold">DPP</td>
+                        <td className="border border-slate-300 px-2.5 py-1.5 text-right font-bold">{formatIDR(effectiveDpp)}</td>
+                      </tr>
+                      <tr>
+                        <td colSpan={3} className="border border-slate-300 px-2.5 py-1.5 text-right">PPN 11%</td>
+                        <td className="border border-slate-300 px-2.5 py-1.5 text-right">{formatIDR(effectivePpn)}</td>
+                      </tr>
+                      <tr className="bg-slate-200">
+                        <td colSpan={3} className="border border-slate-400 px-2.5 py-2 text-right font-black">TOTAL PROFORMA</td>
+                        <td className="border border-slate-400 px-2.5 py-2 text-right font-black">{formatIDR(effectiveTotal)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                  <div className="mt-4 rounded-xl border border-slate-200 p-3 text-[11px]">
+                    <p className="font-bold">Transfer Resmi ke Rekening Perusahaan:</p>
+                    {channels.filter((c) => c.is_active).slice(0, 3).map((c) => (
+                      <p key={c.channel_code}>• {c.channel_name}: <b>{c.account_number}</b> (a.n. {c.account_holder})</p>
+                    ))}
+                  </div>
+                </div>
+
+                {/* DOC 2: SURAT PERINTAH KERJA (SPK) */}
+                <div className="print-sheet rounded-2xl bg-white p-8 text-slate-900 shadow-2xl" style={{ pageBreakAfter: 'always' }}>
+                  <div className="border-b-4 border-double border-slate-900 pb-3 text-center">
+                    <h2 className="text-lg font-black uppercase">SURAT PERINTAH KERJA (SPK) PENGADAAN PLATFORM DIGITAL</h2>
+                    <p className="font-mono text-xs font-bold">Nomor: {spkNo}</p>
+                  </div>
+                  <div className="mt-4 space-y-2.5 text-xs leading-relaxed">
+                    <p>Pada tanggal <b>{todayFormatted}</b>, bertindak sebagai Pejabat Pembuat Komitmen / Kepala Sekolah <b>{clientOrg}</b> ({clientNpsn ? `NPSN ${clientNpsn}` : 'Mitra Sekolah'}) memberi perintah kerja kepada <b>PT Jarimatika Edukasi Nusantara</b> untuk melaksanakan:</p>
+                    <ul className="list-disc space-y-1 pl-5">
+                      <li>Penyediaan &amp; aktivasi lisensi <b>Jarimatika 3D</b> ({studentSeats} Kursi Siswa + {teacherSeats} Akun Guru) untuk jenjang <b>{selectedLevels.map((l) => l.toUpperCase()).join(', ')}</b> selama <b>{durationYears} Tahun</b>.</li>
+                      <li>Setup portal <b>SIM Sekolah (/school/)</b> berkop surat resmi sekolah, master roster kelas, serta akses aplikasi 3D &amp; Multi-Agen AI Kak Nara / Kak Raka.</li>
+                      <li>Nilai total pekerjaan sebesar <b>{formatIDR(effectiveTotal)}</b> ({includePpn ? 'termasuk PPN 11%' : 'bebas PPN sesuai aturan'}).</li>
+                    </ul>
+                  </div>
+                  <div className="mt-8 grid grid-cols-2 gap-8 text-center text-xs">
+                    <div>
+                      <p>PIHAK PERTAMA ({clientOrg})</p>
+                      <div className="h-14" />
+                      <p className="font-bold underline">{clientName}</p>
+                    </div>
+                    <div>
+                      <p>PIHAK KEDUA (PT Jarimatika Edukasi Nusantara)</p>
+                      <div className="h-14" />
+                      <p className="font-bold underline">Direktur / Kemitraan Sekolah</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* DOC 3: BERITA ACARA SERAH TERIMA (BAST) */}
+                <div className="print-sheet rounded-2xl bg-white p-8 text-slate-900 shadow-2xl" style={{ pageBreakAfter: 'always' }}>
+                  <div className="border-b-4 border-double border-slate-900 pb-3 text-center">
+                    <h2 className="text-lg font-black uppercase">BERITA ACARA SERAH TERIMA (BAST) LISENSI &amp; PORTAL SIM SEKOLAH</h2>
+                    <p className="font-mono text-xs font-bold">Nomor: {bastNo}</p>
+                  </div>
+                  <div className="mt-4 space-y-2.5 text-xs leading-relaxed">
+                    <p>Dengan ini dinyatakan bahwa <b>PT Jarimatika Edukasi Nusantara</b> telah menyerahkan akses penuh dan diterima dalam kondisi baik &amp; aktif oleh <b>{clientOrg}</b>:</p>
+                    <ol className="list-decimal space-y-1 pl-5">
+                      <li>Lisensi Aktif Jarimatika 3D ({studentSeats + teacherSeats} Kursi) beserta hak akses Android/PWA APK &amp; Web.</li>
+                      <li>Portal Manajemen SIM Sekolah (/school/) terisolasi milik sekolah termasuk pengaturan KKM &amp; cetak rapor PDF A4.</li>
+                      <li>Dokumentasi panduan guru serta sesi bimbingan teknis penggunaan awal.</li>
+                    </ol>
+                  </div>
+                  <div className="mt-8 grid grid-cols-2 gap-8 text-center text-xs">
+                    <div>
+                      <p>Yang Menerima ({clientOrg})</p>
+                      <div className="h-14" />
+                      <p className="font-bold underline">{clientName}</p>
+                    </div>
+                    <div>
+                      <p>Yang Menyerahkan (PT Jarimatika Edukasi Nusantara)</p>
+                      <div className="h-14" />
+                      <p className="font-bold underline">Tim Implementasi Sekolah</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* DOC 4: SURAT KETERANGAN KEASLIAN PRODUK & LISENSI (SKL) */}
+                <div className="print-sheet rounded-2xl bg-white p-8 text-slate-900 shadow-2xl">
+                  <div className="border-b-4 border-double border-slate-900 pb-3 text-center">
+                    <h2 className="text-lg font-black uppercase">SURAT KETERANGAN KEASLIAN PRODUK &amp; LISENSI RESMI (SKL)</h2>
+                    <p className="font-mono text-xs font-bold">Ref: {proposalNo}</p>
+                  </div>
+                  <div className="mt-4 space-y-2.5 text-xs leading-relaxed">
+                    <p>PT Jarimatika Edukasi Nusantara menerangkan bahwa perangkat lunak pembelajaran interaktif <b>Jarimatika 3D</b> (Model Tangan 3D WebGL, Multi-Agen AI Pendamping Kak Nara &amp; Kak Raka, serta Portal SIM Sekolah) yang diadakan oleh <b>{clientOrg}</b> merupakan produk perangkat lunak asli karya anak bangsa berlisensi resmi dan terlindungi hak cipta.</p>
+                    <p>Dokumen ini sah dipergunakan sebagai lampiran kelengkapan administrasi pengadaan Dana BOS / RKAS / SIPLah / Yayasan.</p>
+                  </div>
+                  <div className="mt-8 text-right text-xs">
+                    <p>Diterbitkan di Indonesia, {todayFormatted}</p>
+                    <p className="font-bold">PT Jarimatika Edukasi Nusantara</p>
+                    <div className="h-14" />
+                    <p className="font-bold underline">Direktur Utama / Penanggung Jawab Lisensi</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div className="print-sheet rounded-2xl bg-white p-8 text-slate-900 shadow-2xl">
               {/* Official Letterhead */}
               <div className="flex items-center justify-between border-b-4 border-double border-slate-900 pb-4">
@@ -1197,6 +1438,7 @@ export function AdminProposalRAB({
                 </div>
               </div>
             </div>
+            )}
           </div>
         </div>
       )}

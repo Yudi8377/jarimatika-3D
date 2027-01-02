@@ -1,5 +1,6 @@
 import { formatIDR } from '../../lib/rbac';
 import type { EnterpriseSnapshot } from '../../lib/enterpriseStore';
+import { buildConversionPlaybook } from '../../lib/conversionPlaybook';
 import type { DynamicCurriculumModule } from '../../lib/agents/curriculumUpdaterAgent';
 import type { KnowledgeEntry } from '../../lib/agents/knowledgeBase';
 import { LEVELS } from '../../lib/levels';
@@ -78,6 +79,11 @@ export function AdminOverview({
   ).length;
   const hostSessionsCount = (snapshot.hostSessions ?? []).length;
   const proposalsCount = (snapshot.proposals ?? []).length;
+  const playbookCount = buildConversionPlaybook(
+    snapshot.users,
+    snapshot.licenses,
+    snapshot.runtimeSettings,
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -161,6 +167,13 @@ export function AdminOverview({
                 📩 {newLeadsCount} Pesan / Lead Baru
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => onNavigate('live_host')}
+              className="rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25"
+            >
+              🎯 {playbookCount} Prospek Trial/Retensi →
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('users')}

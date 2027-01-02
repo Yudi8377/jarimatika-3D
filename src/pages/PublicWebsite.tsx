@@ -12,6 +12,7 @@ import {
   type WebsiteSection,
 } from '../lib/websiteCms';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
+import { PublicLiveHostWidget } from '../components/PublicLiveHostWidget';
 
 interface Props {
   onOpenLegalModal?: (tab: 'privacy' | 'terms' | 'license') => void;
@@ -1485,6 +1486,9 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           </div>
         </div>
       )}
+
+      {/* Floating Public Live Host AI Widget (Bridges Inquiries & Escalations to Enterprise) */}
+      <PublicLiveHostWidget pricingPlans={plans} websiteSections={cmsSections} />
     </div>
   );
 }

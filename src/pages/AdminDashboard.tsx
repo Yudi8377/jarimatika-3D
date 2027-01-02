@@ -18,6 +18,7 @@ import {
   type EnterpriseEscalation,
   type EnterpriseHostSession,
   type EnterpriseProposal,
+  type EnterpriseRuntimeSettings,
   type EnterpriseSnapshot,
   type HREmployee,
   type LicenseRecord,
@@ -868,6 +869,133 @@ export function AdminDashboard() {
     notify('Tiket persetujuan proposal dikirim ke Antrean Keputusan Manusia (Live Host -> HITL).');
   }
 
+  async function handleSaveRuntimeSettings(next: EnterpriseRuntimeSettings) {
+    if (isLivePostgres) {
+      await supabase.from('enterprise_runtime_config').upsert(
+        {
+          config_key: 'live_host_settings',
+          config_value: next,
+          updated_by: user?.id ?? null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'config_key' },
+      );
+    }
+    mutateSandbox((prev) => ({
+      ...prev,
+      runtimeSettings: next,
+    }));
+    await recordAudit('Live Host Settings', 'UPDATE_RUNTIME_CONFIG', next.webhook_provider);
+    notify('Pengaturan Live Host AI, Webhook & Playbook berhasil disimpan.');
+  }
+
+  async function handleConvertProposalToOrder(proposalId: string, channelCode = 'BCA_TRANSFER') {
+    if (isLivePostgres && isValidUuid(proposalId)) {
+      const { data, error } = await supabase.rpc('convert_proposal_to_billing_order', {
+        p_proposal_id: proposalId,
+        p_channel_code: channelCode,
+        p_auto_activate: true,
+      });
+      if (error) {
+        notify(`Gagal konversi proposal: ${error.message}`);
+        return;
+      }
+      const refreshed = await loadEnterpriseSnapshot(profile?.role);
+      setSnapshot(refreshed);
+      await recordAudit(
+        'Proposal -> Billing',
+        'CONVERT_PROPOSAL_TO_ORDER',
+        `${data?.invoice_no || proposalId} -> ${data?.license_key || 'OK'}`,
+      );
+      notify(
+        `Proposal berhasil dikonversi! Invoice ${data?.invoice_no || ''} terbit & Lisensi ${data?.license_key || ''} aktif.`,
+      );
+      return;
+    }
+
+    const prop = snapshot.proposals.find((p) => p.id === proposalId);
+    if (!prop) return;
+    const orderId = `ord-prop-${Date.now()}`;
+    const invoiceNo = `INV-PROP-${Date.now().toString().slice(-6)}`;
+    const licKey = generateLicenseKey(prop.account_type === 'school' ? 'Sekolah' : 'Siswa Pro');
+    const isSplit =
+      prop.payment_scheme === 'school_dp50' || prop.payment_scheme === 'bos_2_termin';
+    const paidNow = isSplit ? Math.round(prop.total_idr * 0.5) : prop.total_idr;
+    const dueLater = prop.total_idr - paidNow;
+    const today = new Date().toISOString().slice(0, 10);
+
+    const newOrder: BillingOrder = {
+      id: orderId,
+      invoice_no: invoiceNo,
+      account_type: prop.account_type,
+      education_level: prop.selected_levels[0] || 'sd',
+      selected_levels: prop.selected_levels,
+      plan_code: prop.plan_code,
+      billing_cycle: prop.account_type === 'school' ? (isSplit ? 'school_dp50' : 'school_full') : 'annual',
+      seats: prop.student_seats + prop.teacher_seats,
+      buyer_name: prop.client_name,
+      buyer_email: prop.client_email || 'finance@sekolah.sch.id',
+      organization: prop.client_org,
+      dpp_idr: prop.dpp_idr,
+      ppn_11_idr: prop.ppn_11_idr,
+      total_billed_idr: prop.total_idr,
+      paid_now_idr: paidNow,
+      receivable_due_idr: dueLater,
+      gateway_fee_idr: 0,
+      cogs_ai_reserve_idr: Math.round(prop.estimated_cost_idr * 0.4),
+      sales_commission_idr: Math.round(prop.dpp_idr * 0.1),
+      net_margin_idr: prop.net_margin_idr,
+      channel_code: channelCode,
+      payment_ref: `SIM-${prop.proposal_no}`,
+      status: isSplit ? 'DP Paid' : 'Paid',
+      issued_license_key: licKey,
+      created_at: new Date().toISOString(),
+    };
+
+    const newLic: LicenseRecord = {
+      id: `lic-prop-${Date.now()}`,
+      license_key: licKey,
+      holder_name: prop.client_org,
+      holder_email: prop.client_email || 'admin@sekolah.sch.id',
+      plan: prop.account_type === 'school' ? 'Sekolah' : 'Siswa Pro',
+      education_levels: prop.selected_levels as LicenseRecord['education_levels'],
+      max_seats: prop.student_seats + prop.teacher_seats,
+      used_seats: 1,
+      status: 'Active',
+      expires_at: new Date(Date.now() + 365 * prop.duration_years * 86400_000)
+        .toISOString()
+        .slice(0, 10),
+      entitlements: ['3d_hands', 'ai_companion', 'curriculum_pro', 'school_sim'],
+      created_at: new Date().toISOString(),
+    };
+
+    const revTx: AccountingTransaction = {
+      id: `acc-prop-${Date.now()}`,
+      tx_date: today,
+      ref_no: invoiceNo,
+      tx_type: 'Revenue',
+      category: prop.account_type === 'school' ? 'B2B Lisensi Sekolah' : 'B2C Personal',
+      description: `Konversi Proposal ${prop.proposal_no} — ${prop.client_org}`,
+      amount_idr: paidNow,
+      tax_ppn_idr: prop.ppn_11_idr,
+      invoice_status: isSplit ? 'Sent' : 'Paid',
+      account_name: 'Bank BCA',
+      created_at: new Date().toISOString(),
+    };
+
+    mutateSandbox((prev) => ({
+      ...prev,
+      billingOrders: [newOrder, ...prev.billingOrders],
+      licenses: [newLic, ...prev.licenses],
+      accounting: [revTx, ...prev.accounting],
+      proposals: prev.proposals.map((p) =>
+        p.id === proposalId ? { ...p, status: 'Converted', converted_order_id: orderId } : p,
+      ),
+    }));
+    await recordAudit('Proposal -> Billing', 'CONVERT_PROPOSAL_SANDBOX', `${invoiceNo} -> ${licKey}`);
+    notify(`Proposal ${prop.proposal_no} dikonversi ke Billing (${invoiceNo}) & Lisensi ${licKey}!`);
+  }
+
   const pendingEscalationCount = snapshot.escalations.filter(
     (e) => e.status === 'pending_human' || e.status === 'in_review',
   ).length;
@@ -999,10 +1127,17 @@ export function AdminDashboard() {
               websiteSections={snapshot.websiteSections}
               dynamicModules={dynamicModules}
               knowledgeBase={knowledgeBase}
+              users={snapshot.users}
+              licenses={snapshot.licenses}
+              crmAccounts={snapshot.crm}
+              runtimeSettings={snapshot.runtimeSettings}
+              isLivePostgres={isLivePostgres}
               adminEmail={user?.email ?? 'enterprise-admin@jarimatika3d.id'}
               onSaveSession={handleSaveHostSession}
               onCreateEscalation={handleCreateEscalation}
               onResolveEscalation={handleResolveEscalation}
+              onSaveRuntimeSettings={handleSaveRuntimeSettings}
+              onAddCRMFromPlaybook={handleAddCRM}
               onCreateProposalFromHost={(prefill) => {
                 setProposalPrefill(prefill);
                 setTab('proposal_rab');
@@ -1022,6 +1157,7 @@ export function AdminDashboard() {
               onSaveProposal={handleSaveProposal}
               onUpdateProposalStatus={handleUpdateProposalStatus}
               onPushToCRM={handlePushProposalToCRM}
+              onConvertProposalToOrder={handleConvertProposalToOrder}
               onCreateApprovalEscalation={handleCreateApprovalEscalationFromProposal}
               onNotify={notify}
             />

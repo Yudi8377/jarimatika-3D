@@ -18,7 +18,7 @@ type ProviderKind =
   | 'openai-compatible';
 
 interface ChatRequest {
-  mode: 'chat' | 'tts';
+  mode: 'chat' | 'tts' | 'capabilities' | 'public_live_host' | 'test_webhook';
   question?: string;
   text?: string;
   speaker?: 'nara' | 'raka';
@@ -28,6 +28,21 @@ interface ChatRequest {
   apiKey?: string;
   model?: string;
   ttsVoice?: string;
+  sessionId?: string;
+  leadName?: string;
+  leadOrg?: string;
+  leadEmail?: string;
+  leadPhone?: string;
+  leadType?: 'school' | 'yayasan' | 'bimbel' | 'personal' | 'partner';
+  answerPreview?: string;
+  requiresHuman?: boolean;
+  escalationCategory?: string;
+  escalationPriority?: 'normal' | 'high' | 'urgent';
+  escalationReason?: string;
+  aiDraftReply?: string;
+  recommendedPlanCode?: string;
+  webhookUrl?: string;
+  testMessage?: string;
   context?: {
     levelId?: string;
     levelName?: string;
@@ -888,6 +903,369 @@ async function buildBuiltInCloudTutorReply(
   };
 }
 
+interface LivePlanRow {
+  code: string;
+  name: string;
+  account_type: string;
+  monthly_idr: number;
+  annual_idr: number;
+  per_seat_annual_idr: number;
+  min_seats: number;
+  max_seats: number;
+  is_active: boolean;
+}
+
+async function fetchActivePlansForHost(): Promise<LivePlanRow[]> {
+  const url = Deno.env.get('SUPABASE_URL');
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY');
+  if (!url || !key) return [];
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/pricing_plans?select=code,name,account_type,monthly_idr,annual_idr,per_seat_annual_idr,min_seats,max_seats,is_active&is_active=eq.true&order=sort_order.asc`,
+      {
+        headers: { apikey: key, Authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(2200),
+      },
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? (data as LivePlanRow[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function readEnterpriseRuntimeSettings(): Promise<Record<string, unknown>> {
+  const url = Deno.env.get('SUPABASE_URL');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !serviceKey) return {};
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/enterprise_runtime_config?config_key=eq.live_host_settings&select=config_value`,
+      {
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+        signal: AbortSignal.timeout(2000),
+      },
+    );
+    if (!res.ok) return {};
+    const rows = await res.json();
+    return (Array.isArray(rows) && rows[0]?.config_value) || {};
+  } catch {
+    return {};
+  }
+}
+
+async function verifyEnterpriseAdminAuth(req: Request): Promise<boolean> {
+  const auth = req.headers.get('Authorization') || '';
+  const token = auth.replace(/^Bearer\s+/i, '').trim();
+  const url = Deno.env.get('SUPABASE_URL');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!token || !url || !serviceKey) return false;
+  try {
+    const uRes = await fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!uRes.ok) return false;
+    const uData = await uRes.json();
+    if (!uData?.id) return false;
+    const pRes = await fetch(
+      `${url}/rest/v1/profiles?id=eq.${uData.id}&select=role`,
+      {
+        headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+        signal: AbortSignal.timeout(2000),
+      },
+    );
+    if (!pRes.ok) return false;
+    const rows = await pRes.json();
+    const role = String(rows?.[0]?.role || '').toLowerCase();
+    return role === 'enterprise_admin' || role === 'super_admin' || role === 'owner';
+  } catch {
+    return false;
+  }
+}
+
+async function dispatchEnterpriseWebhook(
+  targetUrl: string,
+  title: string,
+  bodyText: string,
+  meta: Record<string, unknown> = {},
+): Promise<{ sent: boolean; status?: number }> {
+  const cleanUrl = targetUrl.trim();
+  if (!cleanUrl.startsWith('https://')) return { sent: false };
+  try {
+    const fullText = `*${title}*\n${bodyText}`;
+    // Support Telegram Bot API URLs containing ?chat_id=... or generic Discord/Slack/n8n/WA JSON webhooks
+    let payload: Record<string, unknown> = {
+      title,
+      text: fullText,
+      content: fullText,
+      message: fullText,
+      ...meta,
+    };
+    let postUrl = cleanUrl;
+    if (cleanUrl.includes('api.telegram.org/bot')) {
+      const parsed = new URL(cleanUrl);
+      const chatId = parsed.searchParams.get('chat_id');
+      if (chatId && !cleanUrl.includes('sendMessage')) {
+        postUrl = `${parsed.origin}${parsed.pathname.replace(/\/$/, '')}/sendMessage`;
+      }
+      if (chatId) {
+        payload = { chat_id: chatId, text: `${title}\n\n${bodyText}` };
+      }
+    }
+    const res = await fetch(postUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(3500),
+    });
+    return { sent: res.ok, status: res.status };
+  } catch {
+    return { sent: false };
+  }
+}
+
+function detectServerSideHostEscalation(q: string): {
+  requiresHuman: boolean;
+  category: string;
+  priority: 'normal' | 'high' | 'urgent';
+  reason: string;
+} | null {
+  const lower = q.toLowerCase();
+  const discMatch = lower.match(/(?:diskon|potongan|discount|nego|cut)\s*(\d{1,3})\s*%?/);
+  const reqDisc = discMatch ? parseInt(discMatch[1], 10) : 0;
+  if (
+    reqDisc > 0 ||
+    /\b(diskon|potongan harga|nego|tawar|harga khusus|harga spesial|lebih murah|bisa kurang|gratis selamanya|perpanjang trial)\b/i.test(lower)
+  ) {
+    return {
+      requiresHuman: true,
+      category: 'custom_pricing',
+      priority: reqDisc >= 20 ? 'urgent' : 'high',
+      reason: reqDisc > 0
+        ? `Pengunjung meminta diskon ${reqDisc}% / negosiasi tarif.`
+        : 'Pengunjung mengajukan harga khusus atau pengecualian biaya.',
+    };
+  }
+  if (/\b(tanpa dp|menunggu cair|cair bos|bos tahap|net\s*60|net\s*90|bebas ppn|skb|wapu|mark\s*up|cashback)\b/i.test(lower)) {
+    return {
+      requiresHuman: true,
+      category: 'payment_terms',
+      priority: /\b(mark\s*up|cashback)\b/i.test(lower) ? 'urgent' : 'high',
+      reason: 'Permintaan termin pembayaran non-standar atau pembebasan PPN.',
+    };
+  }
+  if (/\b(mou|pks|perjanjian kerja sama|nda|tender|lpse|siplah|e-?katalog|lkpp|pkp|nib)\b/i.test(lower)) {
+    return {
+      requiresHuman: true,
+      category: 'legal_mou',
+      priority: 'high',
+      reason: 'Permintaan berkas legal / pengadaan MoU, PKS, SIPLah, atau e-Katalog.',
+    };
+  }
+  if (/\b(white[- ]?label|domain sendiri|on[- ]?premise|integrasi dapodik|api khusus|sso|custom fitur)\b/i.test(lower)) {
+    return {
+      requiresHuman: true,
+      category: 'custom_feature',
+      priority: 'high',
+      reason: 'Permintaan white-label / server lokal / integrasi Dapodik.',
+    };
+  }
+  if (/\b(refund|komplain|batal langganan|ganti rugi)\b/i.test(lower)) {
+    return {
+      requiresHuman: true,
+      category: 'complaint_sla',
+      priority: 'urgent',
+      reason: 'Permintaan refund atau komplain kritis.',
+    };
+  }
+  if (/\b(reseller|distributor|agen daerah|kerja sama dinas|dinas pendidikan|csr|beasiswa massal)\b/i.test(lower)) {
+    return {
+      requiresHuman: true,
+      category: 'strategic_partnership',
+      priority: 'high',
+      reason: 'Kemitraan strategis / reseller / Dinas Pendidikan.',
+    };
+  }
+  return null;
+}
+
+async function persistPublicHostBridge(payload: {
+  sessionId?: string;
+  question: string;
+  replyText: string;
+  leadName: string;
+  leadOrg: string;
+  leadEmail: string;
+  leadPhone: string;
+  leadType: string;
+  requiresHuman: boolean;
+  escalationCategory?: string;
+  escalationPriority?: string;
+  escalationReason?: string;
+  aiDraftReply?: string;
+  recommendedPlanCode?: string;
+}): Promise<{ sessionId: string; escalationCreated: boolean }> {
+  const url = Deno.env.get('SUPABASE_URL');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const fallbackSessionId = payload.sessionId || crypto.randomUUID();
+  if (!url || !serviceKey) {
+    return { sessionId: fallbackSessionId, escalationCreated: false };
+  }
+
+  const headers = {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+    'Content-Type': 'application/json',
+  };
+
+  let inquiryId: string | null = null;
+  const now = new Date().toISOString();
+
+  // Check if session already exists
+  let existingMessages: unknown[] = [];
+  let sessionExists = false;
+  if (payload.sessionId) {
+    try {
+      const checkRes = await fetch(
+        `${url}/rest/v1/enterprise_host_sessions?id=eq.${encodeURIComponent(payload.sessionId)}&select=id,messages,inquiry_id`,
+        { headers, signal: AbortSignal.timeout(2000) },
+      );
+      if (checkRes.ok) {
+        const rows = await checkRes.json();
+        if (Array.isArray(rows) && rows[0]) {
+          sessionExists = true;
+          existingMessages = Array.isArray(rows[0].messages) ? rows[0].messages : [];
+          inquiryId = rows[0].inquiry_id ?? null;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // Record website inquiry on first message if email or org is given
+  if (!sessionExists && (payload.leadEmail || payload.leadOrg !== 'Pengunjung Website')) {
+    try {
+      const inqRes = await fetch(`${url}/rest/v1/website_inquiries`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'return=representation' },
+        body: JSON.stringify({
+          inquiry_type: payload.leadType === 'personal' ? 'contact' : 'school_demo',
+          sender_name: payload.leadName || 'Pengunjung Live Host',
+          sender_email: payload.leadEmail || 'livehost@pengunjung.id',
+          organization: payload.leadOrg || 'Website Live Host',
+          message: payload.question.slice(0, 1200),
+          status: payload.requiresHuman ? 'Reviewed' : 'New',
+        }),
+        signal: AbortSignal.timeout(2200),
+      });
+      if (inqRes.ok) {
+        const inqRows = await inqRes.json();
+        inquiryId = inqRows?.[0]?.id ?? null;
+      }
+    } catch {
+      // non-fatal
+    }
+  }
+
+  const newMsgs = [
+    ...existingMessages,
+    {
+      id: `msg-pub-c-${Date.now()}`,
+      role: 'client',
+      senderLabel: payload.leadName || 'Pengunjung Website',
+      text: payload.question,
+      timestamp: now,
+    },
+    {
+      id: `msg-pub-a-${Date.now() + 1}`,
+      role: 'ai_host',
+      senderLabel: payload.requiresHuman
+        ? 'Sinta · Gatekeeper Eskalasi Manusia'
+        : 'Sinta · Live Host AI Website',
+      text: payload.replyText,
+      requiresHuman: payload.requiresHuman,
+      recommendedPlanCode: payload.recommendedPlanCode,
+      traces: [
+        {
+          agent: 'Public Website Widget',
+          summary: payload.requiresHuman
+            ? `Eskalasi HITL (${payload.escalationCategory || 'other'})`
+            : 'Dijawab Live Host Website',
+        },
+      ],
+      timestamp: new Date(Date.now() + 200).toISOString(),
+    },
+  ];
+
+  let finalSessionId = fallbackSessionId;
+  try {
+    const sessBody = {
+      id: fallbackSessionId,
+      client_name: payload.leadName || 'Pengunjung Website',
+      client_org: payload.leadOrg || 'Pengunjung Website Umum',
+      client_email: payload.leadEmail || '',
+      client_phone: payload.leadPhone || '',
+      client_type: payload.leadType || 'school',
+      inquiry_id: inquiryId,
+      status: payload.requiresHuman ? 'needs_human' : 'ai_active',
+      recommended_plan_code: payload.recommendedPlanCode || 'school_flat',
+      last_agent_summary: payload.requiresHuman
+        ? `Eskalasi HITL Website: ${payload.escalationReason || payload.question.slice(0, 80)}`
+        : 'Percakapan aktif Live Host di Website Umum (/)',
+      messages: newMsgs,
+      updated_at: now,
+    };
+    const sessRes = await fetch(
+      `${url}/rest/v1/enterprise_host_sessions?on_conflict=id`,
+      {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify(sessBody),
+        signal: AbortSignal.timeout(2500),
+      },
+    );
+    if (sessRes.ok) {
+      const sRows = await sessRes.json();
+      if (sRows?.[0]?.id) finalSessionId = String(sRows[0].id);
+    }
+  } catch {
+    // non-fatal
+  }
+
+  let escalationCreated = false;
+  if (payload.requiresHuman) {
+    try {
+      const escRes = await fetch(`${url}/rest/v1/enterprise_escalations`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'return=representation' },
+        body: JSON.stringify({
+          session_id: finalSessionId,
+          inquiry_id: inquiryId,
+          client_name: payload.leadName || 'Pengunjung Website',
+          client_org: payload.leadOrg || 'Website Live Host',
+          client_contact: [payload.leadEmail, payload.leadPhone].filter(Boolean).join(' · ') || 'Via Widget Website (/)',
+          category: payload.escalationCategory || 'other',
+          client_question: payload.question,
+          ai_reason: payload.escalationReason || 'Pertanyaan khusus dari Widget Live Host Website.',
+          ai_draft_reply: payload.aiDraftReply || '',
+          priority: payload.escalationPriority || 'high',
+          status: 'pending_human',
+          assigned_to: 'Enterprise Admin / Manajemen',
+        }),
+        signal: AbortSignal.timeout(2500),
+      });
+      escalationCreated = escRes.ok;
+    } catch {
+      // non-fatal
+    }
+  }
+
+  return { sessionId: finalSessionId, escalationCreated };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -907,6 +1285,222 @@ Deno.serve(async (req) => {
       (provider === 'openai-compatible' ? body.apiKey : '') ||
       Deno.env.get('OPENAI_API_KEY') ||
       '';
+    const webhookEnvUrl = Deno.env.get('ENTERPRISE_ALERT_WEBHOOK_URL') || '';
+
+    // 0A. Safe capabilities probe (boolean flags only, never exposes secret values)
+    if (body.mode === 'capabilities') {
+      const runtimeCfg = await readEnterpriseRuntimeSettings();
+      const dbWebhookSet = Boolean(String(runtimeCfg.alert_webhook_url || '').trim());
+      return new Response(
+        JSON.stringify({
+          cloudLlmConfigured: Boolean(geminiKey || groqKey || openRouterKey || openaiCompatKey),
+          providers: {
+            gemini: Boolean(geminiKey),
+            groq: Boolean(groqKey),
+            openrouter: Boolean(openRouterKey),
+            openai: Boolean(openaiCompatKey),
+          },
+          webhookConfigured: Boolean(webhookEnvUrl || dbWebhookSet),
+          webhookSource: webhookEnvUrl ? 'supabase_secret' : dbWebhookSet ? 'enterprise_config' : 'none',
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+
+    // 0B. Enterprise Admin Webhook Test Ping
+    if (body.mode === 'test_webhook') {
+      const isAdmin = await verifyEnterpriseAdminAuth(req);
+      if (!isAdmin) {
+        return new Response(
+          JSON.stringify({ ok: false, error: 'Hanya Enterprise Admin yang dapat menguji webhook.' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        );
+      }
+      const runtimeCfg = await readEnterpriseRuntimeSettings();
+      const targetUrl =
+        (body.webhookUrl || '').trim() ||
+        webhookEnvUrl ||
+        String(runtimeCfg.alert_webhook_url || '').trim();
+      if (!targetUrl) {
+        return new Response(
+          JSON.stringify({ ok: false, error: 'URL Webhook belum diisi di pengaturan Enterprise.' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        );
+      }
+      const res = await dispatchEnterpriseWebhook(
+        targetUrl,
+        '🔔 Tes Notifikasi Jarimatika 3D Enterprise',
+        body.testMessage || 'Koneksi alert HITL Eskalasi & Lead Sekolah dari Enterprise Command Center aktif!',
+        { source: 'jarimatika-enterprise', event: 'test_ping' },
+      );
+      return new Response(
+        JSON.stringify({ ok: res.sent, status: res.status }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+
+    // 0C. Public Website Live Host Bridge + Optional Cloud LLM Polish + HITL DB Persistence + Webhook
+    if (body.mode === 'public_live_host') {
+      const q = (body.question || '').trim();
+      if (!q) {
+        return new Response(JSON.stringify({ error: 'Missing question' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      const serverEsc = detectServerSideHostEscalation(q);
+      const requiresHuman = Boolean(body.requiresHuman || serverEsc?.requiresHuman);
+      const escCategory = body.escalationCategory || serverEsc?.category;
+      const escPriority = body.escalationPriority || serverEsc?.priority || 'high';
+      const escReason = body.escalationReason || serverEsc?.reason;
+
+      let finalReply = (body.answerPreview || '').trim();
+      let engine = 'jarimatika-live-host';
+
+      // Optional Cloud LLM fluency polish ONLY for non-escalated questions when key exists
+      if (!requiresHuman && (geminiKey || groqKey || openRouterKey || openaiCompatKey)) {
+        const livePlans = await fetchActivePlansForHost();
+        const planFacts = livePlans
+          .map((p) =>
+            p.account_type === 'school'
+              ? `${p.name}: ${p.code === 'school_flat' ? `Rp ${p.annual_idr.toLocaleString('id-ID')}/tahun (160 kursi)` : `Rp ${p.per_seat_annual_idr.toLocaleString('id-ID')}/kursi/tahun (min ${p.min_seats})`}`
+              : `${p.name}: Rp ${p.monthly_idr.toLocaleString('id-ID')}/bln atau Rp ${p.annual_idr.toLocaleString('id-ID')}/thn`,
+          )
+          .join('\n');
+
+        const hostPrompt = [
+          'Kamu adalah Sinta, Live Host resmi Jarimatika 3D di Website Umum.',
+          'Jawab ramah, ringkas, persuasif dalam Bahasa Indonesia. DILARANG mengarang harga atau menjanjikan diskon.',
+          'Fakta Produk: 4-tier arsitektur (Website /, Aplikasi User /auth + Trial 14 Hari + PWA, Portal SIM Sekolah /school/ dengan Kop Surat, NPSN, KKM, Rapor A4). Kurikulum PAUD-SD-SMP-SMA-Umum dengan model tangan 3D & AI Kak Nara/Raka.',
+          'Harga Katalog Aktif:\n' + planFacts,
+          finalReply ? `Referensi Jawaban Terverifikasi:\n${finalReply}` : '',
+          `Pertanyaan Pengunjung (${body.leadName || 'Pengunjung'} - ${body.leadOrg || 'Umum'}): ${q}`,
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+
+        try {
+          if (geminiKey) {
+            const gRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ role: 'user', parts: [{ text: hostPrompt }] }],
+                  generationConfig: { temperature: 0.35 },
+                }),
+                signal: AbortSignal.timeout(4500),
+              },
+            );
+            if (gRes.ok) {
+              const gj = await gRes.json();
+              const candidate = gj?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (candidate) {
+                finalReply = String(candidate).trim();
+                engine = 'gemini-live-host';
+              }
+            }
+          } else {
+            const cKey = groqKey || openRouterKey || openaiCompatKey;
+            const cUrl = groqKey
+              ? 'https://api.groq.com/openai/v1/chat/completions'
+              : openRouterKey
+                ? 'https://openrouter.ai/api/v1/chat/completions'
+                : 'https://api.openai.com/v1/chat/completions';
+            const cModel = groqKey
+              ? 'llama-3.3-70b-versatile'
+              : openRouterKey
+                ? 'meta-llama/llama-3.3-70b-instruct:free'
+                : 'gpt-4o-mini';
+            const cRes = await fetch(cUrl, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${cKey}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: cModel,
+                temperature: 0.35,
+                messages: [{ role: 'user', content: hostPrompt }],
+              }),
+              signal: AbortSignal.timeout(4500),
+            });
+            if (cRes.ok) {
+              const cj = await cRes.json();
+              const candidate = cj?.choices?.[0]?.message?.content;
+              if (candidate) {
+                finalReply = String(candidate).trim();
+                engine = groqKey ? 'groq-live-host' : openRouterKey ? 'openrouter-live-host' : 'openai-live-host';
+              }
+            }
+          }
+        } catch {
+          // Keep verified deterministic answerPreview on timeout/error
+        }
+      }
+
+      if (!finalReply) {
+        finalReply = requiresHuman
+          ? `Terima kasih atas pertanyaan Anda. Karena hal ini menyangkut kebijakan khusus (${escReason}), saya telah meneruskan tiket Anda ke Tim Manajemen Jarimatika 3D untuk keputusan resmi.`
+          : 'Terima kasih telah menghubungi Live Host Jarimatika 3D! Silakan daftarkan akun untuk mencoba Trial Gratis 14 Hari di Aplikasi User atau tinggalkan kontak sekolah Anda.';
+      }
+
+      const persisted = await persistPublicHostBridge({
+        sessionId: body.sessionId,
+        question: q,
+        replyText: finalReply,
+        leadName: body.leadName || 'Pengunjung Website',
+        leadOrg: body.leadOrg || 'Pengunjung Website Umum',
+        leadEmail: body.leadEmail || '',
+        leadPhone: body.leadPhone || '',
+        leadType: body.leadType || 'school',
+        requiresHuman,
+        escalationCategory: escCategory,
+        escalationPriority: escPriority,
+        escalationReason: escReason,
+        aiDraftReply: body.aiDraftReply,
+        recommendedPlanCode: body.recommendedPlanCode,
+      });
+
+      // Fire Enterprise Alert Webhook when HITL escalation occurs (or first-time school lead)
+      let webhookNotified = false;
+      if (requiresHuman || (!body.sessionId && (body.leadEmail || body.leadPhone))) {
+        const runtimeCfg = await readEnterpriseRuntimeSettings();
+        const alertUrl = webhookEnvUrl || String(runtimeCfg.alert_webhook_url || '').trim();
+        if (alertUrl && runtimeCfg.auto_notify_escalations !== false) {
+          const wTitle = requiresHuman
+            ? `🚨 Eskalasi HITL (${escPriority.toUpperCase()}) · ${body.leadOrg || 'Pengunjung Website'}`
+            : `📩 Lead Baru Live Host · ${body.leadOrg || 'Website'}`;
+          const wBody = [
+            `PIC: ${body.leadName || 'Pengunjung'} (${[body.leadEmail, body.leadPhone].filter(Boolean).join(' / ') || 'Anonim'})`,
+            `Pertanyaan: ${q}`,
+            requiresHuman ? `Alasan Eskalasi: ${escReason}` : '',
+            `Tinjau di Enterprise Dashboard: /enterprise/`,
+          ]
+            .filter(Boolean)
+            .join('\n');
+          const wRes = await dispatchEnterpriseWebhook(alertUrl, wTitle, wBody, {
+            event: requiresHuman ? 'hitl_escalation' : 'new_live_host_lead',
+            session_id: persisted.sessionId,
+            category: escCategory || 'general',
+          });
+          webhookNotified = wRes.sent;
+        }
+      }
+
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          engine,
+          sessionId: persisted.sessionId,
+          requiresHuman,
+          escalationCategory: escCategory,
+          escalationCreated: persisted.escalationCreated,
+          webhookNotified,
+          text: finalReply,
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
 
     if (body.mode === 'tts') {
       const text = (body.text || '').trim();

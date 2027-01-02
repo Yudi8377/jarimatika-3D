@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   buildEnterpriseKnowledgeCatalog,
   runEnterpriseMultiAgentHost,
@@ -6,10 +6,22 @@ import {
 import type { DynamicCurriculumModule } from '../../lib/agents/curriculumUpdaterAgent';
 import type { KnowledgeEntry } from '../../lib/agents/knowledgeBase';
 import { voiceDirector } from '../../lib/agents/voiceDirector';
+import { supabase } from '../../lib/supabaseClient';
+import {
+  buildConversionPlaybook,
+  playbookLeadToCRM,
+  type ConversionPlaybookLead,
+  type PlaybookSegment,
+} from '../../lib/conversionPlaybook';
+import { formatIDR } from '../../lib/rbac';
 import type {
+  AdminUserAccount,
+  CRMAccount,
   EnterpriseEscalation,
   EnterpriseHostSession,
+  EnterpriseRuntimeSettings,
   HostChatMessage,
+  LicenseRecord,
   PaymentChannel,
   PricingPlan,
   WebsiteInquiry,
@@ -36,6 +48,11 @@ interface Props {
   websiteSections: WebsiteSection[];
   dynamicModules: DynamicCurriculumModule[];
   knowledgeBase: KnowledgeEntry[];
+  users?: AdminUserAccount[];
+  licenses?: LicenseRecord[];
+  crmAccounts?: CRMAccount[];
+  runtimeSettings?: EnterpriseRuntimeSettings;
+  isLivePostgres?: boolean;
   adminEmail: string;
   onSaveSession: (session: EnterpriseHostSession) => Promise<void>;
   onCreateEscalation: (
@@ -50,6 +67,8 @@ interface Props {
       resolved_by: string;
     },
   ) => Promise<void>;
+  onSaveRuntimeSettings?: (settings: EnterpriseRuntimeSettings) => Promise<void>;
+  onAddCRMFromPlaybook?: (item: Omit<CRMAccount, 'id' | 'created_at'>) => Promise<void>;
   onCreateProposalFromHost: (prefill: HostProposalPrefill) => void;
   onNotify: (msg: string) => void;
 }
@@ -96,17 +115,73 @@ export function AdminLiveHost({
   websiteSections,
   dynamicModules,
   knowledgeBase,
+  users = [],
+  licenses = [],
+  crmAccounts = [],
+  runtimeSettings,
+  isLivePostgres = false,
   adminEmail,
   onSaveSession,
   onCreateEscalation,
   onResolveEscalation,
+  onSaveRuntimeSettings,
+  onAddCRMFromPlaybook,
   onCreateProposalFromHost,
   onNotify,
 }: Props) {
-  const [subTab, setSubTab] = useState<'host' | 'escalations' | 'knowledge'>('host');
+  const [subTab, setSubTab] = useState<'host' | 'escalations' | 'playbook' | 'knowledge' | 'settings'>('host');
   const [selectedSessionId, setSelectedSessionId] = useState<string>(sessions[0]?.id || '');
   const [clientInput, setClientInput] = useState('');
   const [speakLiveHost, setSpeakLiveHost] = useState(false);
+
+  // Playbook filter
+  const [playbookFilter, setPlaybookFilter] = useState<'all' | PlaybookSegment>('all');
+
+  // Capabilities & Runtime Settings
+  const [caps, setCaps] = useState<{
+    cloudLlmConfigured: boolean;
+    providers: Record<string, boolean>;
+    webhookConfigured: boolean;
+    webhookSource: string;
+  } | null>(null);
+  const [capsLoading, setCapsLoading] = useState(false);
+  const [testingWebhook, setTestingWebhook] = useState(false);
+  const [cfgDraft, setCfgDraft] = useState<EnterpriseRuntimeSettings>({
+    host_name: runtimeSettings?.host_name || 'Sinta',
+    alert_webhook_url: runtimeSettings?.alert_webhook_url || '',
+    webhook_provider: runtimeSettings?.webhook_provider || 'auto',
+    auto_notify_escalations: runtimeSettings?.auto_notify_escalations ?? true,
+    trial_warning_days: runtimeSettings?.trial_warning_days ?? 5,
+    churn_inactive_days: runtimeSettings?.churn_inactive_days ?? 14,
+  });
+
+  useEffect(() => {
+    if (runtimeSettings) {
+      setCfgDraft(runtimeSettings);
+    }
+  }, [runtimeSettings]);
+
+  async function probeCapabilities() {
+    setCapsLoading(true);
+    try {
+      const { data } = await supabase.functions.invoke('ai-companion', {
+        body: { mode: 'capabilities' },
+      });
+      if (data && typeof data.cloudLlmConfigured === 'boolean') {
+        setCaps(data);
+      }
+    } catch {
+      // ignore offline
+    } finally {
+      setCapsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (subTab === 'settings' && !caps) {
+      void probeCapabilities();
+    }
+  }, [subTab]);
 
   // New Session modal/inline state
   const [showNewSession, setShowNewSession] = useState(false);
@@ -149,6 +224,84 @@ export function AdminLiveHost({
         k.facts.some((f) => f.toLowerCase().includes(q)),
     );
   }, [knowledgeCatalog, knowQuery]);
+
+  const playbookLeads = useMemo(
+    () => buildConversionPlaybook(users, licenses, cfgDraft),
+    [users, licenses, cfgDraft],
+  );
+
+  const visiblePlaybookLeads = useMemo(
+    () =>
+      playbookFilter === 'all'
+        ? playbookLeads
+        : playbookLeads.filter((l) => l.segment === playbookFilter),
+    [playbookLeads, playbookFilter],
+  );
+
+  async function handleStartSessionFromPlaybook(lead: ConversionPlaybookLead) {
+    const now = new Date().toISOString();
+    const sid =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `00000000-0000-4000-8000-${String(Date.now()).padStart(12, '0').slice(-12)}`;
+    const session: EnterpriseHostSession = {
+      id: sid,
+      client_name: lead.displayName,
+      client_org: lead.organization,
+      client_email: '',
+      client_phone: '',
+      client_type: lead.accountType === 'school' ? 'school' : 'personal',
+      status: 'ai_active',
+      recommended_plan_code: lead.recommendedPlanCode,
+      last_agent_summary: `Sesi outreach otomatis dari Playbook (${lead.segment}): ${lead.reason}`,
+      created_at: now,
+      updated_at: now,
+      messages: [
+        {
+          id: `msg-pb-${Date.now()}`,
+          role: 'ai_host',
+          senderLabel: `${cfgDraft.host_name} · Live Host Follow-Up AI`,
+          text: lead.whatsappPitch,
+          recommendedPlanCode: lead.recommendedPlanCode,
+          traces: [
+            {
+              agent: 'Playbook Konversi & Retensi',
+              summary: `${lead.segment} · Skor ${lead.priorityScore} · Est. ARR ${formatIDR(lead.estimatedArrIdr)}`,
+            },
+          ],
+          timestamp: now,
+        },
+      ],
+    };
+    await onSaveSession(session);
+    setSelectedSessionId(session.id);
+    setSubTab('host');
+    onNotify(`Draft sapaan Live Host untuk ${lead.displayName} siap disalin / dikirim.`);
+  }
+
+  async function handleTestWebhook() {
+    setTestingWebhook(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-companion', {
+        body: {
+          mode: 'test_webhook',
+          webhookUrl: cfgDraft.alert_webhook_url,
+          testMessage: 'Tes notifikasi HITL Eskalasi dari Jarimatika 3D Enterprise Command Center.',
+        },
+      });
+      if (error) {
+        onNotify(`Gagal tes webhook: ${error.message}`);
+      } else if (data?.ok) {
+        onNotify(`Webhook berhasil terkirim (HTTP ${data.status})!`);
+      } else {
+        onNotify(data?.error || `Webhook mengembalikan status HTTP ${data?.status || 'gagal'}.`);
+      }
+    } catch {
+      onNotify('Gagal menghubungi Edge Function webhook.');
+    } finally {
+      setTestingWebhook(false);
+    }
+  }
 
   async function handleStartSession(e: React.FormEvent) {
     e.preventDefault();
@@ -486,6 +639,28 @@ export function AdminLiveHost({
               }`}
             >
               🧠 Pengetahuan Produk ({knowledgeCatalog.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('playbook')}
+              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                subTab === 'playbook'
+                  ? 'bg-emerald-400 text-slate-950'
+                  : 'bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              🎯 Playbook Trial &amp; Retensi ({playbookLeads.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('settings')}
+              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                subTab === 'settings'
+                  ? 'bg-violet-400 text-slate-950'
+                  : 'bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              ⚙️ AI &amp; Webhook
             </button>
           </div>
         </div>
@@ -1018,6 +1193,304 @@ export function AdminLiveHost({
                 </ul>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 4: TRIAL CONVERSION & CHURN RESCUE PLAYBOOK */}
+      {subTab === 'playbook' && (
+        <div className="space-y-4">
+          <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-xs">
+            <div>
+              <h3 className="font-bold text-white">
+                🎯 Playbook Konversi Trial 14 Hari, Ekspansi Champion &amp; Churn Rescue
+              </h3>
+              <p className="text-slate-400">
+                Menganalisis {users.length} akun pengguna &amp; {licenses.length} lisensi secara
+                otomatis untuk menyiapkan skrip sapaan WhatsApp yang dipersonalisasi.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: `Semua (${playbookLeads.length})` },
+                  {
+                    id: 'trial_hot',
+                    label: `🔥 Trial Panas (${playbookLeads.filter((l) => l.segment === 'trial_hot').length})`,
+                  },
+                  {
+                    id: 'school_champion',
+                    label: `🏆 Champion (${playbookLeads.filter((l) => l.segment === 'school_champion').length})`,
+                  },
+                  {
+                    id: 'churn_rescue',
+                    label: `🛟 Rescue Churn (${playbookLeads.filter((l) => l.segment === 'churn_rescue').length})`,
+                  },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setPlaybookFilter(f.id)}
+                  className={`rounded-lg px-3 py-1.5 font-bold ${
+                    playbookFilter === f.id
+                      ? 'bg-emerald-400 text-slate-950'
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {visiblePlaybookLeads.length === 0 ? (
+            <div className="glass rounded-2xl p-8 text-center text-xs text-slate-400">
+              Belum ada akun yang masuk kriteria kohort ini.
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {visiblePlaybookLeads.map((lead) => {
+                const alreadyInCrm = crmAccounts.some(
+                  (c) =>
+                    c.name.toLowerCase() === lead.organization.toLowerCase() ||
+                    c.contact_name.toLowerCase() === lead.displayName.toLowerCase(),
+                );
+                return (
+                  <div key={lead.id} className="glass rounded-2xl p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          lead.segment === 'trial_hot'
+                            ? 'bg-amber-500/25 text-amber-200'
+                            : lead.segment === 'school_champion'
+                              ? 'bg-emerald-500/25 text-emerald-200'
+                              : 'bg-rose-500/25 text-rose-200'
+                        }`}
+                      >
+                        {lead.segment === 'trial_hot'
+                          ? '🔥 Trial Siap Konversi'
+                          : lead.segment === 'school_champion'
+                            ? '🏆 Ekspansi Champion'
+                            : '🛟 Churn Rescue'}
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-cyan-300">
+                        Est. ARR {formatIDR(lead.estimatedArrIdr)}
+                      </span>
+                    </div>
+
+                    <h4 className="mt-2 text-sm font-extrabold text-white">
+                      {lead.displayName} · <span className="text-cyan-300">{lead.organization}</span>
+                    </h4>
+                    <p className="mt-0.5 text-[11px] text-slate-300">{lead.reason}</p>
+
+                    <div className="mt-3 rounded-xl border border-white/10 bg-slate-900/75 p-3 text-[11px] text-slate-200">
+                      <p className="mb-1 text-[10px] font-bold uppercase text-emerald-300">
+                        Draf Sapaan WhatsApp Siap Kirim:
+                      </p>
+                      <p className="leading-relaxed">{lead.whatsappPitch}</p>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(lead.whatsappPitch, 'Skrip WhatsApp')}
+                        className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-semibold text-white hover:bg-white/10"
+                      >
+                        📋 Salin WA
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleStartSessionFromPlaybook(lead)}
+                        className="rounded-lg bg-cyan-500 px-3 py-1.5 font-bold text-slate-950 hover:bg-cyan-400"
+                      >
+                        💬 Buka Live Host
+                      </button>
+                      {onAddCRMFromPlaybook && !alreadyInCrm && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await onAddCRMFromPlaybook(playbookLeadToCRM(lead));
+                            onNotify(`${lead.displayName} ditambahkan ke pipeline CRM!`);
+                          }}
+                          className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 font-bold text-amber-200 hover:bg-amber-500/25"
+                        >
+                          🤝 Masuk CRM
+                        </button>
+                      )}
+                      {alreadyInCrm && (
+                        <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-300">
+                          ✓ Sudah di CRM
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUB-TAB 5: CLOUD LLM CAPABILITIES & WEBHOOK SETTINGS */}
+      {subTab === 'settings' && (
+        <div className="grid gap-5 lg:grid-cols-2 text-xs">
+          {/* Cloud LLM & Webhook Diagnostics */}
+          <div className="glass space-y-4 rounded-2xl p-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-white">
+                🧠 Diagnostik Cloud LLM &amp; Alert Engine
+              </h3>
+              <button
+                type="button"
+                disabled={capsLoading}
+                onClick={() => void probeCapabilities()}
+                className="rounded-lg bg-white/10 px-3 py-1 font-bold text-cyan-200 hover:bg-white/20"
+              >
+                {capsLoading ? 'Memeriksa…' : '↻ Cek Status Live'}
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between rounded-xl border border-white/10 bg-slate-900/70 p-3">
+                <div>
+                  <p className="font-bold text-white">Mode Mesin AI Companion &amp; Live Host</p>
+                  <p className="text-[11px] text-slate-400">
+                    {caps?.cloudLlmConfigured
+                      ? 'Cloud LLM aktif untuk bahasa fleksibel; harga, PPN 11%, & gate HITL tetap deterministik.'
+                      : 'Berjalan di Zero-Key Multi-Agen Supabase Cloud (aman & cepat tanpa biaya token API).'}
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                    caps?.cloudLlmConfigured
+                      ? 'bg-emerald-500/25 text-emerald-200'
+                      : 'bg-cyan-500/20 text-cyan-200'
+                  }`}
+                >
+                  {caps?.cloudLlmConfigured ? 'Cloud LLM Aktif' : 'Zero-Key Multi-Agen'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { key: 'gemini', label: 'GEMINI_API_KEY' },
+                  { key: 'groq', label: 'GROQ_API_KEY' },
+                  { key: 'openrouter', label: 'OPENROUTER_API_KEY' },
+                  { key: 'openai', label: 'OPENAI_API_KEY' },
+                ].map((p) => {
+                  const ok = Boolean(caps?.providers?.[p.key]);
+                  return (
+                    <div
+                      key={p.key}
+                      className="flex items-center justify-between rounded-xl border border-white/10 bg-slate-900/50 px-3 py-2"
+                    >
+                      <span className="font-mono text-[11px] text-slate-300">{p.label}</span>
+                      <span className={ok ? 'font-bold text-emerald-300' : 'text-slate-500'}>
+                        {ok ? '● Terpasang' : '○ Opsional'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl border border-white/10 bg-slate-900/60 p-3 text-[11px] text-slate-300">
+                <b>Catatan Keamanan:</b> Untuk menambah kunci LLM Cloud opsional di masa depan,
+                cukup pasang Secret di Supabase Edge Functions (`GEMINI_API_KEY` atau `GROQ_API_KEY`),
+                maka Edge Function `ai-companion` v11 otomatis mendeteksinya tanpa redeploy kode.
+              </div>
+            </div>
+          </div>
+
+          {/* Webhook & Playbook Thresholds Form */}
+          <div className="glass space-y-3 rounded-2xl p-5">
+            <h3 className="text-sm font-extrabold text-white">
+              🔔 Pengaturan Webhook Eskalasi HITL &amp; Playbook
+            </h3>
+            <p className="text-[11px] text-slate-400">
+              Setiap pengunjung Website Umum (`/`) yang menanyakan diskon khusus, termin BOS, atau MoU
+              akan memicu alert real-time ke Telegram / Discord / Slack / Gateway WhatsApp Anda.
+            </p>
+
+            <div>
+              <label className="mb-1 block font-semibold text-slate-300">
+                URL Webhook Alert (Telegram Bot / Discord / WhatsApp n8n)
+              </label>
+              <input
+                value={cfgDraft.alert_webhook_url}
+                onChange={(e) => setCfgDraft({ ...cfgDraft, alert_webhook_url: e.target.value })}
+                placeholder="cth: https://api.telegram.org/bot<TOKEN>/sendMessage?chat_id=<CHAT_ID>"
+                className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2 font-mono text-[11px] text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="mb-1 block text-slate-300">Nama Live Host</label>
+                <input
+                  value={cfgDraft.host_name}
+                  onChange={(e) => setCfgDraft({ ...cfgDraft, host_name: e.target.value })}
+                  className="w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Peringatan Trial (Hari)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={13}
+                  value={cfgDraft.trial_warning_days}
+                  onChange={(e) =>
+                    setCfgDraft({ ...cfgDraft, trial_warning_days: Number(e.target.value) })
+                  }
+                  className="w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-300">Ambang Churn (Hari)</label>
+                <input
+                  type="number"
+                  min={3}
+                  max={60}
+                  value={cfgDraft.churn_inactive_days}
+                  onChange={(e) =>
+                    setCfgDraft({ ...cfgDraft, churn_inactive_days: Number(e.target.value) })
+                  }
+                  className="w-full rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-1.5 text-white"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-slate-200">
+              <input
+                type="checkbox"
+                checked={cfgDraft.auto_notify_escalations}
+                onChange={(e) =>
+                  setCfgDraft({ ...cfgDraft, auto_notify_escalations: e.target.checked })
+                }
+              />
+              Kirim notifikasi webhook otomatis setiap kali ada eskalasi HITL dari Website Umum
+            </label>
+
+            <div className="flex flex-wrap gap-2 pt-2">
+              {onSaveRuntimeSettings && (
+                <button
+                  type="button"
+                  onClick={() => void onSaveRuntimeSettings(cfgDraft)}
+                  className="rounded-xl bg-emerald-500 px-4 py-2 font-bold text-slate-950 hover:bg-emerald-400"
+                >
+                  💾 Simpan Pengaturan
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={testingWebhook || !isLivePostgres}
+                onClick={() => void handleTestWebhook()}
+                className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2 font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+              >
+                {testingWebhook ? 'Mengirim…' : '🔔 Tes Kirim Webhook'}
+              </button>
+            </div>
           </div>
         </div>
       )}

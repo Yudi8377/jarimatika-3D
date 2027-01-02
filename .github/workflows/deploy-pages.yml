@@ -53,7 +53,7 @@ jobs:
           rm -rf _site
           cp -r dist _site
           cp _site/index.html _site/404.html
-          for route in auth login learn practice profile dashboard home; do
+          for route in auth login learn practice profile dashboard home proposal; do
             mkdir -p "_site/$route"
             cp _site/index.html "_site/$route/index.html"
           done
