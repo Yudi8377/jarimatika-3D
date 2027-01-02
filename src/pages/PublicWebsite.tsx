@@ -535,14 +535,17 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visiblePlans.map((p) => {
-            const isSeatBased = p.per_seat_annual_idr > 0;
-            const priceLabel = isSeatBased
-              ? `${formatIDR(p.per_seat_annual_idr)} / kursi / tahun`
-              : p.annual_idr > 0
-                ? `${formatIDR(p.annual_idr)} / tahun`
-                : p.monthly_idr > 0
-                  ? `${formatIDR(p.monthly_idr)} / bulan`
-                  : 'Gratis';
+            const isFlatSchool = p.code === 'school_flat';
+            const isPerSeatSchool = p.account_type === 'school' && p.min_seats > 1 && p.per_seat_annual_idr > 0;
+            const priceLabel = isFlatSchool
+              ? `${formatIDR(p.annual_idr)} / sekolah / tahun`
+              : isPerSeatSchool
+                ? `${formatIDR(p.per_seat_annual_idr)} / kursi / tahun`
+                : p.annual_idr > 0
+                  ? `${formatIDR(p.annual_idr)} / tahun`
+                  : p.monthly_idr > 0
+                    ? `${formatIDR(p.monthly_idr)} / bulan`
+                    : 'Gratis';
             return (
               <div
                 key={p.id}
