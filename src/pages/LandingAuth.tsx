@@ -54,6 +54,7 @@ export function LandingAuth({
   const [searchParams] = useSearchParams();
   const initialModeParam = searchParams.get('mode');
   const initialAccParam = searchParams.get('account');
+  const nextRouteParam = searchParams.get('next');
 
   const [mode, setMode] = useState<AuthMode>(
     isRecoveryMode ? 'recovery' : initialModeParam === 'signup' ? 'signup' : 'signin',
@@ -385,16 +386,23 @@ export function LandingAuth({
         {/* Left: Onboarding Value + Live 3D Hand Preview + Account Type Comparison */}
         <div className="space-y-5">
           <div>
+            {nextRouteParam && (
+              <div className="mb-3 rounded-xl border border-[#ffa500]/35 bg-[#ffa500]/10 px-3.5 py-2 text-xs text-[#ffe0a3]">
+                🔐 Fitur aplikasi belajar, latihan, &amp; progres tersedia khusus untuk akun
+                pengguna. Daftar akun sekarang untuk langsung mencoba <b>Trial Gratis 14 Hari</b>!
+              </div>
+            )}
             <span className="inline-block rounded-full border border-brand-400/30 bg-brand-500/15 px-3 py-1 text-xs font-semibold text-brand-200">
-              Masuk untuk Belajar Berhitung 3D
+              🎁 Tersedia Trial Gratis 14 Hari Setelah Daftar
             </span>
             <h1 className="mt-3 text-3xl font-black leading-tight text-white sm:text-4xl">
               Belajar Matematika Pakai{' '}
               <span className="text-brand-300">Jari 3D Interaktif</span>
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              Masuk dengan <b>Akun Gmail</b> atau <b>Akun Sekolah</b> untuk menyimpan progres latihan,
-              membuka modul sesuai jenjang pendidikan, dan belajar bersama AI Companion Kak Nara.
+              Masuk dengan <b>Akun Gmail</b> atau <b>Akun Sekolah</b> untuk mengakses seluruh
+              studio belajar 3D, latihan adaptif, AI Companion Kak Nara, serta penyimpanan progres
+              cloud sesuai jenjang pendidikan Anda.
             </p>
           </div>
 

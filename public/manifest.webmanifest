@@ -1,0 +1,23 @@
+{
+  "name": "Jarimatika 3D · Belajar Matematika dengan Jari",
+  "short_name": "Jarimatika 3D",
+  "description": "Aplikasi belajar matematika interaktif menggunakan tangan 3D & AI Companion Kak Nara untuk PAUD, SD, SMP, SMA, dan Umum.",
+  "start_url": "./auth",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#101010",
+  "background_color": "#101010",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}

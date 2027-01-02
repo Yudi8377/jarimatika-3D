@@ -85,6 +85,37 @@ interface AppShellProps {
   latestVersion: string;
 }
 
+function RequireAppAuth({
+  isAuthenticated,
+  children,
+}: {
+  isAuthenticated: boolean;
+  children: React.ReactNode;
+}) {
+  const location = useLocation();
+  if (!isAuthenticated) {
+    const nextPath = `${location.pathname}${location.search || ''}`;
+    return <Navigate to={`/auth?next=${encodeURIComponent(nextPath)}`} replace />;
+  }
+  return <>{children}</>;
+}
+
+const ALLOWED_NEXT_ROUTES = new Set(['/dashboard', '/home', '/learn', '/practice', '/profile']);
+
+function resolvePostAuthDestination(search: string): string {
+  try {
+    const params = new URLSearchParams(search);
+    const next = params.get('next') || '';
+    const pathname = next.split('?')[0];
+    if (ALLOWED_NEXT_ROUTES.has(pathname)) {
+      return next;
+    }
+  } catch {
+    // ignore malformed query
+  }
+  return '/dashboard';
+}
+
 function AppShell({
   loading,
   isRecoveryMode,
@@ -99,8 +130,10 @@ function AppShell({
   const location = useLocation();
   const isPublicLanding = location.pathname === '/' || location.pathname === '';
   const isAuthPage = location.pathname === '/auth' || location.pathname === '/login';
-  const showAppNavBar = !loading && !isRecoveryMode && !isPublicLanding && !isAuthPage;
+  const showAppNavBar =
+    isAuthenticated && !loading && !isRecoveryMode && !isPublicLanding && !isAuthPage;
   const showPublicOnetelFooter = !loading && !isRecoveryMode && isPublicLanding;
+  const postAuthTarget = resolvePostAuthDestination(location.search);
 
   useEffect(() => {
     if (!isAuthenticated || !userId) return;
@@ -161,22 +194,55 @@ function AppShell({
               }
             >
               <Routes>
-                {/* Public Website Root (always open to public, even if signed in) */}
+                {/* Public Website Root (pure marketing showcase + 1 demo 3D) */}
                 <Route path="/" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
-                {/* Public Interactive Learning & Practice (no login required) */}
-                <Route path="/learn" element={<Learn />} />
-                <Route path="/practice" element={<Practice />} />
-                {/* Progress & Profile (shows guest preview or signed-in cloud progress) */}
-                <Route path="/profile" element={<Profile />} />
-                {/* Personal Account Dashboard (for signed-in users, or friendly invite for guests) */}
-                <Route path="/dashboard" element={<Home />} />
-                <Route path="/home" element={<Home />} />
-                {/* Auth Portal (redirects to /dashboard once signed in) */}
+                {/* User Application Routes (Strictly Authenticated) */}
+                <Route
+                  path="/learn"
+                  element={
+                    <RequireAppAuth isAuthenticated={isAuthenticated}>
+                      <Learn />
+                    </RequireAppAuth>
+                  }
+                />
+                <Route
+                  path="/practice"
+                  element={
+                    <RequireAppAuth isAuthenticated={isAuthenticated}>
+                      <Practice />
+                    </RequireAppAuth>
+                  }
+                />
+                <Route
+                  path="/profile"
+                  element={
+                    <RequireAppAuth isAuthenticated={isAuthenticated}>
+                      <Profile />
+                    </RequireAppAuth>
+                  }
+                />
+                <Route
+                  path="/dashboard"
+                  element={
+                    <RequireAppAuth isAuthenticated={isAuthenticated}>
+                      <Home />
+                    </RequireAppAuth>
+                  }
+                />
+                <Route
+                  path="/home"
+                  element={
+                    <RequireAppAuth isAuthenticated={isAuthenticated}>
+                      <Home />
+                    </RequireAppAuth>
+                  }
+                />
+                {/* Auth Portal (redirects to requested app route or /dashboard once signed in) */}
                 <Route
                   path="/auth"
                   element={
                     isAuthenticated ? (
-                      <Navigate to="/dashboard" replace />
+                      <Navigate to={postAuthTarget} replace />
                     ) : (
                       <LandingAuth
                         isRecoveryMode={false}
@@ -190,7 +256,7 @@ function AppShell({
                   path="/login"
                   element={
                     isAuthenticated ? (
-                      <Navigate to="/dashboard" replace />
+                      <Navigate to={postAuthTarget} replace />
                     ) : (
                       <LandingAuth
                         isRecoveryMode={false}
@@ -203,7 +269,7 @@ function AppShell({
                 {/* School Portal (requires school institution login) */}
                 <Route path="/school/*" element={<SchoolApp />} />
                 <Route path="/school-portal/*" element={<SchoolApp />} />
-                <Route path="*" element={<PublicWebsite onOpenLegalModal={setLegalModal} />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
           )}
@@ -213,30 +279,40 @@ function AppShell({
         <footer className="no-print border-t border-[#282828] bg-[#1c1c1c] py-6 text-center text-xs text-[#999999]">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4">
             <p>
-              Jarimatika 3D {latestVersion} · Website Umum &amp; Studio Belajar Kurikulum Merdeka
+              Jarimatika 3D {latestVersion} · Aplikasi Belajar Matematika Kurikulum Merdeka
             </p>
             <div className="flex flex-wrap items-center gap-4">
               <Link to="/" className="text-[#d4d4d4] hover:text-white">
-                Beranda Umum
-              </Link>
-              <Link to="/learn" className="text-[#ffa500] hover:underline">
-                Belajar 3D
-              </Link>
-              <Link to="/practice" className="text-[#ffa500] hover:underline">
-                Latihan
+                Beranda Website
               </Link>
               {isAuthenticated ? (
-                <Link to="/dashboard" className="text-[#f3a6e1] hover:underline">
-                  Dashboard Akun
-                </Link>
+                <>
+                  <Link to="/dashboard" className="text-[#ffa500] hover:underline">
+                    Dashboard
+                  </Link>
+                  <Link to="/learn" className="text-[#ffa500] hover:underline">
+                    Belajar 3D
+                  </Link>
+                  <Link to="/practice" className="text-[#ffa500] hover:underline">
+                    Latihan
+                  </Link>
+                  <Link to="/profile" className="text-[#f3a6e1] hover:underline">
+                    Progres
+                  </Link>
+                </>
               ) : (
-                <Link to="/auth" className="text-[#f3a6e1] hover:underline">
-                  Masuk / Daftar
-                </Link>
+                <>
+                  <Link to="/auth" className="text-[#f3a6e1] hover:underline">
+                    Masuk / Daftar Aplikasi
+                  </Link>
+                  <a
+                    href={`${import.meta.env.BASE_URL || '/'}school/`}
+                    className="text-[#5eead4] hover:underline"
+                  >
+                    Login Sekolah Mitra
+                  </a>
+                </>
               )}
-              <a href={`${import.meta.env.BASE_URL || '/'}school/`} className="text-[#5eead4] hover:underline">
-                Portal SIM Sekolah
-              </a>
               <button
                 type="button"
                 onClick={() => setLegalModal('privacy')}

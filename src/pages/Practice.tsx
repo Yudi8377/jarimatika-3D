@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import {
   LEVELS,
-  PUBLIC_BASIC_OPERATIONS,
   getLevel,
   getOperation,
   generateProblem,
@@ -32,7 +31,6 @@ import {
   type Profile,
 } from '../lib/auth';
 import { resolveApkLevelScope, type ScopedLicenseInfo } from '../lib/levelScope';
-import { loadGuestProgress, saveGuestProgress } from '../lib/guestProgress';
 import { createPracticeReaction, orchestrateStepTutorial } from '../lib/agents/companionAgent';
 import { buildMistakeAnalysis } from '../lib/agents/mistakeCoach';
 import { moduleToOperationDef } from '../lib/agents/curriculumUpdaterAgent';
@@ -142,7 +140,6 @@ export function Practice() {
   const setLevel = useAppStore((s) => s.setLevel);
   const setOp = useAppStore((s) => s.setOp);
   const { user } = useSession();
-  const isPublicMode = !user;
   const [profile, setProfile] = useState<Profile | null>(null);
   const [activeLicense, setActiveLicense] = useState<ScopedLicenseInfo | null>(null);
 
@@ -151,14 +148,13 @@ export function Practice() {
     [profile, activeLicense],
   );
   const scopedLevels = useMemo(() => {
-    if (isPublicMode || !levelScope.allowedLevels.length) return [];
+    if (!levelScope.allowedLevels.length) return [];
     return LEVELS.filter((l) =>
       levelScope.allowedLevels.includes(l.id as (typeof levelScope.allowedLevels)[number]),
     );
-  }, [isPublicMode, levelScope.allowedLevels]);
+  }, [levelScope.allowedLevels]);
 
   const effectiveLevelId = useMemo(() => {
-    if (isPublicMode) return 'sd';
     if (
       levelScope.allowedLevels.length > 0 &&
       !levelScope.allowedLevels.includes(levelId as (typeof levelScope.allowedLevels)[number])
@@ -166,31 +162,25 @@ export function Practice() {
       return levelScope.primaryLevel;
     }
     return levelId;
-  }, [isPublicMode, levelScope, levelId]);
+  }, [levelScope, levelId]);
 
   const level = getLevel(effectiveLevelId) ?? LEVELS[1];
   const extraOps: OperationDef[] = useMemo(
     () =>
-      isPublicMode
-        ? PUBLIC_BASIC_OPERATIONS
-        : dynamicModules
-            .filter((m) => m.levelIds.includes(level.id))
-            .map(moduleToOperationDef),
-    [isPublicMode, dynamicModules, level.id],
+      dynamicModules
+        .filter((m) => m.levelIds.includes(level.id))
+        .map(moduleToOperationDef),
+    [dynamicModules, level.id],
   );
   const allOperations: OperationDef[] = useMemo(
-    () => (isPublicMode ? PUBLIC_BASIC_OPERATIONS : [...level.operations, ...extraOps]),
-    [isPublicMode, level.operations, extraOps],
+    () => [...level.operations, ...extraOps],
+    [level.operations, extraOps],
   );
 
   const validOp: Operation = allOperations.some((o) => o.id === opId)
     ? opId
-    : isPublicMode
-      ? 'counting'
-      : allOperations[0].id;
-  const opDef = isPublicMode
-    ? PUBLIC_BASIC_OPERATIONS.find((o) => o.id === validOp) ?? getOperation(level.id, validOp, extraOps)
-    : getOperation(level.id, validOp, extraOps);
+    : allOperations[0].id;
+  const opDef = getOperation(level.id, validOp, extraOps);
 
   const [problem, setProblem] = useState(() => generateProblem(level.id, validOp, extraOps));
   const solution = useMemo(
@@ -234,7 +224,7 @@ export function Practice() {
     if (!user) {
       setProfile(null);
       setActiveLicense(null);
-      setProgressHistory(loadGuestProgress());
+      setProgressHistory([]);
       setUserName(null);
       return;
     }
@@ -480,17 +470,6 @@ export function Practice() {
           fetchProgress(user.id).then(setProgressHistory);
         })
         .catch(() => setSaved(false));
-    } else {
-      const updated = saveGuestProgress({
-        level: level.id,
-        operation: validOp,
-        problem: solution.answerType === 'choice' ? `${problemText} [${displayGiven}]` : problemText,
-        given_answer: numericVal,
-        correct: isCorrect,
-        answer_ms: ms,
-      });
-      setProgressHistory(updated);
-      setSaved(true);
     }
   }
 
@@ -587,99 +566,70 @@ export function Practice() {
     setReviewNonce((n) => n + 1);
   }
 
+  if (!user) {
+    return null;
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      {/* Public Basic Practice Header vs Full Account Level Selectors */}
-      {isPublicMode ? (
-        <div className="onetel-card mb-5 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-[#009988]/20 px-3 py-1 text-[11px] font-semibold text-[#5eead4]">
-                🎯 Latihan Dasar Umum · Gratis Tanpa Akun
-              </span>
-              <h1 className="mt-2.5 text-2xl font-extrabold text-white sm:text-3xl">
-                Coba Latihan Dasar Jarimatika 3D
-              </h1>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-300 sm:text-sm">
-                Uji pemahaman dasar berhitung jari (Angka 1–99, Tambah, Kurang, &amp; Perkalian
-                6–10). Latihan lengkap lintas jenjang pendidikan serta penyimpanan progres cloud
-                tersedia untuk pengguna berakun dan sekolah mitra.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link to="/auth?mode=signup" className="onetel-btn-magenta px-5 py-2.5">
-                Simpan Progres &amp; Buka Semua
-              </Link>
-              <Link
-                to="/learn"
-                className="rounded-full bg-white/[0.08] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#009988]"
-              >
-                ← Belajar Dasar Dulu
-              </Link>
-            </div>
+      {/* Account Level Selectors */}
+      <div className="mb-4 space-y-2.5">
+        {levelScope.subscriptionExpired && (
+          <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100">
+            ⚠️ <b>Langganan Sekolah Berakhir/Nonaktif:</b> {levelScope.subscriptionReason}
           </div>
-        </div>
-      ) : (
-        <div className="mb-4 space-y-2.5">
-          {levelScope.subscriptionExpired && (
-            <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100">
-              ⚠️ <b>Langganan Sekolah Berakhir/Nonaktif:</b> {levelScope.subscriptionReason}
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {scopedLevels.length > 1 ? (
+            <div className="flex flex-wrap gap-2">
+              {scopedLevels.map((l) => (
+                <button
+                  key={l.id}
+                  onClick={() => changeLevel(l.id)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    l.id === level.id
+                      ? `${ACCENT[l.accent]} text-white`
+                      : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  {l.emoji} {l.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-bold text-white ${ACCENT[level.accent]}`}
+              >
+                {level.emoji} Fokus Jenjang: {level.name} ({level.fase})
+              </span>
+              {levelScope.mode === 'personal' && (
+                <Link
+                  to="/profile"
+                  className="rounded-lg bg-white/5 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-white/10 hover:text-white"
+                >
+                  ⚙️ Ubah di Profil
+                </Link>
+              )}
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {scopedLevels.length > 1 ? (
-              <div className="flex flex-wrap gap-2">
-                {scopedLevels.map((l) => (
-                  <button
-                    key={l.id}
-                    onClick={() => changeLevel(l.id)}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                      l.id === level.id
-                        ? `${ACCENT[l.accent]} text-white`
-                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {l.emoji} {l.name}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-bold text-white ${ACCENT[level.accent]}`}
-                >
-                  {level.emoji} Fokus Jenjang: {level.name} ({level.fase})
-                </span>
-                {levelScope.mode === 'personal' && (
-                  <Link
-                    to="/profile"
-                    className="rounded-lg bg-white/5 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-white/10 hover:text-white"
-                  >
-                    ⚙️ Ubah di Profil
-                  </Link>
-                )}
-              </div>
-            )}
 
-            {(profile?.role === 'teacher' ||
-              profile?.role === 'school_admin' ||
-              profile?.role === 'enterprise_admin' ||
-              profile?.role === 'admin') && (
-              <button
-                onClick={() => setUpdaterOpen(true)}
-                className="rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
-              >
-                🔄 Update Kurikulum AI
-              </button>
-            )}
-          </div>
+          {(profile?.role === 'teacher' ||
+            profile?.role === 'school_admin' ||
+            profile?.role === 'enterprise_admin' ||
+            profile?.role === 'admin') && (
+            <button
+              onClick={() => setUpdaterOpen(true)}
+              className="rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+            >
+              🔄 Update Kurikulum AI
+            </button>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="text-sm text-slate-400">
-          {isPublicMode ? 'Latihan Dasar:' : 'Operasi:'}
-        </span>
+        <span className="text-sm text-slate-400">Operasi:</span>
         {allOperations.map((op) => (
           <button
             key={op.id}
@@ -687,7 +637,7 @@ export function Practice() {
             className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition sm:text-sm ${
               op.id === validOp
                 ? 'bg-[#009988] text-white'
-                : op.addedByAgent && !isPublicMode
+                : op.addedByAgent
                   ? 'border border-cyan-400/30 bg-cyan-500/10 text-cyan-100 hover:bg-cyan-500/20'
                   : 'bg-white/[0.06] text-slate-200 hover:bg-white/[0.12]'
             }`}
@@ -707,7 +657,7 @@ export function Practice() {
               <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-200">
                 {opDef.fase} · {opDef.category}
               </span>
-              {!isPublicMode && level.grade}
+              {level.grade}
             </span>
             <button
               type="button"
@@ -1000,7 +950,7 @@ export function Practice() {
                 tab === 'companion' ? 'bg-[#d54ab6] text-white' : 'text-slate-300 hover:text-white'
               }`}
             >
-              {isPublicMode ? '🌿 Panduan Kak Nara' : '✨ AI Companion'}
+              ✨ AI Companion
             </button>
             <button
               onClick={() => setTab('steps')}
@@ -1014,78 +964,13 @@ export function Practice() {
 
           <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
             {tab === 'companion' ? (
-              isPublicMode ? (
-                <div className="space-y-4 p-1 text-xs">
-                  <div className="rounded-2xl bg-white/[0.04] p-4">
-                    <span className="font-bold text-[#5eead4]">
-                      🌿 Kak Nara · Pendamping Latihan Dasar
-                    </span>
-                    <p className="mt-2 leading-relaxed text-neutral-200">
-                      {reactionMsg
-                        ? reactionMsg.text
-                        : 'Coba hitung menggunakan tangan 3D di sebelah kiri, lalu masukkan jawabanmu. Setelah memeriksa jawaban, pembahasan langkah jari 3D akan langsung terbuka.'}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void voiceDirector.speakPlain(
-                            reactionMsg?.text ||
-                              'Ayo coba hitung pelan-pelan memakai jari tangan tiga dimensi di sebelah kiri, lalu periksa jawabanmu!',
-                            'nara',
-                            { voiceMode, pace: voicePace, cloudConfig },
-                          );
-                        }}
-                        className="rounded-full bg-[#009988] px-3.5 py-1.5 font-semibold text-white transition hover:brightness-110"
-                      >
-                        🎙️ Dengar Bimbingan
-                      </button>
-                      {answered && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTab('steps');
-                            toggleReviewPlayback();
-                          }}
-                          className="rounded-full bg-[#ffa500] px-3.5 py-1.5 font-semibold text-slate-950 transition hover:brightness-110"
-                        >
-                          ▶ Putar Pembahasan 3D
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-[#d54ab6]/30 bg-[#d54ab6]/[0.07] p-4">
-                    <p className="font-bold text-white">
-                      Buka Latihan Lengkap Lintas Jenjang &amp; Rapor Nilai
-                    </p>
-                    <p className="mt-1.5 leading-relaxed text-neutral-300">
-                      Masuk dengan akun belajar atau akun sekolah untuk membuka seluruh latihan
-                      berjenjang, pendamping AI adaptif, serta menyimpan riwayat akurasi ke cloud
-                      secara permanen.
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Link to="/auth?mode=signup" className="onetel-btn-magenta px-4 py-2">
-                        Daftar Akun Gratis
-                      </Link>
-                      <Link
-                        to="/profile"
-                        className="rounded-full bg-white/[0.08] px-4 py-2 font-semibold text-white hover:bg-[#009988]"
-                      >
-                        Lihat Progres Sesi
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <AICompanionPanel
-                  context={agentContext}
-                  externalMessage={reactionMsg}
-                  externalAutoVoice={isReviewPlaying}
-                  suppressAutoGuide={!answered || !isReviewPlaying}
-                  onStopPlayback={() => setIsReviewPlaying(false)}
-                />
-              )
+              <AICompanionPanel
+                context={agentContext}
+                externalMessage={reactionMsg}
+                externalAutoVoice={isReviewPlaying}
+                suppressAutoGuide={!answered || !isReviewPlaying}
+                onStopPlayback={() => setIsReviewPlaying(false)}
+              />
             ) : answered ? (
               <StepPanel
                 steps={solution.steps}
@@ -1128,19 +1013,17 @@ export function Practice() {
         </div>
       </div>
 
-      {!isPublicMode && (
-        <CurriculumUpdaterModal
-          open={updaterOpen}
-          onClose={() => setUpdaterOpen(false)}
-          activeLevelId={level.id}
-          onActivated={(mod) => {
-            const targetLvl = mod.levelIds.includes(level.id) ? level.id : mod.levelIds[0];
-            setLevel(targetLvl);
-            setOp(mod.slug);
-            resetRound(generateProblem(targetLvl, mod.slug, [moduleToOperationDef(mod)]), mod.slug);
-          }}
-        />
-      )}
+      <CurriculumUpdaterModal
+        open={updaterOpen}
+        onClose={() => setUpdaterOpen(false)}
+        activeLevelId={level.id}
+        onActivated={(mod) => {
+          const targetLvl = mod.levelIds.includes(level.id) ? level.id : mod.levelIds[0];
+          setLevel(targetLvl);
+          setOp(mod.slug);
+          resetRound(generateProblem(targetLvl, mod.slug, [moduleToOperationDef(mod)]), mod.slug);
+        }}
+      />
     </div>
   );
 }
