@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Scene3D } from './Scene3D';
+import { PixarMenuIcon } from './PixarMenuIcon';
 import {
   digitToFingers,
   fingersToDigit,
@@ -93,24 +93,26 @@ export function PublicInteractiveDemo3D() {
           <button
             type="button"
             onClick={() => switchMode('mult6_10')}
-            className={`rounded-full px-3 py-1 font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold transition ${
               mode === 'mult6_10'
                 ? 'bg-[#009988] text-white'
                 : 'bg-white/[0.06] text-neutral-300 hover:bg-white/[0.12]'
             }`}
           >
-            ✖️ Perkalian 6–10
+            <PixarMenuIcon name="multiply" size={16} className="rounded-md" />
+            <span>Perkalian 6–10</span>
           </button>
           <button
             type="button"
             onClick={() => switchMode('counting_0_99')}
-            className={`rounded-full px-3 py-1 font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold transition ${
               mode === 'counting_0_99'
                 ? 'bg-[#d54ab6] text-white'
                 : 'bg-white/[0.06] text-neutral-300 hover:bg-white/[0.12]'
             }`}
           >
-            🖐️ Hitung 0–99
+            <PixarMenuIcon name="demo3d" size={16} className="rounded-md" />
+            <span>Hitung 0–99</span>
           </button>
         </div>
 
@@ -161,16 +163,17 @@ export function PublicInteractiveDemo3D() {
           </>
         )}
 
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex gap-1.5">
           <button
             type="button"
             onClick={() => {
               setLeft([...OPEN_FIVE]);
               setRight([...OPEN_FIVE]);
             }}
-            className="rounded bg-white/[0.08] px-2 py-0.5 text-neutral-200 hover:bg-white/[0.18]"
+            className="inline-flex items-center gap-1 rounded bg-white/[0.08] px-2 py-0.5 text-neutral-200 hover:bg-white/[0.18]"
           >
-            🖐️ Buka
+            <PixarMenuIcon name="demo3d" size={14} className="rounded" />
+            <span>Buka</span>
           </button>
           <button
             type="button"
@@ -178,9 +181,10 @@ export function PublicInteractiveDemo3D() {
               setLeft([...FIST]);
               setRight([...FIST]);
             }}
-            className="rounded bg-white/[0.08] px-2 py-0.5 text-neutral-200 hover:bg-white/[0.18]"
+            className="inline-flex items-center gap-1 rounded bg-white/[0.08] px-2 py-0.5 text-neutral-200 hover:bg-white/[0.18]"
           >
-            ✊ Kepal
+            <PixarMenuIcon name="fist" size={14} className="rounded" />
+            <span>Kepal</span>
           </button>
         </div>
       </div>
@@ -205,8 +209,9 @@ export function PublicInteractiveDemo3D() {
       {/* Tactile Finger Controls + Live Readout */}
       <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-bold text-[#5eead4]">
-            👆 Sentuh langsung jari 3D di atas atau tombol di bawah:
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#5eead4]">
+            <PixarMenuIcon name="demo3d" size={16} className="rounded" />
+            <span>Sentuh langsung jari 3D di atas atau tombol di bawah:</span>
           </span>
           <button
             type="button"
@@ -219,9 +224,10 @@ export function PublicInteractiveDemo3D() {
                 preferStudioClip: isDemo7x8,
               });
             }}
-            className="rounded-full bg-[#009988]/25 px-2.5 py-0.5 text-[10px] font-bold text-[#5eead4] hover:bg-[#009988] hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#009988]/25 px-2.5 py-0.5 text-[10px] font-bold text-[#5eead4] hover:bg-[#009988] hover:text-white"
           >
-            🔊 Suara Kak Raka
+            <PixarMenuIcon name="speaker" size={15} className="rounded-full" />
+            <span>Suara Kak Raka</span>
           </button>
         </div>
 
@@ -262,12 +268,15 @@ export function PublicInteractiveDemo3D() {
           </div>
         </div>
 
-        <p className="border-t border-white/10 pt-2 text-[11px] leading-relaxed text-white">
-          💡 <b>{stats.explanation}</b> — puluhan materi &amp; AI Tutor lengkap tersedia di{' '}
-          <Link to="/auth?mode=signup" className="font-bold text-[#ffa500] hover:underline">
-            Trial 14 Hari
-          </Link>
-          .
+        <p className="flex items-start gap-2 border-t border-white/10 pt-2 text-[11px] leading-relaxed text-white">
+          <PixarMenuIcon name="bulb" size={18} className="mt-0.5 rounded" />
+          <span>
+            <b>{stats.explanation}</b> — materi lengkap tersedia di Aplikasi User (APK HP) via{' '}
+            <a href="#kontak" className="font-bold text-[#ffa500] hover:underline">
+              Minta Installer APK
+            </a>
+            .
+          </span>
         </p>
       </div>
     </div>

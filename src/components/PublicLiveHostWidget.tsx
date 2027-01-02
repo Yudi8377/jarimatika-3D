@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import { runEnterpriseMultiAgentHost } from '../lib/agents/enterpriseHostAgent';
+import { PixarMenuIcon } from './PixarMenuIcon';
 import {
   DEFAULT_PAYMENT_CHANNEL_TEMPLATES,
   DEFAULT_PRICING_PLANS,
@@ -19,13 +19,13 @@ interface WidgetMessage {
   role: 'visitor' | 'host';
   text: string;
   requiresHuman?: boolean;
-  suggestTrial?: boolean;
+  suggestInquiry?: boolean;
   engine?: string;
 }
 
 const QUICK_PROMPTS = [
-  'Berapa biaya paket Sekolah BOS untuk 160 kursi dan apa fitur SIM Sekolahnya?',
-  'Bagaimana cara coba Trial Gratis 14 Hari & install ke HP?',
+  'Berapa biaya paket Sekolah (Dashboard Sekolah + Aplikasi User APK) untuk 160 kursi?',
+  'Bagaimana cara mendapatkan installer Aplikasi User (APK) HP & aktivasi Trial?',
   'Apa saja materi PAUD–SMA dan bagaimana Kak Nara & Kak Raka membantu anak?',
   'Kami ingin tanya kontrak MoU / penawaran khusus sekolah.',
 ];
@@ -43,8 +43,8 @@ export function PublicLiveHostWidget({ pricingPlans, websiteSections }: Props) {
     {
       id: 'w-init',
       role: 'host',
-      text: 'Halo! Saya Sinta, Live Host Jarimatika 3D. Silakan tanya apa saja soal kurikulum 3D PAUD–SMA, SIM Sekolah & Rapor A4, harga BOS, atau Trial Gratis 14 Hari!',
-      suggestTrial: true,
+      text: 'Halo! Saya Sinta, Live Host Jarimatika 3D. Silakan tanya soal kurikulum 3D PAUD–SMA, pengiriman installer Aplikasi User (APK) khusus HP, atau paket bundling Dashboard Sekolah + APK!',
+      suggestInquiry: true,
     },
   ]);
 
@@ -128,7 +128,7 @@ export function PublicLiveHostWidget({ pricingPlans, websiteSections }: Props) {
             ? `${finalReplyText}\n\n✅ Tiket eskalasi Anda telah masuk ke tim Manajemen Jarimatika 3D.`
             : finalReplyText,
         requiresHuman: localReply.requiresHuman,
-        suggestTrial: !localReply.requiresHuman,
+        suggestInquiry: !localReply.requiresHuman,
         engine: finalEngine,
       },
     ]);
@@ -140,11 +140,9 @@ export function PublicLiveHostWidget({ pricingPlans, websiteSections }: Props) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex items-center gap-2.5 rounded-full border border-[#5eead4]/40 bg-[#141414]/95 px-4 py-3 text-xs font-extrabold text-white shadow-onetel backdrop-blur transition hover:border-[#d54ab6] hover:bg-[#1f1f1f]"
+          className="group flex items-center gap-2.5 rounded-full border border-[#5eead4]/40 bg-[#141414]/95 px-4 py-2.5 text-xs font-extrabold text-white shadow-onetel backdrop-blur transition hover:border-[#d54ab6] hover:bg-[#1f1f1f]"
         >
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-[#d54ab6] text-sm">
-            🎙️
-          </span>
+          <PixarMenuIcon name="sinta" size={30} className="rounded-full" alt="Sinta Live Host" />
           <span>Tanya Sinta · Live Host AI</span>
         </button>
       ) : (
@@ -152,9 +150,7 @@ export function PublicLiveHostWidget({ pricingPlans, websiteSections }: Props) {
           {/* Header */}
           <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-[#231827] to-[#132422] px-4 py-3">
             <div className="flex items-center gap-2.5">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#d54ab6] text-base">
-                🎙️
-              </span>
+              <PixarMenuIcon name="sinta" size={34} className="rounded-full" alt="Sinta Live Host" />
               <div>
                 <p className="text-xs font-extrabold text-white">Sinta · Live Host Jarimatika 3D</p>
                 <p className="text-[10px] text-[#5eead4]">
@@ -166,9 +162,10 @@ export function PublicLiveHostWidget({ pricingPlans, websiteSections }: Props) {
               <button
                 type="button"
                 onClick={() => setShowProfileForm((v) => !v)}
-                className="rounded-lg bg-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-200 hover:bg-white/20"
+                className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-200 hover:bg-white/20"
               >
-                {showProfileForm ? 'Tutup Info' : '📝 Isi Kontak'}
+                <PixarMenuIcon name="contact" size={14} className="rounded" />
+                <span>{showProfileForm ? 'Tutup Info' : 'Isi Kontak'}</span>
               </button>
               <button
                 type="button"
@@ -220,20 +217,23 @@ export function PublicLiveHostWidget({ pricingPlans, websiteSections }: Props) {
                 }`}
               >
                 <p className="whitespace-pre-line leading-relaxed">{m.text}</p>
-                {m.suggestTrial && m.role === 'host' && (
+                {m.suggestInquiry && m.role === 'host' && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-white/10 pt-2">
-                    <Link
-                      to="/auth?mode=signup"
-                      className="rounded-full bg-[#d54ab6] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#e160c4]"
+                    <a
+                      href="#kontak"
+                      onClick={() => setOpen(false)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#d54ab6] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#e160c4]"
                     >
-                      🎁 Daftar Trial 14 Hari
-                    </Link>
+                      <PixarMenuIcon name="apk" size={13} className="rounded" />
+                      <span>Minta Installer APK</span>
+                    </a>
                     <a
                       href="#harga"
                       onClick={() => setOpen(false)}
-                      className="rounded-full border border-white/20 px-2.5 py-1 text-[10px] font-semibold text-[#5eead4]"
+                      className="inline-flex items-center gap-1 rounded-full border border-white/20 px-2.5 py-1 text-[10px] font-semibold text-[#5eead4]"
                     >
-                      Lihat Paket Harga
+                      <PixarMenuIcon name="price" size={13} className="rounded" />
+                      <span>Lihat Paket Harga</span>
                     </a>
                   </div>
                 )}

@@ -11,7 +11,17 @@ export type PixarIconName =
   | 'school'
   | 'dashboard'
   | 'trial'
-  | 'enterprise';
+  | 'enterprise'
+  | 'nara'
+  | 'raka'
+  | 'apk'
+  | 'student'
+  | 'family'
+  | 'sinta'
+  | 'multiply'
+  | 'fist'
+  | 'speaker'
+  | 'bulb';
 
 const ICON_FILE_MAP: Record<PixarIconName, string> = {
   home: 'pixar-home.png',
@@ -25,6 +35,16 @@ const ICON_FILE_MAP: Record<PixarIconName, string> = {
   dashboard: 'pixar-dashboard.png',
   trial: 'pixar-trial.png',
   enterprise: 'pixar-enterprise.png',
+  nara: 'pixar-nara.png',
+  raka: 'pixar-raka.png',
+  apk: 'pixar-apk.png',
+  student: 'pixar-student.png',
+  family: 'pixar-family.png',
+  sinta: 'pixar-sinta.png',
+  multiply: 'pixar-multiply.png',
+  fist: 'pixar-fist.png',
+  speaker: 'pixar-speaker.png',
+  bulb: 'pixar-bulb.png',
 };
 
 export function resolveMenuPixarIcon(pathOrSlug: string): PixarIconName {
@@ -35,11 +55,39 @@ export function resolveMenuPixarIcon(pathOrSlug: string): PixarIconName {
   if (key.includes('profile') || key.includes('progres') || key.includes('overview') || key.includes('accounting')) return 'progress';
   if (key.includes('harga') || key.includes('billing') || key.includes('price')) return 'price';
   if (key.includes('kontak') || key.includes('live_host') || key.includes('crm') || key.includes('hrd') || key.includes('contact')) return 'contact';
-  if (key.includes('school')) return 'school';
+  if (key.includes('school') || key.includes('sekolah')) return 'school';
+  if (key.includes('apk') || key.includes('installer') || key.includes('mobile')) return 'apk';
   if (key.includes('trial')) return 'trial';
   if (key.includes('enterprise') || key.includes('licenses') || key.includes('erp') || key.includes('knowledge')) return 'enterprise';
   if (key.includes('dashboard') || key.includes('users') || key.includes('auth')) return 'dashboard';
+  if (key.includes('nara')) return 'nara';
+  if (key.includes('raka')) return 'raka';
+  if (key.includes('sinta')) return 'sinta';
   return 'home';
+}
+
+export function resolveAudiencePixarIcon(idOrKey: string): PixarIconName {
+  const key = idOrKey.toLowerCase();
+  if (key.includes('school') || key.includes('sekolah') || key.includes('sim')) return 'school';
+  if (key.includes('orang-tua') || key.includes('personal') || key.includes('family') || key.includes('umum')) {
+    return 'family';
+  }
+  if (key.includes('pelajar') || key.includes('public') || key.includes('anak') || key.includes('student')) {
+    return 'student';
+  }
+  return 'program';
+}
+
+export function resolveGalleryPixarIcon(idOrTag: string): PixarIconName {
+  const key = idOrTag.toLowerCase();
+  if (key.includes('sim') || key.includes('sekolah')) return 'school';
+  if (key.includes('voice') || key.includes('suara')) return 'speaker';
+  if (key.includes('mul') || key.includes('3d')) return 'demo3d';
+  if (key.includes('count') || key.includes('jenjang')) return 'program';
+  if (key.includes('add') || key.includes('ai')) return 'bulb';
+  if (key.includes('practice') || key.includes('latihan')) return 'practice';
+  if (key.includes('full') || key.includes('progres') || key.includes('cloud')) return 'progress';
+  return 'apk';
 }
 
 interface Props {

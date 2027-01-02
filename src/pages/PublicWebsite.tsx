@@ -1,7 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useSession } from '../lib/auth';
-import { supabase } from '../lib/supabaseClient';
 import { DEFAULT_PRICING_PLANS, fetchPricingPlans, type PricingPlan } from '../lib/pricing';
 import {
   DEFAULT_WEBSITE_SECTIONS,
@@ -11,16 +8,16 @@ import {
 } from '../lib/websiteCms';
 import { voiceDirector, type VoicePlaybackState } from '../lib/agents/voiceDirector';
 import { PublicLiveHostWidget } from '../components/PublicLiveHostWidget';
-import { PixarMenuIcon, type PixarIconName } from '../components/PixarMenuIcon';
+import {
+  PixarMenuIcon,
+  resolveAudiencePixarIcon,
+  resolveGalleryPixarIcon,
+  type PixarIconName,
+} from '../components/PixarMenuIcon';
 import { PublicInteractiveDemo3D } from '../components/PublicInteractiveDemo3D';
 
 interface Props {
   onOpenLegalModal?: (tab: 'privacy' | 'terms' | 'license') => void;
-}
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
 interface GalleryItem {
@@ -28,6 +25,7 @@ interface GalleryItem {
   row: 'top' | 'bottom';
   tag: string;
   accent: string;
+  icon: PixarIconName;
   title: string;
   subtitle: string;
   formula: string;
@@ -36,34 +34,42 @@ interface GalleryItem {
   ctaTo: string;
 }
 
-const GENERAL_AUDIENCE_CARDS = [
+const GENERAL_AUDIENCE_CARDS: Array<{
+  id: string;
+  icon: PixarIconName;
+  title: string;
+  badge: string;
+  summary: string;
+  ctaLabel: string;
+  ctaTo: string;
+}> = [
   {
     id: 'pelajar-anak',
-    emoji: '🎓',
+    icon: 'student',
     title: 'Pelajar & Anak (PAUD – SMA)',
-    badge: 'Aplikasi Belajar Interaktif',
+    badge: 'Aplikasi User (APK Khusus HP)',
     summary:
-      'Belajar konsep hitung jari 3D dengan suara ramah Kak Nara & panduan visual langkah demi langkah Kak Raka tepat sesuai jenjang pendidikan anak.',
-    ctaLabel: 'Coba Trial 14 Hari →',
-    ctaTo: '/auth?mode=signup',
+      'Belajar konsep hitung jari 3D dengan suara ramah Kak Nara & panduan visual langkah demi langkah Kak Raka di Aplikasi APK HP sesuai jenjang anak.',
+    ctaLabel: 'Minta Installer APK →',
+    ctaTo: '#kontak',
   },
   {
     id: 'orang-tua-umum',
-    emoji: '👪',
+    icon: 'family',
     title: 'Orang Tua & Pembelajar Umum',
-    badge: 'Akun Mandiri & Keluarga',
+    badge: 'Lisensi Mandiri & Keluarga (APK)',
     summary:
-      'Akses seluruh materi berhitung cepat dari dasar hingga lanjutan, AI Tutor tanya soal bebas, serta laporan riwayat latihan anak lintas perangkat.',
+      'Dapatkan installer Aplikasi User (APK) sesuai kebutuhan keluarga, akses penuh AI Tutor tanya soal bebas, serta laporan akurasi belajar anak.',
     ctaLabel: 'Lihat Paket Personal →',
     ctaTo: '#harga',
   },
   {
     id: 'sim-sekolah',
-    emoji: '🏫',
+    icon: 'school',
     title: 'Sekolah & Yayasan Mitra',
-    badge: 'Edisi Manajemen Sekolah',
+    badge: 'Dashboard Sekolah + Aplikasi User APK',
     summary:
-      'Kelola ruang kelas, akun guru & wali murid, standar ketuntasan KKM sekolah, materi berjenjang sesuai paket, serta cetak rapor resmi berkop surat.',
+      'Paket institusi terpadu mencakup Dashboard Manajemen Sekolah (kelas, guru, KKM, rapor kop surat A4) sekaligus installer Aplikasi User (APK) untuk siswa.',
     ctaLabel: 'Lihat Paket Sekolah →',
     ctaTo: '#harga',
   },
@@ -75,89 +81,96 @@ const GALLERY_SHOWCASE: GalleryItem[] = [
     row: 'top',
     tag: 'TEKNOLOGI 3D',
     accent: '#c14000',
+    icon: 'demo3d',
     title: 'Perkalian & Hitung Jari 3D',
     subtitle: 'Visualisasi dua tangan anatomis ber-rig halus',
-    formula: 'Tersedia Lengkap di Aplikasi User',
+    formula: 'Tersedia di Aplikasi User (APK HP)',
     description:
-      'Trik ikonik Jarimatika untuk penjumlahan, pengurangan, pembagian, hingga perkalian puluhan diperagakan langsung oleh tangan 3D di dalam aplikasi.',
-    ctaLabel: 'Coba Gratis 14 Hari di Aplikasi →',
-    ctaTo: '/auth?mode=signup',
+      'Trik ikonik Jarimatika untuk penjumlahan, pengurangan, pembagian, hingga perkalian puluhan diperagakan langsung oleh tangan 3D di dalam Aplikasi User (APK HP).',
+    ctaLabel: 'Minta Installer APK & Demo →',
+    ctaTo: '#kontak',
   },
   {
     id: 'gallery-count',
     row: 'top',
     tag: '5 JENJANG PENDIDIKAN',
     accent: '#009988',
+    icon: 'program',
     title: 'Kurikulum PAUD, SD, SMP, SMA & Umum',
     subtitle: 'Materi bertahap sesuai fase Kurikulum Merdeka',
-    formula: 'Terbuka via Trial & Langganan',
+    formula: 'Disesuaikan Kebutuhan Paket',
     description:
-      'Setiap akun otomatis fokus pada jenjang yang dipilih: mulai mengenal angka 1–100 di PAUD/SD, aljabar & bilangan bulat SMP, hingga trigonometri & kalkulus SMA.',
-    ctaLabel: 'Coba Gratis 14 Hari di Aplikasi →',
-    ctaTo: '/auth?mode=signup',
+      'Setiap lisensi APK otomatis disesuaikan jenjang yang dibutuhkan: mulai mengenal angka 1–100 di PAUD/SD, aljabar SMP, hingga trigonometri & kalkulus SMA.',
+    ctaLabel: 'Minta Installer APK & Demo →',
+    ctaTo: '#kontak',
   },
   {
     id: 'gallery-add',
     row: 'top',
     tag: 'AI TUTOR BEBAS',
     accent: '#ffa500',
+    icon: 'bulb',
     title: 'Tanya Soal & Simulasi Otomatis',
-    subtitle: 'Ketik soal matematika langsung di aplikasi',
-    formula: 'Eksklusif di Aplikasi Jarimatika 3D',
+    subtitle: 'Ketik soal matematika langsung di Aplikasi APK',
+    formula: 'Eksklusif di Aplikasi User (APK HP)',
     description:
-      'Siswa dapat menuliskan pertanyaan soal secara bebas di AI Companion dan langsung menyaksikan peragaan jari 3D langkah demi langkah.',
-    ctaLabel: 'Coba Gratis 14 Hari di Aplikasi →',
-    ctaTo: '/auth?mode=signup',
+      'Siswa dapat menuliskan pertanyaan soal secara bebas di AI Companion dan langsung menyaksikan peragaan jari 3D langkah demi langkah di HP.',
+    ctaLabel: 'Minta Installer APK & Demo →',
+    ctaTo: '#kontak',
   },
   {
     id: 'gallery-voice',
     row: 'bottom',
     tag: 'SUARA PEMANDU',
     accent: '#d54ab6',
+    icon: 'speaker',
     title: 'Panduan Suara Kak Nara & Kak Raka',
     subtitle: 'Narasi bahasa Indonesia alami selaras gerakan 3D',
     formula: 'Sapaan Nama · Tempo Nyaman',
     description:
-      'Suara hangat yang menyapa nama siswa dan memandu gerakan tangan dengan pilihan tempo pelan, kalem, atau normal.',
-    ctaLabel: 'Coba Gratis 14 Hari di Aplikasi →',
-    ctaTo: '/auth?mode=signup',
+      'Suara hangat Kak Nara menyapa nama siswa dan suara tegas Kak Raka memandu gerakan tangan dengan pilihan tempo pelan, kalem, atau normal.',
+    ctaLabel: 'Minta Installer APK & Demo →',
+    ctaTo: '#kontak',
   },
   {
     id: 'gallery-practice',
     row: 'bottom',
     tag: 'LATIHAN ADAPTIF',
     accent: '#009988',
+    icon: 'practice',
     title: 'Kuis Interaktif & Diagnosis Kesalahan',
     subtitle: 'Pembahasan 3D otomatis setiap jawaban',
-    formula: 'Fitur Aplikasi User',
+    formula: 'Fitur Aplikasi User (APK HP)',
     description:
-      'Di dalam aplikasi, siswa dapat mengerjakan kuis interaktif dengan jari 3D, mendapatkan analisis kesalahan otomatis, dan trik cepat mengingat.',
-    ctaLabel: 'Coba Gratis 14 Hari di Aplikasi →',
-    ctaTo: '/auth?mode=signup',
+      'Di dalam Aplikasi APK HP, siswa dapat mengerjakan kuis interaktif dengan jari 3D, mendapatkan analisis kesalahan otomatis, dan trik cepat mengingat.',
+    ctaLabel: 'Minta Installer APK & Demo →',
+    ctaTo: '#kontak',
   },
   {
     id: 'gallery-full',
     row: 'bottom',
     tag: 'PROGRES CLOUD',
     accent: '#c14000',
+    icon: 'progress',
     title: 'Pantau Nilai & Akurasi Real-Time',
-    subtitle: 'Tersimpan aman untuk siswa, orang tua & guru',
-    formula: 'Sinkronisasi Lintas Perangkat',
+    subtitle: 'Tersinkron ke Dashboard Sekolah & Orang Tua',
+    formula: 'Sinkronisasi APK → Dashboard',
     description:
-      'Setiap latihan di aplikasi tercatat otomatis ke cloud agar perkembangan akurasi dan topik yang perlu pendampingan langsung terlihat.',
-    ctaLabel: 'Coba Gratis 14 Hari di Aplikasi →',
-    ctaTo: '/auth?mode=signup',
+      'Setiap latihan di Aplikasi APK HP tercatat otomatis ke cloud agar perkembangan akurasi siswa tampil real-time di Dashboard Sekolah.',
+    ctaLabel: 'Minta Installer APK & Demo →',
+    ctaTo: '#kontak',
   },
   {
     id: 'gallery-sim',
     row: 'bottom',
-    tag: 'EDISI SEKOLAH',
+    tag: 'PAKET SEKOLAH',
     accent: '#ffa500',
-    title: 'Manajemen Kelas & Rapor PDF A4',
-    subtitle: 'Khusus sekolah & yayasan mitra berlangganan',
-    formula: 'Kelas · Guru · Rapor Resmi A4',
+    icon: 'school',
+    title: 'Dashboard Sekolah + Aplikasi APK + Rapor A4',
+    subtitle: 'Paket lengkap untuk sekolah & yayasan mitra',
+    formula: 'Dashboard Sekolah + APK User',
     description:
-      'Portal terpadu bagi sekolah mitra untuk mengelola data siswa, guru, standar KKM, kop surat resmi, dan cetak rapor siswa.',
+      'Klien sekolah mendapatkan Dashboard Sekolah terintegrasi (data siswa, guru, standar KKM, kop surat & rapor A4) bersama installer Aplikasi User (APK) untuk HP.',
     ctaLabel: 'Lihat Paket Sekolah →',
     ctaTo: '#harga',
   },
@@ -170,28 +183,45 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Bagaimana peran Kak Nara dan Kak Raka saat anak belajar?',
-    a: 'Saat anak masuk aplikasi, Kak Nara menyapa anak dengan namanya secara hangat terlebih dahulu (tidak langsung membombardir materi). Setelah anak siap, Kak Raka memandu pose jari 3D langkah demi langkah selaras antara gerakan tangan dan suara.',
+    a: 'Saat anak masuk ke Aplikasi APK di HP, Kak Nara menyapa anak dengan namanya secara hangat terlebih dahulu (tidak langsung membombardir materi). Setelah anak siap, Kak Raka memandu pose jari 3D langkah demi langkah selaras antara gerakan tangan dan suara.',
   },
   {
-    q: 'Bagaimana cara mulai mencoba atau memakai Aplikasi Jarimatika 3D?',
-    a: 'Website ini menampilkan informasi umum program, 1 pratinjau demo tangan 3D, dan pilihan paket. Untuk menggunakan seluruh studio belajar interaktif, latihan adaptif, AI Tutor, dan pelacakan progres, cukup daftar akun dan aktifkan Trial Gratis 14 Hari di dalam Aplikasi Jarimatika 3D.',
+    q: 'Bagaimana cara mendapatkan Aplikasi User Jarimatika 3D?',
+    a: 'Website ini khusus menampilkan informasi umum program, 1 demo tangan 3D interaktif, dan pilihan paket. Aplikasi User hanya berbentuk installer APK khusus untuk HP agar pengalaman belajar anak optimal. Hubungi tim kami melalui formulir di bawah untuk memperoleh file installer APK sesuai kebutuhan Anda.',
   },
   {
-    q: 'Apakah sekolah bisa mencoba dulu sebelum berlangganan?',
-    a: 'Ya! Tersedia paket Trial Sekolah gratis untuk 30 kursi serta paket Sekolah BOS-Friendly mulai Rp 7.500/kursi/bulan atau Paket Flat Rp 12 juta/tahun untuk 160 kursi (150 siswa + 10 guru). Hubungi tim kami melalui form kontak atau daftar akun sekolah untuk mulai uji coba.',
+    q: 'Apa saja yang didapatkan oleh klien Sekolah saat berlangganan atau uji coba?',
+    a: 'Klien sekolah mendapatkan paket terpadu: Portal Dashboard Sekolah (manajemen kelas, guru, siswa, standar KKM, kop surat & cetak rapor PDF A4) sekaligus installer Aplikasi User (APK HP) untuk perangkat siswa & guru. Hubungi tim kami di form kontak untuk paket Trial Sekolah maupun pengadaan BOS.',
   },
 ];
 
-function sanitizePublicPath(rawPath: string | undefined, fallback = '/auth?mode=signup'): string {
+function sanitizePublicPath(rawPath: string | undefined, fallback = '#kontak'): string {
   const path = (rawPath || '').trim();
   if (!path) return fallback;
-  if (path.startsWith('/learn') || path.startsWith('/practice') || path.startsWith('/profile')) {
-    return '/auth?mode=signup';
+  if (
+    path.startsWith('/auth') ||
+    path.startsWith('/login') ||
+    path.startsWith('/dashboard') ||
+    path.startsWith('/home') ||
+    path.startsWith('/learn') ||
+    path.startsWith('/practice') ||
+    path.startsWith('/profile')
+  ) {
+    return '#kontak';
   }
   if (path.startsWith('/school') || path.startsWith('/enterprise')) {
     return '#harga';
   }
   return path;
+}
+
+function sanitizePublicCtaLabel(rawLabel: string | undefined, fallback = 'Minta Installer APK'): string {
+  const lbl = (rawLabel || '').trim();
+  if (!lbl) return fallback;
+  if (/(masuk aplikasi|buka aplikasi|daftar trial|coba gratis.*aplikasi|coba trial)/i.test(lbl)) {
+    return fallback;
+  }
+  return lbl;
 }
 
 function formatIDR(val: number): string {
@@ -204,7 +234,6 @@ function formatIDR(val: number): string {
 }
 
 export function PublicWebsite({ onOpenLegalModal }: Props) {
-  const { user } = useSession();
   const baseUrl = import.meta.env.BASE_URL || '/';
   const [studioTab, setStudioTab] = useState<'3d' | 'photo'>('3d');
   const [pricingTab, setPricingTab] = useState<'school' | 'personal'>('school');
@@ -217,10 +246,6 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
   const [activeNav, setActiveNav] = useState<string>('top');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [lightboxItem, setLightboxItem] = useState<GalleryItem | null>(null);
-  const [installPromptEvent, setInstallPromptEvent] = useState<BeforeInstallPromptEvent | null>(
-    null,
-  );
-  const [showInstallTip, setShowInstallTip] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterStatus, setNewsletterStatus] = useState<string | null>(null);
   const [inquiryName, setInquiryName] = useState('');
@@ -234,16 +259,9 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
     void fetchPublishedWebsiteSections().then(setCmsSections);
     const unsub = voiceDirector.subscribe(setVoiceState);
 
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setInstallPromptEvent(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-
     return () => {
       unsub();
       voiceDirector.stop();
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
     };
   }, []);
 
@@ -266,12 +284,14 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
     if (!dbCards.length) return GENERAL_AUDIENCE_CARDS;
     return dbCards.map((s) => ({
       id: s.section_key,
-      emoji: typeof s.metadata?.emoji === 'string' ? s.metadata.emoji : '📘',
+      icon: resolveAudiencePixarIcon(
+        typeof s.metadata?.iconName === 'string' ? s.metadata.iconName : s.section_key,
+      ),
       title: s.title,
       badge: s.badge || s.subtitle,
       summary: s.body,
-      ctaLabel: s.cta_label || 'Coba Trial 14 Hari →',
-      ctaTo: sanitizePublicPath(s.cta_path, '/auth?mode=signup'),
+      ctaLabel: sanitizePublicCtaLabel(s.cta_label, 'Minta Installer APK →'),
+      ctaTo: sanitizePublicPath(s.cta_path, '#kontak'),
     }));
   }, [cmsSections]);
   const galleryItems = useMemo(() => {
@@ -284,12 +304,15 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         row: s.metadata?.row === 'bottom' ? ('bottom' as const) : ('top' as const),
         tag: s.badge || 'FITUR APLIKASI',
         accent: s.accent_color || '#009988',
+        icon: resolveGalleryPixarIcon(s.section_key),
         title: s.title,
         subtitle: s.subtitle,
         formula: typeof s.metadata?.formula === 'string' ? s.metadata.formula : s.badge,
         description: s.body,
-        ctaLabel: isSchool ? 'Lihat Paket Sekolah →' : s.cta_label || 'Coba Gratis 14 Hari di Aplikasi →',
-        ctaTo: isSchool ? '#harga' : sanitizePublicPath(s.cta_path, '/auth?mode=signup'),
+        ctaLabel: isSchool
+          ? 'Lihat Paket Sekolah →'
+          : sanitizePublicCtaLabel(s.cta_label, 'Minta Installer APK & Demo →'),
+        ctaTo: isSchool ? '#harga' : sanitizePublicPath(s.cta_path, '#kontak'),
       };
     });
   }, [cmsSections]);
@@ -332,14 +355,14 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
     setMobileMenuOpen(false);
   }
 
-  async function handleInstallApp() {
-    if (installPromptEvent) {
-      await installPromptEvent.prompt();
-      await installPromptEvent.userChoice;
-      setInstallPromptEvent(null);
-      return;
+  function requestPackageOrInstaller(subject: string) {
+    setInquiryStatus(null);
+    setInquiryMsg(subject);
+    handleNavClick('kontak');
+    const el = document.getElementById('kontak');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    setShowInstallTip((v) => !v);
   }
 
   async function handleNewsletterSubmit(e: React.FormEvent) {
@@ -351,10 +374,10 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
       await submitWebsiteInquiry({
         inquiryType: 'newsletter',
         senderEmail: em,
-        message: 'Permintaan newsletter modul & info trial sekolah',
+        message: 'Permintaan newsletter modul & info installer APK / paket sekolah',
       });
       setNewsletterStatus(
-        `Terima kasih! Email ${em} telah tersimpan di database untuk pembaruan modul & panduan trial sekolah.`,
+        `Terima kasih! Email ${em} telah tersimpan di database untuk pembaruan modul & informasi rilis.`,
       );
       setNewsletterEmail('');
     } catch {
@@ -376,7 +399,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         message: inquiryMsg.trim(),
       });
       setInquiryStatus(
-        `Permintaan demo/konsultasi dari ${inquiryName.trim()} (${inquiryEmail.trim()}) telah tersimpan! Tim kami segera menghubungi Anda.`,
+        `Permintaan dari ${inquiryName.trim()} (${inquiryEmail.trim()}) telah tersimpan! Tim kami segera mengirimkan installer APK / rincian paket sesuai kebutuhan Anda.`,
       );
       setInquiryName('');
       setInquiryEmail('');
@@ -396,19 +419,22 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
     { id: 'kontak', label: 'Kontak', icon: 'contact' },
   ];
 
-  const heroPrimaryCtaPath = sanitizePublicPath(heroSection.cta_path, '/auth?mode=signup');
+  const heroPrimaryCtaPath = sanitizePublicPath(heroSection.cta_path, '#kontak');
+  const heroPrimaryCtaLabel = sanitizePublicCtaLabel(
+    heroSection.cta_label,
+    'Minta Installer APK & Trial',
+  );
 
   return (
     <div className="min-h-screen bg-[#101010] text-[#b8b8b8]">
-      {/* ONETEL FLOATING GLASS NAVBAR (STRICTLY PUBLIC WEBSITE NAVIGATION) */}
+      {/* ONETEL FLOATING GLASS NAVBAR (STRICTLY PUBLIC WEBSITE — ZERO USER APP LINKS) */}
       <div className="sticky top-0 z-40 px-3 pt-4 sm:px-6">
         <header className="onetel-navbar mx-auto max-w-[1040px]">
           <div className="flex items-center justify-between gap-2 px-4 py-2 sm:px-6">
-            {/* Iconic Pink Circle + Bold Wordmark */}
             <a
               href="#top"
               onClick={() => handleNavClick('top')}
-              className="group flex items-center gap-2 py-1 shrink-0"
+              className="group flex shrink-0 items-center gap-2 py-1"
             >
               <PixarMenuIcon name="demo3d" size={32} className="rounded-full" alt="Jarimatika 3D" />
               <span className="text-lg font-extrabold tracking-wide text-white sm:text-xl">
@@ -437,53 +463,34 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 );
               })}
 
-              {user ? (
-                <div className="ml-2 flex items-center gap-1.5">
-                  <Link
-                    to="/dashboard"
-                    className="group flex items-center gap-2 rounded-full bg-[#009988] px-3.5 py-1.5 font-semibold text-white transition hover:bg-[#d54ab6]"
-                  >
-                    <PixarMenuIcon name="dashboard" size={20} />
-                    <span>Buka Aplikasi</span>
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void supabase.auth.signOut()}
-                    className="rounded-full px-3 py-1.5 text-neutral-300 transition hover:bg-white/[0.08] hover:text-white"
-                  >
-                    Keluar
-                  </button>
-                </div>
-              ) : (
-                <Link
-                  to="/auth?mode=signup"
-                  className="group ml-2 flex items-center gap-2 rounded-full bg-[#d54ab6] px-4 py-1.5 font-semibold text-white transition hover:bg-[#009988]"
-                >
-                  <PixarMenuIcon name="trial" size={20} />
-                  <span>Masuk / Trial 14 Hari</span>
-                </Link>
-              )}
+              <button
+                type="button"
+                onClick={() =>
+                  requestPackageOrInstaller(
+                    'Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) serta informasi paket kebutuhan belajar.',
+                  )
+                }
+                className="group ml-2 flex items-center gap-2 rounded-full bg-[#d54ab6] px-4 py-1.5 font-semibold text-white transition hover:bg-[#009988]"
+              >
+                <PixarMenuIcon name="apk" size={20} />
+                <span>Dapatkan Installer APK</span>
+              </button>
             </nav>
 
             {/* Mobile Controls */}
             <div className="flex items-center gap-2 lg:hidden">
-              {user ? (
-                <Link
-                  to="/dashboard"
-                  className="flex items-center gap-1.5 rounded-full bg-[#009988] px-3 py-1.5 text-[11px] font-semibold text-white"
-                >
-                  <PixarMenuIcon name="dashboard" size={18} />
-                  <span>Buka Aplikasi</span>
-                </Link>
-              ) : (
-                <Link
-                  to="/auth?mode=signup"
-                  className="flex items-center gap-1.5 rounded-full bg-[#d54ab6] px-3 py-1.5 text-[11px] font-semibold text-white"
-                >
-                  <PixarMenuIcon name="trial" size={18} />
-                  <span>Masuk / Trial</span>
-                </Link>
-              )}
+              <button
+                type="button"
+                onClick={() =>
+                  requestPackageOrInstaller(
+                    'Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) sesuai kebutuhan kami.',
+                  )
+                }
+                className="flex items-center gap-1.5 rounded-full bg-[#d54ab6] px-3 py-1.5 text-[11px] font-semibold text-white"
+              >
+                <PixarMenuIcon name="apk" size={18} />
+                <span>Installer APK</span>
+              </button>
               <button
                 type="button"
                 aria-label="Toggle Menu"
@@ -512,37 +519,18 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   </a>
                 ))}
                 <div className="mt-2 border-t border-white/[0.07] pt-3">
-                  {user ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <Link
-                        to="/dashboard"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center justify-center gap-1.5 rounded-full bg-[#009988] px-3 py-2 font-semibold text-white"
-                      >
-                        <PixarMenuIcon name="dashboard" size={18} />
-                        <span>Buka Aplikasi</span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          void supabase.auth.signOut();
-                        }}
-                        className="rounded-full bg-white/[0.08] px-3 py-2 text-center font-semibold text-neutral-200"
-                      >
-                        Keluar
-                      </button>
-                    </div>
-                  ) : (
-                    <Link
-                      to="/auth?mode=signup"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center justify-center gap-2 rounded-full bg-[#d54ab6] px-4 py-2.5 text-center font-semibold text-white"
-                    >
-                      <PixarMenuIcon name="trial" size={18} />
-                      <span>Masuk Aplikasi / Trial 14 Hari</span>
-                    </Link>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      requestPackageOrInstaller(
+                        'Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) sesuai kebutuhan kami.',
+                      )
+                    }
+                    className="flex w-full items-center justify-center gap-2 rounded-full bg-[#d54ab6] px-4 py-2.5 text-center font-semibold text-white"
+                  >
+                    <PixarMenuIcon name="apk" size={18} />
+                    <span>Dapatkan Installer APK</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -564,7 +552,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           <div className="mx-auto max-w-2xl md:ml-[28%] md:mr-0">
             {bannerSections.length > 0 && (
               <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3.5 py-1 text-[11px] font-semibold text-[#ffa500] backdrop-blur">
-                <span>📢 {bannerSections[0].title}</span>
+                <PixarMenuIcon name="speaker" size={16} className="rounded-full" />
+                <span>{bannerSections[0].title}</span>
                 {bannerSections[0].body && (
                   <span className="text-neutral-200">— {bannerSections[0].body}</span>
                 )}
@@ -581,40 +570,61 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link to={heroPrimaryCtaPath} className="onetel-btn-magenta px-6 py-3">
-                {heroSection.cta_label || 'Daftar Trial Gratis 14 Hari'}
-              </Link>
-              <Link to={user ? '/dashboard' : '/auth'} className="onetel-btn px-6 py-3">
-                {user ? 'Buka Aplikasi Saya' : 'Masuk Aplikasi User'}
-              </Link>
+              <a
+                href={heroPrimaryCtaPath}
+                onClick={(e) => {
+                  if (heroPrimaryCtaPath === '#kontak') {
+                    e.preventDefault();
+                    requestPackageOrInstaller(
+                      'Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) dan informasi paket sesuai kebutuhan.',
+                    );
+                  } else {
+                    handleNavClick(heroPrimaryCtaPath.replace(/^#/, ''));
+                  }
+                }}
+                className="onetel-btn-magenta group inline-flex items-center gap-2 px-6 py-3"
+              >
+                <PixarMenuIcon name="apk" size={18} className="rounded-full" />
+                <span>{heroPrimaryCtaLabel}</span>
+              </a>
               <a
                 href="#harga"
                 onClick={() => handleNavClick('harga')}
-                className="onetel-btn px-5 py-3"
+                className="onetel-btn group inline-flex items-center gap-2 px-5 py-3"
               >
-                Lihat Paket Harga
+                <PixarMenuIcon name="price" size={18} className="rounded-full" />
+                <span>Lihat Paket Harga</span>
               </a>
               <button
                 type="button"
                 onClick={() => playPersonaDemo('nara')}
-                className="onetel-btn px-5 py-3"
+                className="onetel-btn group inline-flex items-center gap-2 px-5 py-3"
               >
-                {voiceState.playing && voiceState.speaker === 'nara'
-                  ? '⏹️ Stop Kak Nara'
-                  : '🎙️ Sapaan Kak Nara'}
+                <PixarMenuIcon name="nara" size={18} className="rounded-full" />
+                <span>
+                  {voiceState.playing && voiceState.speaker === 'nara'
+                    ? 'Stop Kak Nara'
+                    : 'Sapaan Kak Nara'}
+                </span>
               </button>
             </div>
 
             {voiceState.playing && voiceState.activeClause && (
-              <div className="mt-4 border-l-4 border-[#009988] bg-[#191919]/95 px-4 py-2.5 text-xs text-white">
-                {voiceState.speaker === 'raka' ? '🖐️' : '🌿'}{' '}
-                <b className="text-[#5eead4]">
-                  {voiceState.speaker === 'raka' ? 'Kak Raka' : 'Kak Nara'}
-                </b>{' '}
-                {voiceState.engineLabel ? (
-                  <span className="text-[10px] text-[#9e9e9e]">({voiceState.engineLabel})</span>
-                ) : null}
-                : “{voiceState.activeClause}”
+              <div className="mt-4 flex items-center gap-2.5 border-l-4 border-[#009988] bg-[#191919]/95 px-4 py-2.5 text-xs text-white">
+                <PixarMenuIcon
+                  name={voiceState.speaker === 'raka' ? 'raka' : 'nara'}
+                  size={24}
+                  className="rounded-full"
+                />
+                <span>
+                  <b className="text-[#5eead4]">
+                    {voiceState.speaker === 'raka' ? 'Kak Raka' : 'Kak Nara'}
+                  </b>{' '}
+                  {voiceState.engineLabel ? (
+                    <span className="text-[10px] text-[#9e9e9e]">({voiceState.engineLabel})</span>
+                  ) : null}
+                  : “{voiceState.activeClause}”
+                </span>
               </div>
             )}
           </div>
@@ -630,12 +640,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             className="onetel-divider-card group block bg-[#c14000] px-6 py-10 text-center text-white"
           >
             <div className="onetel-icon-ring">
-              <PixarMenuIcon name="demo3d" size={44} className="rounded-full" />
+              <PixarMenuIcon name="demo3d" size={48} className="rounded-full border-0" />
             </div>
             <h2 className="text-2xl font-bold tracking-tight text-white">Tangan 3D Interaktif</h2>
             <p className="mt-3 text-xs leading-relaxed text-white/95">
-              Model tangan kanan &amp; kiri anatomis yang dapat disentuh langsung tiap jarinya di HP,
-              tablet, &amp; laptop.
+              Model tangan kanan &amp; kiri anatomis yang dapat disentuh langsung tiap jarinya di dalam
+              Aplikasi User (APK HP).
             </p>
           </a>
 
@@ -645,12 +655,12 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             className="onetel-divider-card group block bg-[#009988] px-6 py-10 text-center text-white"
           >
             <div className="onetel-icon-ring">
-              <PixarMenuIcon name="program" size={44} className="rounded-full" />
+              <PixarMenuIcon name="program" size={48} className="rounded-full border-0" />
             </div>
             <h2 className="text-2xl font-bold tracking-tight text-white">Kurikulum 5 Jenjang</h2>
             <p className="mt-3 text-xs leading-relaxed text-white/95">
               Materi terstruktur PAUD, SD, SMP, SMA, hingga Umum lengkap dengan AI Pendamping &amp;
-              pelacakan progres di dalam Aplikasi User.
+              audio studio sesuai jenjang paket.
             </p>
           </a>
 
@@ -660,14 +670,14 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             className="onetel-divider-card group block bg-[#ffa500] px-6 py-10 text-center text-white"
           >
             <div className="onetel-icon-ring">
-              <PixarMenuIcon name="school" size={44} className="rounded-full" />
+              <PixarMenuIcon name="school" size={48} className="rounded-full border-0" />
             </div>
             <h2 className="text-2xl font-bold tracking-tight text-white drop-shadow-sm">
-              Edisi Sekolah Terpadu
+              Dashboard Sekolah + APK
             </h2>
             <p className="mt-3 text-xs font-medium leading-relaxed text-white drop-shadow-sm">
-              Manajemen kelas khusus sekolah mitra: Kop Surat &amp; NPSN, Kurikulum berjenjang,
-              Master Data, KKM, &amp; Cetak Rapor A4.
+              Paket lengkap untuk klien sekolah: Dashboard Manajemen Kelas, NPSN, KKM, Cetak Rapor A4,
+              plus installer Aplikasi User (APK).
             </p>
           </a>
         </div>
@@ -732,9 +742,9 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 {spotlightSection.body}
               </p>
               <p className="mt-3 text-sm leading-relaxed text-[#a8a8a8]">
-                Semua topik di dalam aplikasi diberi klasifikasi jujur agar siswa, orang tua, dan
-                guru mengetahui mana Jarimatika kanonik Indonesia, metode jari teruji internasional,
-                maupun alat peraga visual Kurikulum Merdeka.
+                Semua topik di dalam Aplikasi User (APK HP) diberi klasifikasi jujur agar siswa,
+                orang tua, dan guru mengetahui mana Jarimatika kanonik Indonesia, metode jari teruji
+                internasional, maupun alat peraga visual Kurikulum Merdeka.
               </p>
 
               {/* Onetel Flat 4px Value Highlight Bars */}
@@ -742,7 +752,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
                     <span>Teknologi Tangan 3D &amp; Panduan Suara Alami</span>
-                    <span className="text-[#009988]">Aplikasi User</span>
+                    <span className="text-[#009988]">Aplikasi APK HP</span>
                   </div>
                   <div className="h-1 w-full bg-[#303030]">
                     <div className="h-1 w-full bg-[#009988]" />
@@ -751,7 +761,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
                     <span>Kurikulum Lengkap 5 Jenjang &amp; AI Tutor</span>
-                    <span className="text-[#ffa500]">Trial 14 Hari</span>
+                    <span className="text-[#ffa500]">Sesuai Kebutuhan</span>
                   </div>
                   <div className="h-1 w-full bg-[#303030]">
                     <div className="h-1 w-full bg-[#ffa500]" />
@@ -759,8 +769,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 </div>
                 <div>
                   <div className="mb-1 flex justify-between font-bold text-white">
-                    <span>Manajemen Kelas Sekolah, KKM &amp; Rapor A4</span>
-                    <span className="text-[#d54ab6]">Edisi Sekolah</span>
+                    <span>Bundling Dashboard Sekolah, KKM &amp; Rapor A4</span>
+                    <span className="text-[#d54ab6]">Dashboard + APK</span>
                   </div>
                   <div className="h-1 w-full bg-[#303030]">
                     <div className="h-1 w-full bg-[#d54ab6]" />
@@ -770,15 +780,25 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             </div>
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link to="/auth?mode=signup" className="onetel-btn-magenta inline-block px-6 py-3">
-                🎁 Coba Trial 14 Hari →
-              </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  requestPackageOrInstaller(
+                    'Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) dan info demo lengkap.',
+                  )
+                }
+                className="onetel-btn-magenta group inline-flex items-center gap-2 px-6 py-3"
+              >
+                <PixarMenuIcon name="apk" size={18} className="rounded-full" />
+                <span>Minta Installer APK →</span>
+              </button>
               <a
                 href="#harga"
                 onClick={() => handleNavClick('harga')}
-                className="onetel-btn inline-block px-6 py-3"
+                className="onetel-btn group inline-flex items-center gap-2 px-6 py-3"
               >
-                Lihat Paket &amp; Harga
+                <PixarMenuIcon name="price" size={18} className="rounded-full" />
+                <span>Lihat Paket &amp; Harga</span>
               </a>
             </div>
           </div>
@@ -790,8 +810,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         <div className="mx-auto max-w-xl text-center">
           <h2 className="text-3xl font-extrabold text-white">Galeri Fitur &amp; Modul Aplikasi 3D</h2>
           <p className="mt-3 text-xs leading-relaxed text-[#9a9a9a] sm:text-sm">
-            Pilih kartu di bawah untuk melihat gambaran lengkap fitur belajar interaktif yang
-            tersedia setelah Anda masuk atau mengaktifkan Trial Gratis 14 Hari di Aplikasi User.
+            Pilih kartu di bawah untuk melihat gambaran lengkap fitur belajar interaktif yang hadir
+            di dalam Aplikasi User (APK HP) maupun paket Dashboard Sekolah mitra.
           </p>
         </div>
 
@@ -807,15 +827,18 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   onClick={() => setLightboxItem(item)}
                   className="group flex min-h-[205px] flex-col justify-between bg-[#171717] p-6 text-left transition hover:bg-[#1f1f1f]"
                 >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
-                      style={{ backgroundColor: item.accent }}
-                    >
-                      {item.tag}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <PixarMenuIcon name={item.icon} size={28} className="rounded-lg" />
+                      <span
+                        className="rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                        style={{ backgroundColor: item.accent }}
+                      >
+                        {item.tag}
+                      </span>
+                    </div>
                     <span className="text-[11px] font-medium text-[#8e8e8e] group-hover:text-[#ffa500]">
-                      Detail Fitur ↗
+                      Detail ↗
                     </span>
                   </div>
                   <div className="my-4">
@@ -840,12 +863,15 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   className="group flex min-h-[175px] flex-col justify-between bg-[#151515] p-5 text-left transition hover:bg-[#1e1e1e]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
-                      style={{ backgroundColor: item.accent }}
-                    >
-                      {item.tag}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <PixarMenuIcon name={item.icon} size={24} className="rounded-md" />
+                      <span
+                        className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                        style={{ backgroundColor: item.accent }}
+                      >
+                        {item.tag}
+                      </span>
+                    </div>
                     <span className="text-xs font-medium text-[#777] group-hover:text-white">+</span>
                   </div>
                   <div className="my-3">
@@ -861,50 +887,67 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
 
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link to="/auth?mode=signup" className="onetel-btn-magenta px-7 py-3">
-            🎁 Daftar &amp; Coba Trial Gratis 14 Hari →
-          </Link>
-          <Link to={user ? '/dashboard' : '/auth'} className="onetel-btn px-7 py-3">
-            {user ? 'Buka Aplikasi Saya' : '📲 Masuk Aplikasi User'}
-          </Link>
+          <button
+            type="button"
+            onClick={() =>
+              requestPackageOrInstaller(
+                'Halo tim Jarimatika 3D, saya tertarik meminta installer Aplikasi User (APK HP) sesuai kebutuhan kami.',
+              )
+            }
+            className="onetel-btn-magenta group inline-flex items-center gap-2 px-7 py-3"
+          >
+            <PixarMenuIcon name="apk" size={18} className="rounded-full" />
+            <span>Minta Installer APK &amp; Konsultasi →</span>
+          </button>
+          <a
+            href="#harga"
+            onClick={() => handleNavClick('harga')}
+            className="onetel-btn group inline-flex items-center gap-2 px-7 py-3"
+          >
+            <PixarMenuIcon name="price" size={18} className="rounded-full" />
+            <span>Lihat Paket Sekolah &amp; Personal</span>
+          </a>
         </div>
       </section>
 
-      {/* ONETEL #team PERSONA CARDS */}
+      {/* ONETEL #team PERSONA CARDS (ALL 3D PIXAR CHARACTER ICONS) */}
       <section className="mx-auto max-w-[1040px] px-4 py-10">
         <h2 className="text-center text-3xl font-extrabold text-white">
           Tim AI &amp; Ekosistem Belajar
         </h2>
         <div className="mt-8 grid gap-6 md:grid-cols-3">
-          <div className="onetel-card flex flex-col justify-between p-6">
+          <div className="onetel-card group flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
-                🌿
+              <div className="mb-4">
+                <PixarMenuIcon name="nara" size={56} className="rounded-2xl" alt="Kak Nara" />
               </div>
               <h3 className="text-xl font-bold text-white">Kak Nara</h3>
               <h4 className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-[#d54ab6]">
                 Pendamping Lembut &amp; Sapaan
               </h4>
               <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
-                Menyambut anak dengan namanya secara hangat saat aplikasi dibuka tanpa membombardir
-                soal terlebih dahulu.
+                Menyambut anak dengan namanya secara hangat saat Aplikasi APK dibuka tanpa
+                membombardir soal terlebih dahulu.
               </p>
             </div>
             <button
               type="button"
               onClick={() => playPersonaDemo('nara')}
-              className="onetel-btn mt-5 w-full py-2.5 text-center"
+              className="onetel-btn mt-5 inline-flex w-full items-center justify-center gap-2 py-2.5 text-center"
             >
-              {voiceState.playing && voiceState.speaker === 'nara'
-                ? '⏹️ Stop Suara'
-                : '🎙️ Dengar Kak Nara'}
+              <PixarMenuIcon name="speaker" size={18} className="rounded-full" />
+              <span>
+                {voiceState.playing && voiceState.speaker === 'nara'
+                  ? 'Stop Suara Kak Nara'
+                  : 'Dengar Kak Nara'}
+              </span>
             </button>
           </div>
 
-          <div className="onetel-card flex flex-col justify-between p-6">
+          <div className="onetel-card group flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
-                🖐️
+              <div className="mb-4">
+                <PixarMenuIcon name="raka" size={56} className="rounded-2xl" alt="Kak Raka" />
               </div>
               <h3 className="text-xl font-bold text-white">Kak Raka</h3>
               <h4 className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-[#d54ab6]">
@@ -912,40 +955,44 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               </h4>
               <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
                 Membimbing urutan lipatan jari tangan kiri dan kanan selaras dengan narasi suara
-                untuk berbagai metode berhitung di dalam aplikasi.
+                untuk berbagai metode berhitung di dalam Aplikasi APK.
               </p>
             </div>
             <button
               type="button"
               onClick={() => playPersonaDemo('raka')}
-              className="onetel-btn mt-5 w-full py-2.5 text-center"
+              className="onetel-btn mt-5 inline-flex w-full items-center justify-center gap-2 py-2.5 text-center"
             >
-              {voiceState.playing && voiceState.speaker === 'raka'
-                ? '⏹️ Stop Suara'
-                : '🎙️ Dengar Kak Raka'}
+              <PixarMenuIcon name="speaker" size={18} className="rounded-full" />
+              <span>
+                {voiceState.playing && voiceState.speaker === 'raka'
+                  ? 'Stop Suara Kak Raka'
+                  : 'Dengar Kak Raka'}
+              </span>
             </button>
           </div>
 
-          <div className="onetel-card flex flex-col justify-between p-6">
+          <div className="onetel-card group flex flex-col justify-between p-6">
             <div>
-              <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
-                🏫
+              <div className="mb-4">
+                <PixarMenuIcon name="school" size={56} className="rounded-2xl" alt="Edisi Sekolah" />
               </div>
-              <h3 className="text-xl font-bold text-white">Edisi Sekolah</h3>
+              <h3 className="text-xl font-bold text-white">Paket Sekolah</h3>
               <h4 className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-[#d54ab6]">
-                Operator, Guru &amp; Wali Murid
+                Dashboard Sekolah + APK User
               </h4>
               <p className="mt-3 text-xs leading-relaxed text-[#a8a8a8]">
-                Sistem manajemen pembelajaran lengkap untuk sekolah mitra: pengaturan Kop Surat,
-                NPSN, KKM, alur kurikulum berjenjang, dan cetak Rapor PDF A4.
+                Untuk klien sekolah tersedia bundling Portal Dashboard Sekolah (Kop Surat, NPSN,
+                KKM, alur kurikulum, Cetak Rapor PDF A4) plus installer Aplikasi User (APK).
               </p>
             </div>
             <a
               href="#harga"
               onClick={() => handleNavClick('harga')}
-              className="onetel-btn mt-5 block w-full py-2.5 text-center"
+              className="onetel-btn mt-5 inline-flex w-full items-center justify-center gap-2 py-2.5 text-center"
             >
-              Lihat Paket Sekolah →
+              <PixarMenuIcon name="price" size={18} className="rounded-full" />
+              <span>Lihat Paket Sekolah →</span>
             </a>
           </div>
         </div>
@@ -955,31 +1002,39 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
       <section id="kurikulum" className="mx-auto max-w-[1040px] px-4 py-12">
         <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
           <div>
-            <span className="inline-block rounded-full bg-[#009988]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5eead4]">
-              Untuk Pelajar, Keluarga &amp; Sekolah
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#009988]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5eead4]">
+              <PixarMenuIcon name="program" size={16} className="rounded-full" />
+              <span>Untuk Pelajar, Keluarga &amp; Sekolah</span>
             </span>
             <h2 className="mt-3 text-3xl font-extrabold text-white">
               Dirancang untuk Setiap Kebutuhan Belajar
             </h2>
             <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#a8a8a8] sm:text-sm">
               Website ini menyajikan informasi umum agar Anda mengenal ekosistem Jarimatika 3D.
-              Seluruh studio belajar 3D, latihan adaptif, AI Tutor, dan rapor progres tersedia
-              lengkap di dalam Aplikasi Pengguna &amp; Sekolah berlangganan.
+              Aplikasi belajar utama berbentuk <b>installer APK khusus HP</b> yang dikirimkan sesuai
+              kebutuhan Anda, termasuk paket <b>Dashboard Sekolah + APK</b> untuk institusi.
             </p>
           </div>
-          <Link to="/auth?mode=signup" className="onetel-btn-magenta px-5 py-2.5">
-            Daftar Trial 14 Hari →
-          </Link>
+          <button
+            type="button"
+            onClick={() =>
+              requestPackageOrInstaller(
+                'Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) dan info paket.',
+              )
+            }
+            className="onetel-btn-magenta inline-flex items-center gap-2 px-5 py-2.5"
+          >
+            <PixarMenuIcon name="apk" size={18} className="rounded-full" />
+            <span>Minta Installer APK →</span>
+          </button>
         </div>
 
         <div className="mt-6 grid gap-5 md:grid-cols-3">
           {audienceCards.map((card) => (
-            <div key={card.id} className="onetel-card flex flex-col justify-between p-6">
+            <div key={card.id} className="onetel-card group flex flex-col justify-between p-6">
               <div>
                 <div className="flex items-center gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.05] text-2xl">
-                    {card.emoji}
-                  </span>
+                  <PixarMenuIcon name={card.icon} size={46} className="rounded-2xl" />
                   <div>
                     <h3 className="text-base font-bold text-white">{card.title}</h3>
                     <p className="text-xs text-[#5eead4]">{card.badge}</p>
@@ -988,21 +1043,26 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 <p className="mt-3 text-xs leading-relaxed text-[#b8b8b8]">{card.summary}</p>
               </div>
               <div className="mt-5 border-t border-white/[0.06] pt-3.5">
-                {card.ctaTo.startsWith('#') ? (
+                {card.ctaTo === '#kontak' ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      requestPackageOrInstaller(
+                        `Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) untuk kategori: ${card.title}.`,
+                      )
+                    }
+                    className="text-xs font-semibold text-[#ffa500] hover:underline"
+                  >
+                    {card.ctaLabel}
+                  </button>
+                ) : (
                   <a
                     href={card.ctaTo}
-                    onClick={() => handleNavClick(card.ctaTo.slice(1))}
+                    onClick={() => handleNavClick(card.ctaTo.replace(/^#/, ''))}
                     className="text-xs font-semibold text-[#ffa500] hover:underline"
                   >
                     {card.ctaLabel}
                   </a>
-                ) : (
-                  <Link
-                    to={card.ctaTo}
-                    className="text-xs font-semibold text-[#ffa500] hover:underline"
-                  >
-                    {card.ctaLabel}
-                  </Link>
                 )}
               </div>
             </div>
@@ -1010,55 +1070,49 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* CONVERSION & APP INSTALL CTA BANNER */}
+      {/* DISTRIBUSI RESMI INSTALLER APK & PAKET BUNDLING SEKOLAH */}
       <section id="brankas" className="mx-auto max-w-[1040px] px-4 py-10">
         <div className="onetel-card border-l-4 border-l-[#ffa500] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="max-w-2xl">
-              <span className="inline-block rounded-full bg-[#c14000]/25 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ffb38a]">
-                📲 Mulai Pakai Aplikasi Jarimatika 3D
+              <span className="inline-flex items-center gap-2 rounded-full bg-[#c14000]/25 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ffb38a]">
+                <PixarMenuIcon name="apk" size={18} className="rounded-full" />
+                <span>Distribusi Resmi Aplikasi Mobile (APK HP)</span>
               </span>
               <h2 className="mt-3 text-2xl font-extrabold text-white">
-                Daftar Akun, Klaim Trial 14 Hari, &amp; Pasang di Perangkat Anda
+                Aplikasi User Khusus HP (APK) — Dikirim Sesuai Kebutuhan Anda
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-[#a8a8a8] sm:text-sm">
-                Setelah mendaftar, Anda dapat langsung mengaktifkan <b>Trial Gratis 14 Hari</b>{' '}
-                untuk membuka seluruh studio belajar 3D, latihan soal adaptif, AI Tutor, dan
-                pelacakan progres — baik langsung lewat browser maupun dipasang ke layar HP.
+                Aplikasi belajar Jarimatika 3D hanya beroperasi sebagai <b>aplikasi mobile (APK)</b>{' '}
+                di HP—bukan aplikasi browser di website. Setelah konsultasi atau aktivasi, tim kami
+                langsung mengirimkan file <b>installer APK</b> yang disesuaikan kebutuhan Anda:{' '}
+                <b>Lisensi Personal/Keluarga</b> (APK HP) maupun paket bundling{' '}
+                <b>Dashboard Sekolah Web + Aplikasi User APK</b> untuk institusi sekolah.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
-              <Link to="/auth?mode=signup" className="onetel-btn-magenta px-5 py-3">
-                🎁 Daftar Trial 14 Hari →
-              </Link>
-              <Link to={user ? '/dashboard' : '/auth'} className="onetel-btn px-5 py-3">
-                {user ? 'Buka Aplikasi' : 'Masuk Aplikasi User'}
-              </Link>
               <button
                 type="button"
-                onClick={handleInstallApp}
-                className="rounded-full border border-white/15 bg-white/[0.05] px-5 py-3 text-xs font-semibold text-[#5eead4] transition hover:bg-white/[0.1]"
+                onClick={() =>
+                  requestPackageOrInstaller(
+                    'Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) sesuai kebutuhan kami.',
+                  )
+                }
+                className="onetel-btn-magenta inline-flex items-center gap-2 px-5 py-3"
               >
-                📲 Pasang ke Layar HP
+                <PixarMenuIcon name="apk" size={18} className="rounded-full" />
+                <span>Minta Installer APK →</span>
               </button>
+              <a
+                href="#harga"
+                onClick={() => handleNavClick('harga')}
+                className="onetel-btn inline-flex items-center gap-2 px-5 py-3"
+              >
+                <PixarMenuIcon name="school" size={18} className="rounded-full" />
+                <span>Paket Dashboard Sekolah + APK</span>
+              </a>
             </div>
           </div>
-
-          {showInstallTip && (
-            <div className="mt-4 rounded-xl border border-[#009988]/30 bg-[#009988]/10 px-4 py-3 text-xs text-neutral-200">
-              <p className="font-bold text-[#5eead4]">Panduan Cepat Pasang Aplikasi ke Layar Utama:</p>
-              <ul className="mt-1.5 space-y-1 text-[11px]">
-                <li>
-                  • <b>Android (Chrome):</b> Buka tombol menu <b>⋮</b> di pojok kanan atas → pilih{' '}
-                  <b>Tambahkan ke layar utama / Instal aplikasi</b>.
-                </li>
-                <li>
-                  • <b>iPhone / iPad (Safari):</b> Ketuk ikon <b>Bagikan (Share)</b> di bawah →
-                  pilih <b>Tambah ke Layar Utama (Add to Home Screen)</b>.
-                </li>
-              </ul>
-            </div>
-          )}
         </div>
       </section>
 
@@ -1066,35 +1120,38 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
       <section id="harga" className="mx-auto max-w-[1040px] px-4 py-12">
         <div className="flex flex-wrap items-end justify-between gap-4 pb-2">
           <div>
-            <span className="inline-block rounded-full bg-[#d54ab6]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#f3a6e1]">
-              Paket Berlangganan Transparan
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#d54ab6]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#f3a6e1]">
+              <PixarMenuIcon name="price" size={16} className="rounded-full" />
+              <span>Paket Berlangganan Transparan</span>
             </span>
             <h2 className="mt-3 text-3xl font-extrabold text-white">
-              Pilih Paket Sekolah / Yayasan atau Akun Personal
+              Pilih Paket Sekolah (Dashboard + APK) atau Personal (APK HP)
             </h2>
           </div>
           <div className="flex rounded-full bg-white/[0.05] p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setPricingTab('school')}
-              className={`rounded-full px-4 py-2 transition ${
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 transition ${
                 pricingTab === 'school'
                   ? 'bg-[#009988] text-white'
                   : 'text-[#b8b8b8] hover:text-white'
               }`}
             >
-              🏫 Paket Sekolah
+              <PixarMenuIcon name="school" size={18} className="rounded-full" />
+              <span>Paket Sekolah</span>
             </button>
             <button
               type="button"
               onClick={() => setPricingTab('personal')}
-              className={`rounded-full px-4 py-2 transition ${
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 transition ${
                 pricingTab === 'personal'
                   ? 'bg-[#d54ab6] text-white'
                   : 'text-[#b8b8b8] hover:text-white'
               }`}
             >
-              👤 Paket Personal
+              <PixarMenuIcon name="family" size={18} className="rounded-full" />
+              <span>Paket Personal</span>
             </button>
           </div>
         </div>
@@ -1125,7 +1182,8 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   <p className="mt-3 text-2xl font-black text-[#ffa500]">{priceLabel}</p>
                   {p.min_seats > 1 && (
                     <p className="mt-1 text-[11px] text-[#9e9e9e]">
-                      Kapasitas {p.min_seats}–{p.max_seats} akun siswa &amp; guru
+                      Kapasitas {p.min_seats}–{p.max_seats} akun · termasuk Dashboard Sekolah + APK
+                      User
                     </p>
                   )}
                   <ul className="mt-4 space-y-2 border-t border-white/[0.06] pt-4 text-xs text-[#d4d4d4]">
@@ -1139,12 +1197,19 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 </div>
 
                 <div className="mt-6 flex gap-2">
-                  <Link
-                    to={`/auth?mode=signup&account=${p.account_type}`}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      requestPackageOrInstaller(
+                        p.account_type === 'school'
+                          ? `Halo tim Jarimatika 3D, saya ingin memesan / uji coba paket "${p.name}" (termasuk Dashboard Sekolah + installer Aplikasi User APK).`
+                          : `Halo tim Jarimatika 3D, saya ingin meminta installer Aplikasi User (APK HP) untuk paket "${p.name}".`,
+                      )
+                    }
                     className="onetel-btn-magenta flex-1 py-2.5 text-center"
                   >
-                    {p.account_type === 'school' ? 'Daftar Paket Sekolah' : 'Daftar & Trial'}
-                  </Link>
+                    {p.account_type === 'school' ? 'Pesan Paket & APK' : 'Minta Installer APK'}
+                  </button>
                   {p.account_type === 'school' && (
                     <a
                       href="#kontak"
@@ -1193,10 +1258,17 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
           </div>
 
           <div className="onetel-card p-6 sm:p-7">
-            <h2 className="text-2xl font-extrabold text-white">Hubungi Tim Kami</h2>
-            <p className="mt-1.5 text-xs text-[#9e9e9e]">
-              Kirim pertanyaan untuk demo sekolah, faktur BOS, atau konsultasi aktivasi lisensi.
-            </p>
+            <div className="flex items-center gap-3">
+              <PixarMenuIcon name="contact" size={38} className="rounded-xl" />
+              <div>
+                <h2 className="text-2xl font-extrabold text-white">
+                  Minta Installer APK &amp; Demo
+                </h2>
+                <p className="mt-0.5 text-xs text-[#9e9e9e]">
+                  Permintaan installer Aplikasi User (APK), demo Dashboard Sekolah, atau faktur BOS.
+                </p>
+              </div>
+            </div>
             <form onSubmit={handleInquirySubmit} className="mt-5 space-y-3.5 text-xs">
               <input
                 type="text"
@@ -1211,7 +1283,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 required
                 value={inquiryEmail}
                 onChange={(e) => setInquiryEmail(e.target.value)}
-                placeholder="Email aktif"
+                placeholder="Email aktif / WhatsApp"
                 className="w-full rounded-xl bg-white/[0.06] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-white/[0.11]"
               />
               <textarea
@@ -1219,15 +1291,16 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                 required
                 value={inquiryMsg}
                 onChange={(e) => setInquiryMsg(e.target.value)}
-                placeholder="Pesan atau kebutuhan jumlah kursi"
+                placeholder="Kebutuhan paket, jenjang pendidikan, atau permintaan file installer APK"
                 className="w-full rounded-xl bg-white/[0.06] px-4 py-3.5 text-white placeholder-[#8e8e8e] outline-none transition focus:bg-white/[0.11]"
               />
               <button
                 type="submit"
                 disabled={submittingLead}
-                className="onetel-btn w-full py-3.5 disabled:opacity-60"
+                className="onetel-btn-magenta inline-flex w-full items-center justify-center gap-2 py-3.5 disabled:opacity-60"
               >
-                {submittingLead ? 'Mengirim…' : 'Kirim Pesan'}
+                <PixarMenuIcon name="apk" size={18} className="rounded-full" />
+                <span>{submittingLead ? 'Mengirim…' : 'Kirim Permintaan Installer / Demo'}</span>
               </button>
               {inquiryStatus && (
                 <p className="rounded-xl border-l-4 border-[#009988] bg-white/[0.04] p-3 text-xs text-[#5eead4]">
@@ -1239,7 +1312,7 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
         </div>
       </section>
 
-      {/* ONETEL 3-COLUMN #1c1c1c FOOTER (No Enterprise link; subtle school login in footer only) */}
+      {/* ONETEL 3-COLUMN #1c1c1c FOOTER (Zero User App links; subtle School Dashboard login only) */}
       <footer className="mt-8 border-t border-[#282828] bg-[#1c1c1c] pt-14 pb-10">
         <div className="mx-auto max-w-[1040px] px-4">
           <div className="grid gap-10 md:grid-cols-3">
@@ -1252,11 +1325,17 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               </div>
               <p className="mt-4 text-xs leading-relaxed text-[#999999]">
                 {footerContactSection?.body ||
-                  'Platform pembelajaran matematika jari 3D Kurikulum Merdeka untuk PAUD, SD, SMP, SMA, Umum, serta manajemen kelas sekolah terintegrasi.'}
+                  'Platform pembelajaran matematika jari 3D Kurikulum Merdeka: Aplikasi User (APK HP) untuk pelajar & keluarga serta paket Dashboard Sekolah + APK untuk institusi mitra.'}
               </p>
-              <div className="mt-4 space-y-1.5 text-xs text-[#b8b8b8]">
-                <p>📧 {footerContactSection?.subtitle || 'hello@jarimatika3d.id'}</p>
-                <p>🌐 Jarimatika 3D · Kurikulum Merdeka</p>
+              <div className="mt-4 space-y-2 text-xs text-[#b8b8b8]">
+                <p className="flex items-center gap-2">
+                  <PixarMenuIcon name="contact" size={18} className="rounded" />
+                  <span>{footerContactSection?.subtitle || 'hello@jarimatika3d.id'}</span>
+                </p>
+                <p className="flex items-center gap-2">
+                  <PixarMenuIcon name="program" size={18} className="rounded" />
+                  <span>Jarimatika 3D · Kurikulum Merdeka</span>
+                </p>
               </div>
             </div>
 
@@ -1279,18 +1358,16 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
                   </a>
                 </li>
                 <li>
-                  <Link to="/auth?mode=signup" className="text-[#f3a6e1] transition hover:text-white">
-                    Daftar Trial Gratis 14 Hari
-                  </Link>
+                  <a href="#kontak" className="text-[#f3a6e1] transition hover:text-white">
+                    Minta Installer Aplikasi User (APK)
+                  </a>
                 </li>
                 <li>
-                  <Link to="/auth" className="text-[#999999] transition hover:text-white">
-                    Masuk Aplikasi User
-                  </Link>
-                </li>
-                <li>
-                  <a href={`${baseUrl}school/`} className="text-[#777777] transition hover:text-[#5eead4]">
-                    Login Portal Sekolah Mitra
+                  <a
+                    href={`${baseUrl}school/`}
+                    className="text-[#777777] transition hover:text-[#5eead4]"
+                  >
+                    Login Dashboard Sekolah Mitra
                   </a>
                 </li>
               </ul>
@@ -1355,34 +1432,34 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               )}
             </div>
 
-            <div className="flex gap-1.5">
+            <div className="flex gap-2">
               <a
                 href="#top"
                 title="Kembali ke Atas"
-                className="onetel-social-tile grid h-9 w-9 place-items-center text-sm font-bold"
+                className="onetel-social-tile group grid h-9 w-9 place-items-center"
               >
-                ↑
+                <PixarMenuIcon name="home" size={22} className="rounded-full" />
               </a>
-              <Link
-                to="/auth"
-                title="Masuk Aplikasi User"
-                className="onetel-social-tile grid h-9 w-9 place-items-center text-sm"
+              <a
+                href="#kontak"
+                title="Minta Installer APK"
+                className="onetel-social-tile group grid h-9 w-9 place-items-center"
               >
-                🔐
-              </Link>
+                <PixarMenuIcon name="apk" size={22} className="rounded-full" />
+              </a>
               <a
                 href={`${baseUrl}school/`}
-                title="Login Portal Sekolah Mitra"
-                className="onetel-social-tile grid h-9 w-9 place-items-center text-sm"
+                title="Login Dashboard Sekolah Mitra"
+                className="onetel-social-tile group grid h-9 w-9 place-items-center"
               >
-                🏫
+                <PixarMenuIcon name="school" size={22} className="rounded-full" />
               </a>
             </div>
           </div>
         </div>
       </footer>
 
-      {/* FEATURE SHOWCASE LIGHTBOX MODAL (NO LEARNING ENGINE / NO /learn / NO /practice / NO /school/) */}
+      {/* FEATURE SHOWCASE LIGHTBOX MODAL */}
       {lightboxItem && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
@@ -1393,15 +1470,18 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
-              <div>
-                <span
-                  className="inline-block rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
-                  style={{ backgroundColor: lightboxItem.accent }}
-                >
-                  {lightboxItem.tag}
-                </span>
-                <h3 className="mt-2 text-xl font-bold text-white">{lightboxItem.title}</h3>
-                <p className="mt-0.5 text-xs text-[#9e9e9e]">{lightboxItem.subtitle}</p>
+              <div className="flex items-start gap-3">
+                <PixarMenuIcon name={lightboxItem.icon} size={42} className="mt-1 rounded-xl" />
+                <div>
+                  <span
+                    className="inline-block rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                    style={{ backgroundColor: lightboxItem.accent }}
+                  >
+                    {lightboxItem.tag}
+                  </span>
+                  <h3 className="mt-2 text-xl font-bold text-white">{lightboxItem.title}</h3>
+                  <p className="mt-0.5 text-xs text-[#9e9e9e]">{lightboxItem.subtitle}</p>
+                </div>
               </div>
               <button
                 type="button"
@@ -1415,18 +1495,19 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
             <div className="mt-5 rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191919] to-[#111111] p-5">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-mono font-bold text-[#ffa500]">{lightboxItem.formula}</span>
-                <span className="rounded-full bg-[#009988]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#5eead4]">
-                  Tersedia di Aplikasi
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#009988]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#5eead4]">
+                  <PixarMenuIcon name="apk" size={14} className="rounded" />
+                  <span>Aplikasi APK HP</span>
                 </span>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-[#e5e5e5]">
                 {lightboxItem.description}
               </p>
               <div className="mt-4 grid gap-2 rounded-xl bg-black/30 p-3 text-[11px] text-[#b8b8b8] sm:grid-cols-2">
-                <div>✓ Model tangan 3D real-time &amp; fallback 2D</div>
+                <div>✓ Aplikasi mobile APK khusus HP Android</div>
                 <div>✓ Audio neural Kak Nara &amp; Kak Raka</div>
                 <div>✓ Kurikulum terstruktur sesuai jenjang</div>
-                <div>✓ Simpan progres otomatis ke cloud</div>
+                <div>✓ Paket sekolah termasuk Dashboard + APK</div>
               </div>
             </div>
 
@@ -1438,25 +1519,32 @@ export function PublicWebsite({ onOpenLegalModal }: Props) {
               >
                 Tutup
               </button>
-              {lightboxItem.ctaTo.startsWith('#') ? (
+              {lightboxItem.ctaTo === '#harga' ? (
                 <a
-                  href={lightboxItem.ctaTo}
+                  href="#harga"
                   onClick={() => {
                     setLightboxItem(null);
-                    handleNavClick(lightboxItem.ctaTo.slice(1));
+                    handleNavClick('harga');
                   }}
                   className="onetel-btn-magenta px-5 py-2.5"
                 >
                   {lightboxItem.ctaLabel}
                 </a>
               ) : (
-                <Link
-                  to={lightboxItem.ctaTo}
-                  onClick={() => setLightboxItem(null)}
-                  className="onetel-btn-magenta px-5 py-2.5"
+                <button
+                  type="button"
+                  onClick={() => {
+                    const title = lightboxItem.title;
+                    setLightboxItem(null);
+                    requestPackageOrInstaller(
+                      `Halo tim Jarimatika 3D, saya tertarik dengan fitur "${title}" dan ingin meminta installer Aplikasi User (APK HP).`,
+                    );
+                  }}
+                  className="onetel-btn-magenta inline-flex items-center gap-2 px-5 py-2.5"
                 >
-                  {lightboxItem.ctaLabel}
-                </Link>
+                  <PixarMenuIcon name="apk" size={16} className="rounded-full" />
+                  <span>{lightboxItem.ctaLabel}</span>
+                </button>
               )}
             </div>
           </div>

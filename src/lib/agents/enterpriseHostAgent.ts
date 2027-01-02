@@ -192,14 +192,14 @@ export function buildEnterpriseKnowledgeCatalog(
     {
       id: 'know-arch',
       domain: 'Arsitektur & Keamanan',
-      title: 'Isolasi 4-Tier Komersial & Instalasi PWA',
+      title: 'Isolasi 4-Tier & Distribusi Installer APK HP',
       summary:
-        'Pemisahan ketat antara Website Umum (/), Aplikasi User (/auth../profile), Portal SIM Sekolah (/school/), dan Portal Enterprise (/enterprise/).',
+        'Pemisahan ketat antara Website Umum (/), Aplikasi User APK (Khusus HP), Dashboard Sekolah (/school/), dan Portal Enterprise (/enterprise/).',
       facts: [
-        'Website Umum (/) hanya menampilkan showcase program, 1 kotak demo 3D tunggal (7 × 8 = 56), harga, FAQ, & kontak.',
-        'Seluruh fitur Belajar 3D (/learn), Latihan (/practice), Progres (/profile), & Dashboard wajib login akun (tersedia Trial Gratis 14 Hari setelah daftar).',
-        'Mendukung instalasi PWA langsung ke layar utama HP Android/iOS melalui manifest.webmanifest.',
-        'Portal Sekolah (/school/) terisolasi dengan kode lisensi institusi & RLS Supabase Postgres.',
+        'Website Umum (/) hanya menampilkan showcase program, 1 kotak demo 3D tunggal (7 × 8 = 56), paket harga, FAQ, & formulir permintaan installer/konsultasi (tanpa link ke Aplikasi User).',
+        'Aplikasi User Jarimatika 3D berbentuk installer APK khusus HP Android yang dikirimkan langsung oleh tim kepada user atau klien sesuai kebutuhan.',
+        'Klien Sekolah & Yayasan menerima paket bundling lengkap: Dashboard SIM Sekolah (Web /school/) + Installer Aplikasi User (APK) untuk HP siswa & guru.',
+        'Portal Sekolah (/school/) & Enterprise (/enterprise/) terisolasi penuh dengan kode lisensi institusi & RLS Supabase Postgres.',
       ],
     },
     {
@@ -431,19 +431,19 @@ export function runEnterpriseMultiAgentHost(
 
   if (/\b(nara|raka|ai|suara|audio|tts|tutor|offline|pwa|install|apk|hp|android|ios)\b/i.test(lower)) {
     sections.push(
-      `🤖 **Multi-Agen AI & Instalasi Aplikasi (PWA/Offline Audio)**:\n` +
+      `🤖 **Multi-Agen AI & Aplikasi User (Installer APK HP)**:\n` +
         `• **Kak Nara** (Pendamping Lembut) menyapa siswa dengan namanya sebelum pelajaran dimulai; **Kak Raka** memandu lipatan ruas jari kiri & kanan langkah demi langkah;\n` +
-        `• Dilengkapi **15 klip audio studio offline**, **Cloud Neural TTS**, serta **AI Tutor Tanya Soal Bebas** (mendukung KABATAKU, pecahan, bilangan negatif, hingga kalkulus);\n` +
-        `• Aplikasi dapat langsung **diinstal ke layar utama HP Android/iOS** sebagai aplikasi mandiri tanpa toko aplikasi berbayar.`,
+        `• Dilengkapi **18 klip audio studio neural offline**, **Cloud Neural TTS**, serta **AI Tutor Tanya Soal Bebas** (KABATAKU, pecahan, bilangan negatif, hingga kalkulus);\n` +
+        `• **Aplikasi User hanya berbentuk installer APK khusus HP** (bukan di website) yang akan dikirimkan langsung oleh tim kami sesuai paket kebutuhan Anda — dan untuk klien sekolah sudah termasuk **Dashboard Sekolah + Aplikasi User APK**.`,
     );
   }
 
   if (/\b(trial|coba|uji coba|demo|login|website|beda|keamanan|isolasi|brankas)\b/i.test(lower)) {
     sections.push(
-      `🔐 **Alur Uji Coba & Keamanan 4-Tier**:\n` +
+      `🔐 **Alur Uji Coba & Paket Distribusi 4-Tier**:\n` +
         `• **Website Umum (/)**: etalase program & **1 demo tangan 3D interaktif tunggal (7 × 8 = 56)**.\n` +
-        `• **Aplikasi User (/auth → /dashboard, /learn, /practice, /profile)**: wajib daftar/login akun; setiap pengguna baru langsung dapat mengaktifkan **Trial Gratis 14 Hari**.\n` +
-        `• **Portal Sekolah (/school/)** & **Enterprise (/enterprise/)**: terpisah penuh dengan RLS database Supabase.`,
+        `• **Aplikasi User (APK Khusus HP)**: tidak dibuka di website; installer APK dikirim langsung kepada user/klien sesuai paket atau uji coba yang disepakati.\n` +
+        `• **Klien Sekolah**: memperoleh bundling **Dashboard Sekolah (/school/) + Installer Aplikasi User (APK)** dengan isolasi penuh RLS database Supabase.`,
     );
   }
 

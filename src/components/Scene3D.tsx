@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Hand3D } from './Hand3D';
 import { HandFallback2D } from './HandFallback2D';
+import { PixarMenuIcon } from './PixarMenuIcon';
 import type { FingerArray } from '../lib/jarimatika';
 
 interface SceneProps {
@@ -264,8 +265,9 @@ export function Scene3D({
               : 'top-2.5'
           }`}
         >
-          <span className="rounded-full border border-cyan-400/40 bg-slate-900/80 px-3 py-0.5 text-[10px] font-semibold text-cyan-200 backdrop-blur sm:text-[11px]">
-            👆 Klik langsung jari 3D untuk menekuk / membuka
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-slate-900/80 px-3 py-0.5 text-[10px] font-semibold text-cyan-200 backdrop-blur sm:text-[11px]">
+            <PixarMenuIcon name="demo3d" size={14} className="rounded-full" />
+            <span>Klik langsung jari 3D untuk menekuk / membuka</span>
           </span>
         </div>
       )}
