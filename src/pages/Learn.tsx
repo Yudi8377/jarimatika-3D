@@ -1093,9 +1093,8 @@ export function Learn() {
               </h1>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-300 sm:text-sm">
                 Pelajari 4 fondasi utama metode hitung jari Jarimatika dengan gerakan tangan 3D.
-                Seluruh jenjang lengkap (<b>PAUD, SD, SMP, SMA &amp; Umum</b>), Alur Kurikulum
-                Terstruktur, dan 28 Brankas AI tersedia untuk akun terdaftar &amp; sekolah
-                berlangganan.
+                Kurikulum lengkap lintas jenjang pendidikan, AI Tutor interaktif, dan laporan
+                progres tersedia di dalam akun pengguna &amp; sekolah berlangganan.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -2015,12 +2014,12 @@ export function Learn() {
 
                   <div className="rounded-2xl border border-[#d54ab6]/30 bg-[#d54ab6]/[0.07] p-4">
                     <p className="font-bold text-white">
-                      Ingin Materi Lengkap PAUD, SD, SMP, SMA &amp; Umum?
+                      Ingin Akses Kurikulum Lengkap &amp; AI Tutor?
                     </p>
                     <p className="mt-1.5 leading-relaxed text-neutral-300">
-                      Buka Perkalian 11–20, Pembagian, Pecahan, Bilangan Bulat, Aljabar,
-                      Trigonometri 5 Jari, Kalkulus 3D, Tanya Soal Bebas AI (28 Brankas), serta
-                      Alur Kurikulum Terstruktur dengan mendaftar akun atau berlangganan sekolah.
+                      Buka seluruh materi bertahap lintas jenjang pendidikan, fitur tanya soal bebas
+                      dengan AI Tutor, alur belajar terstruktur, serta sinkronisasi progres cloud
+                      dengan mendaftar akun atau berlangganan sekolah.
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Link to="/auth?mode=signup" className="onetel-btn-magenta px-4 py-2">

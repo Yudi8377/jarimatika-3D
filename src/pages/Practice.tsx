@@ -554,8 +554,8 @@ export function Practice() {
               </h1>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-neutral-300 sm:text-sm">
                 Uji pemahaman dasar berhitung jari (Angka 1–99, Tambah, Kurang, &amp; Perkalian
-                6–10). Latihan lengkap lintas jenjang (<b>PAUD–SD–SMP–SMA–Umum</b>) &amp;
-                penyimpanan progres cloud tersedia untuk pengguna berakun dan sekolah mitra.
+                6–10). Latihan lengkap lintas jenjang pendidikan serta penyimpanan progres cloud
+                tersedia untuk pengguna berakun dan sekolah mitra.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -629,7 +629,7 @@ export function Practice() {
               <span className="mr-2 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-200">
                 {opDef.fase} · {opDef.category}
               </span>
-              {level.grade}
+              {!isPublicMode && level.grade}
             </span>
             <button
               type="button"
@@ -979,12 +979,12 @@ export function Practice() {
 
                   <div className="rounded-2xl border border-[#d54ab6]/30 bg-[#d54ab6]/[0.07] p-4">
                     <p className="font-bold text-white">
-                      Buka Latihan Lengkap Semua Jenjang &amp; Rapor Nilai
+                      Buka Latihan Lengkap Lintas Jenjang &amp; Rapor Nilai
                     </p>
                     <p className="mt-1.5 leading-relaxed text-neutral-300">
-                      Masuk dengan akun gratis atau akun sekolah untuk melatih Perkalian 11–20,
-                      Pembagian, Pecahan, Bilangan Bulat, Aljabar, Trigonometri, Kalkulus, serta
-                      menyimpan riwayat akurasi secara permanen.
+                      Masuk dengan akun belajar atau akun sekolah untuk membuka seluruh latihan
+                      berjenjang, pendamping AI adaptif, serta menyimpan riwayat akurasi ke cloud
+                      secara permanen.
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Link to="/auth?mode=signup" className="onetel-btn-magenta px-4 py-2">
