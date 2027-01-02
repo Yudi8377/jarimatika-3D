@@ -5,6 +5,7 @@ node_modules
 
 # build
 dist
+dist-school
 dist-enterprise
 dist-ssr
 _site
