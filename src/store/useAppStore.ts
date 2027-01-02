@@ -39,6 +39,7 @@ interface AppState {
   cloudConfig: CloudAIConfig;
   dynamicModules: DynamicCurriculumModule[];
   knowledgeBase: KnowledgeEntry[];
+  adminKnowledgeBase: KnowledgeEntry[];
   previewRole: UserRole;
   cmsMenus: CMSMenu[];
   cmsFeatures: CMSFeatureFlag[];
@@ -75,7 +76,8 @@ interface AppState {
 }
 
 const initialModules = loadLocalModules();
-const initialKB = mergeKnowledgeEntries(loadLocalCustomKnowledge(), initialModules);
+const initialKB = mergeKnowledgeEntries(loadLocalCustomKnowledge(), initialModules, false);
+const initialAdminKB = mergeKnowledgeEntries(loadLocalCustomKnowledge(), initialModules, true);
 
 export const useAppStore = create<AppState>((set, get) => ({
   levelId: 'sd',
@@ -91,6 +93,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   dynamicModules: initialModules,
   knowledgeBase: initialKB.length > 0 ? initialKB : BASE_JARIMATIKA_KNOWLEDGE,
+  adminKnowledgeBase: initialAdminKB,
   previewRole: 'student',
   cmsMenus: DEFAULT_CMS_MENUS,
   cmsFeatures: DEFAULT_CMS_FEATURES,
@@ -108,36 +111,63 @@ export const useAppStore = create<AppState>((set, get) => ({
   setReleases: (releases) => set({ releases }),
   syncDynamicModules: async () => {
     const mods = await fetchCurriculumModules();
-    const kb = await fetchKnowledgeEntries(false, mods);
-    set({ dynamicModules: mods, knowledgeBase: kb });
+    const [publicKb, adminKb] = await Promise.all([
+      fetchKnowledgeEntries(false, mods),
+      fetchKnowledgeEntries(true, mods),
+    ]);
+    set({ dynamicModules: mods, knowledgeBase: publicKb, adminKnowledgeBase: adminKb });
   },
   syncKnowledgeBase: async (includeInactive = false) => {
     const mods = get().dynamicModules;
-    const kb = await fetchKnowledgeEntries(includeInactive, mods);
-    set({ knowledgeBase: kb });
+    if (includeInactive) {
+      const [publicKb, adminKb] = await Promise.all([
+        fetchKnowledgeEntries(false, mods),
+        fetchKnowledgeEntries(true, mods),
+      ]);
+      set({ knowledgeBase: publicKb, adminKnowledgeBase: adminKb });
+    } else {
+      const kb = await fetchKnowledgeEntries(false, mods);
+      set({ knowledgeBase: kb });
+    }
   },
   saveKnowledgeEntry: async (entry, userId) => {
     const res = await upsertKnowledgeEntry(entry, userId);
-    const kb = await fetchKnowledgeEntries(true, get().dynamicModules);
-    set({ knowledgeBase: kb });
+    const mods = get().dynamicModules;
+    const [publicKb, adminKb] = await Promise.all([
+      fetchKnowledgeEntries(false, mods),
+      fetchKnowledgeEntries(true, mods),
+    ]);
+    set({ knowledgeBase: publicKb, adminKnowledgeBase: adminKb });
     return { ok: res.ok, error: res.error };
   },
   toggleKnowledgeActive: async (slug, isActive) => {
     const res = await toggleKnowledgeEntryActive(slug, isActive);
-    const kb = await fetchKnowledgeEntries(true, get().dynamicModules);
-    set({ knowledgeBase: kb });
+    const mods = get().dynamicModules;
+    const [publicKb, adminKb] = await Promise.all([
+      fetchKnowledgeEntries(false, mods),
+      fetchKnowledgeEntries(true, mods),
+    ]);
+    set({ knowledgeBase: publicKb, adminKnowledgeBase: adminKb });
     return res;
   },
   releaseKnowledgeEntry: async (slug, releaseStatus, isActive, promotedModuleSlug) => {
     const res = await setKnowledgeReleaseStatus(slug, releaseStatus, isActive, promotedModuleSlug);
-    const kb = await fetchKnowledgeEntries(true, get().dynamicModules);
-    set({ knowledgeBase: kb });
+    const mods = get().dynamicModules;
+    const [publicKb, adminKb] = await Promise.all([
+      fetchKnowledgeEntries(false, mods),
+      fetchKnowledgeEntries(true, mods),
+    ]);
+    set({ knowledgeBase: publicKb, adminKnowledgeBase: adminKb });
     return res;
   },
   removeKnowledgeEntry: async (slug) => {
     const res = await deleteKnowledgeEntry(slug);
-    const kb = await fetchKnowledgeEntries(true, get().dynamicModules);
-    set({ knowledgeBase: kb });
+    const mods = get().dynamicModules;
+    const [publicKb, adminKb] = await Promise.all([
+      fetchKnowledgeEntries(false, mods),
+      fetchKnowledgeEntries(true, mods),
+    ]);
+    set({ knowledgeBase: publicKb, adminKnowledgeBase: adminKb });
     return res;
   },
   syncCmsConfig: async () => {
@@ -146,7 +176,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   addDynamicModule: async (mod, userId) => {
     const next = await installCurriculumModule(mod, userId);
-    const kb = await fetchKnowledgeEntries(false, next);
-    set({ dynamicModules: next, knowledgeBase: kb });
+    const [publicKb, adminKb] = await Promise.all([
+      fetchKnowledgeEntries(false, next),
+      fetchKnowledgeEntries(true, next),
+    ]);
+    set({ dynamicModules: next, knowledgeBase: publicKb, adminKnowledgeBase: adminKb });
   },
 }));

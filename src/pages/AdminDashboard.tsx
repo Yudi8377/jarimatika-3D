@@ -32,7 +32,7 @@ import { AdminLicenses } from '../components/admin/AdminLicenses';
 import { AdminHRD } from '../components/admin/AdminHRD';
 import { AdminCMS } from '../components/admin/AdminCMS';
 import { AdminCurriculumOps } from '../components/admin/AdminCurriculumOps';
-import { AdminKnowledgeBase } from '../components/admin/AdminKnowledgeBase';
+import { AdminKnowledgeBase, type KnowledgeFilterTab } from '../components/admin/AdminKnowledgeBase';
 import type { DynamicCurriculumModule } from '../lib/agents/curriculumUpdaterAgent';
 import type { KnowledgeEntry } from '../lib/agents/knowledgeBase';
 import type { DynamicTemplateKind } from '../lib/jarimatika';
@@ -48,18 +48,19 @@ const NAV_ITEMS: Array<{ id: AdminTabId; icon: string; label: string }> = [
   { id: 'hrd', icon: '👥', label: 'HRD & Payroll' },
   { id: 'cms', icon: '🧩', label: 'CMS & Update OTA' },
   { id: 'operations', icon: '🧮', label: 'Operasi & Kurikulum' },
-  { id: 'knowledge', icon: '🧠', label: 'Pengetahuan AI (KB)' },
+  { id: 'knowledge', icon: '💎', label: 'Brankas & AI (KB)' },
 ];
 
 export function AdminDashboard() {
   const { user } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [tab, setTab] = useState<AdminTabId>('overview');
+  const [knowledgeFilter, setKnowledgeFilter] = useState<KnowledgeFilterTab>('vault_treasure');
   const [snapshot, setSnapshot] = useState<EnterpriseSnapshot>(() => loadSandboxSnapshot());
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const dynamicModules = useAppStore((s) => s.dynamicModules);
-  const knowledgeBase = useAppStore((s) => s.knowledgeBase);
+  const knowledgeBase = useAppStore((s) => s.adminKnowledgeBase);
   const syncDynamicModules = useAppStore((s) => s.syncDynamicModules);
   const syncKnowledgeBase = useAppStore((s) => s.syncKnowledgeBase);
   const saveKnowledgeEntry = useAppStore((s) => s.saveKnowledgeEntry);
@@ -72,8 +73,12 @@ export function AdminDashboard() {
   const setReleases = useAppStore((s) => s.setReleases);
 
   useEffect(() => {
-    syncDynamicModules().then(() => syncKnowledgeBase(true));
-  }, [syncDynamicModules, syncKnowledgeBase]);
+    void syncDynamicModules();
+  }, [syncDynamicModules]);
+
+  useEffect(() => {
+    void syncKnowledgeBase(true);
+  }, [user?.id, syncKnowledgeBase]);
 
   useEffect(() => {
     let active = true;
@@ -601,21 +606,40 @@ export function AdminDashboard() {
         {/* Sidebar */}
         <aside className="glass h-fit rounded-2xl p-3">
           <nav className="flex gap-1.5 overflow-x-auto lg:flex-col">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold whitespace-nowrap transition ${
-                  tab === item.id
-                    ? 'bg-cyan-500 text-slate-950 shadow-soft'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <span className="text-base">{item.icon}</span>
-                <span>{item.label}</span>
-              </button>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const vaultBadge =
+                item.id === 'knowledge'
+                  ? knowledgeBase.filter((k) => k.release_status === 'vault_treasure').length
+                  : 0;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold whitespace-nowrap transition ${
+                    tab === item.id
+                      ? 'bg-cyan-500 text-slate-950 shadow-soft'
+                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-base">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </span>
+                  {vaultBadge > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        tab === item.id
+                          ? 'bg-slate-950/20 text-slate-950'
+                          : 'bg-amber-400/20 text-amber-200'
+                      }`}
+                    >
+                      {vaultBadge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
         </aside>
 
@@ -627,6 +651,10 @@ export function AdminDashboard() {
               dynamicModules={dynamicModules}
               knowledgeBase={knowledgeBase}
               onNavigate={setTab}
+              onOpenKnowledge={(filter) => {
+                setKnowledgeFilter(filter);
+                setTab('knowledge');
+              }}
             />
           )}
           {tab === 'users' && (
@@ -702,6 +730,8 @@ export function AdminDashboard() {
           {tab === 'knowledge' && (
             <AdminKnowledgeBase
               entries={knowledgeBase}
+              initialFilter={knowledgeFilter}
+              onRefresh={() => syncKnowledgeBase(true)}
               isLivePostgres={isLivePostgres}
               onSave={async (entry) => {
                 const res = await saveKnowledgeEntry(entry, user?.id);

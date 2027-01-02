@@ -22,9 +22,16 @@ interface Props {
   dynamicModules: DynamicCurriculumModule[];
   knowledgeBase?: KnowledgeEntry[];
   onNavigate: (tab: AdminTabId) => void;
+  onOpenKnowledge?: (filter: 'all' | 'vault_treasure' | 'autonomous_ai' | 'requested') => void;
 }
 
-export function AdminOverview({ snapshot, dynamicModules, knowledgeBase = [], onNavigate }: Props) {
+export function AdminOverview({
+  snapshot,
+  dynamicModules,
+  knowledgeBase = [],
+  onNavigate,
+  onOpenKnowledge,
+}: Props) {
   const totalRevenue = snapshot.accounting
     .filter((t) => t.tx_type === 'Revenue')
     .reduce((acc, t) => acc + t.amount_idr, 0);
@@ -44,6 +51,7 @@ export function AdminOverview({ snapshot, dynamicModules, knowledgeBase = [], on
   const builtInOpsCount = LEVELS.reduce((s, l) => s + l.operations.length, 0);
   const kbPublished = knowledgeBase.filter((k) => k.is_active && (k.release_status ?? 'published') === 'published').length;
   const kbVault = knowledgeBase.filter((k) => k.release_status === 'vault_treasure').length;
+  const kbAuto = knowledgeBase.filter((k) => k.source === 'autonomous_ai').length;
   const kbRequests = knowledgeBase.filter((k) => Boolean(k.module_requested)).length;
 
   return (
@@ -82,6 +90,72 @@ export function AdminOverview({ snapshot, dynamicModules, knowledgeBase = [], on
           accent="violet"
           onClick={() => onNavigate('licenses')}
         />
+      </div>
+
+      {/* AI Treasure Vault & Curriculum Command Spotlight */}
+      <div className="glass rounded-2xl border border-amber-400/30 bg-gradient-to-r from-amber-500/10 via-slate-900/75 to-violet-500/10 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
+                💎 AI Treasure Vault &amp; R&amp;D Kurikulum
+              </span>
+              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                {kbPublished} Materi Publik
+              </span>
+              <span className="rounded-full bg-amber-500/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-100">
+                {kbVault} Skenario Brankas Privat
+              </span>
+              {kbAuto > 0 && (
+                <span className="rounded-full bg-violet-500/25 px-2.5 py-0.5 text-[11px] font-bold text-violet-200">
+                  🤖 {kbAuto} Tangkapan Otonom AI
+                </span>
+              )}
+              {kbRequests > 0 && (
+                <span className="rounded-full bg-rose-500/25 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
+                  📩 {kbRequests} Permintaan Modul Baru
+                </span>
+              )}
+            </div>
+            <h3 className="mt-2 text-base font-extrabold text-white">
+              Brankas Pakar AI (28 Skenario), Parser KABATAKU &amp; Promosi Modul 3D
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-300">
+              Brankas menyimpan 28 metode lanjutan (Jarimatika 21–100, Chisanbop, Trachtenberg, Nikhilam, Jari Biner 0–1.023, Akar Kubik ∛, &amp; KABATAKU bertingkat seperti{' '}
+              <code className="rounded bg-black/30 px-1 text-amber-200">-74 + 23 × 4/5 = -55,6</code>) secara privat untuk Kak Nara &amp; Kak Raka, menangkap pertanyaan luar-modul dari siswa, dan mempromosikannya 1-klik ke 4 template visual 3D baru.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                onOpenKnowledge ? onOpenKnowledge('vault_treasure') : onNavigate('knowledge')
+              }
+              className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-amber-300"
+            >
+              💎 Buka Brankas Pakar ({kbVault})
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenKnowledge
+                  ? onOpenKnowledge(kbRequests > 0 ? 'requested' : 'autonomous_ai')
+                  : onNavigate('knowledge')
+              }
+              className="rounded-xl border border-violet-400/40 bg-violet-500/20 px-3.5 py-2 text-xs font-bold text-violet-100 transition hover:bg-violet-500/30"
+            >
+              🤖 Tangkapan &amp; Antrean ({kbAuto + kbRequests})
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('operations')}
+              className="rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-100 transition hover:bg-cyan-500/25"
+            >
+              🧮 Pratinjau 3D &amp; Kurikulum
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* System Status & Quick Module Shortcuts */}

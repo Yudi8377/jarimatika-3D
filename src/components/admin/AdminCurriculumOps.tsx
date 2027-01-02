@@ -180,15 +180,27 @@ export function AdminCurriculumOps({ dynamicModules, onAddModule }: Props) {
                     <div className="mt-2.5 flex items-center justify-between">
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          const sampleArgs: Record<DynamicTemplateKind, { a: number; b: number }> = {
+                            mixed_expression: { a: 74, b: 23 },
+                            jarimatika_advanced: { a: 23, b: 24 },
+                            binary_finger: { a: 42, b: 0 },
+                            divisibility_mental: { a: 56, b: 3 },
+                            radian_deg: { a: 3, b: 4 },
+                            limit_poly: { a: 3, b: 2 },
+                            factorial_perm: { a: 4, b: 1 },
+                            arith_seq: { a: 3, b: 4 },
+                            percent_discount: { a: 40, b: 50 },
+                          };
+                          const args = sampleArgs[p.templateKind] ?? { a: 3, b: 4 };
                           setPreviewSample({
                             opId: p.slug,
                             templateKind: p.templateKind,
-                            a: 3,
-                            b: 4,
+                            a: args.a,
+                            b: args.b,
                             title: p.label,
-                          })
-                        }
+                          });
+                        }}
                         className="text-[11px] text-cyan-300 hover:underline"
                       >
                         👁 Pratinjau 3D

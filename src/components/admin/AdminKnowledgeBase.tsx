@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LEVELS } from '../../lib/levels';
 import { solve, type DynamicTemplateKind } from '../../lib/jarimatika';
 import { askMultiAgentCompanion } from '../../lib/agents/companionAgent';
@@ -10,8 +10,18 @@ import type {
 } from '../../lib/agents/knowledgeBase';
 import type { AgentContext, CompanionMessage } from '../../lib/agents/types';
 
+export type KnowledgeFilterTab =
+  | 'all'
+  | 'vault_treasure'
+  | 'autonomous_ai'
+  | 'requested'
+  | 'admin_update'
+  | 'base';
+
 interface Props {
   entries: KnowledgeEntry[];
+  initialFilter?: KnowledgeFilterTab;
+  onRefresh?: () => Promise<void>;
   onSave: (
     entry: Omit<KnowledgeEntry, 'id' | 'updated_at'>,
   ) => Promise<{ ok: boolean; error?: string }>;
@@ -38,14 +48,6 @@ const OPERATION_OPTIONS: Array<{ id: string; label: string }> = [
   ).map(([id, label]) => ({ id, label })),
 ];
 
-type FilterTab =
-  | 'all'
-  | 'vault_treasure'
-  | 'autonomous_ai'
-  | 'requested'
-  | 'admin_update'
-  | 'base';
-
 function slugify(input: string): string {
   return (
     input
@@ -58,6 +60,8 @@ function slugify(input: string): string {
 
 export function AdminKnowledgeBase({
   entries,
+  initialFilter = 'vault_treasure',
+  onRefresh,
   onSave,
   onToggleActive,
   onReleaseEntry,
@@ -65,7 +69,12 @@ export function AdminKnowledgeBase({
   onDelete,
   isLivePostgres,
 }: Props) {
-  const [filterTab, setFilterTab] = useState<FilterTab>('all');
+  const [filterTab, setFilterTab] = useState<KnowledgeFilterTab>(initialFilter);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    setFilterTab(initialFilter);
+  }, [initialFilter]);
   const [search, setSearch] = useState('');
   const [promotingSlug, setPromotingSlug] = useState<string | null>(null);
 
@@ -318,7 +327,21 @@ export function AdminKnowledgeBase({
       pace: 'calm',
     });
     setTestReply(message);
+    if (onRefresh) {
+      await onRefresh();
+    }
     setTesting(false);
+  }
+
+  async function handleRefreshCloud() {
+    if (!onRefresh || refreshing) return;
+    setRefreshing(true);
+    try {
+      await onRefresh();
+      setFeedback({ ok: true, msg: 'Daftar Brankas Pakar & Tangkapan Otonom AI disegarkan.' });
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function triggerPromote(item: KnowledgeEntry) {
@@ -338,34 +361,58 @@ export function AdminKnowledgeBase({
     <div className="space-y-6">
       {/* Header Stats */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="glass rounded-2xl p-4">
+        <button
+          type="button"
+          onClick={() => setFilterTab('base')}
+          className={`glass rounded-2xl p-4 text-left transition hover:border-emerald-400/50 ${
+            filterTab === 'base' ? 'border border-emerald-400/60' : ''
+          }`}
+        >
           <p className="text-xs text-slate-400">🌐 Modul Publik Aktif</p>
           <p className="mt-1 text-2xl font-extrabold text-emerald-300">{stats.publishedCount} Materi</p>
           <p className="mt-0.5 text-[11px] text-slate-400">
             Dasar ({stats.baseCount}) + Update Admin ({stats.customCount})
           </p>
-        </div>
-        <div className="glass rounded-2xl border border-amber-400/25 p-4">
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilterTab('vault_treasure')}
+          className={`glass rounded-2xl border p-4 text-left transition hover:border-amber-400/60 ${
+            filterTab === 'vault_treasure' ? 'border-amber-400/70 bg-amber-500/10' : 'border-amber-400/25'
+          }`}
+        >
           <p className="text-xs text-slate-400">💎 Brankas Pakar AI (Privat)</p>
           <p className="mt-1 text-2xl font-extrabold text-amber-300">{stats.vaultCount} Skenario</p>
           <p className="mt-0.5 text-[11px] text-slate-400">
             Tersembunyi dari katalog publik; dipakai saat siswa tanya di luar modul
           </p>
-        </div>
-        <div className="glass rounded-2xl border border-violet-400/25 p-4">
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilterTab('autonomous_ai')}
+          className={`glass rounded-2xl border p-4 text-left transition hover:border-violet-400/60 ${
+            filterTab === 'autonomous_ai' ? 'border-violet-400/70 bg-violet-500/10' : 'border-violet-400/25'
+          }`}
+        >
           <p className="text-xs text-slate-400">🤖 Tangkapan Otonom AI</p>
           <p className="mt-1 text-2xl font-extrabold text-violet-300">{stats.autoCount} Temuan</p>
           <p className="mt-0.5 text-[11px] text-slate-400">
             Rumus &amp; soal baru yang ditangkap otomatis dari obrolan siswa
           </p>
-        </div>
-        <div className="glass rounded-2xl border border-rose-400/25 p-4">
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilterTab('requested')}
+          className={`glass rounded-2xl border p-4 text-left transition hover:border-rose-400/60 ${
+            filterTab === 'requested' ? 'border-rose-400/70 bg-rose-500/10' : 'border-rose-400/25'
+          }`}
+        >
           <p className="text-xs text-slate-400">📩 Permintaan Modul User</p>
           <p className="mt-1 text-2xl font-extrabold text-rose-300">{stats.requestedCount} Antrean</p>
           <p className="mt-0.5 text-[11px] text-slate-400">
             Siap dipromosikan 1-klik jadi Modul 3D Belajar &amp; Latihan
           </p>
-        </div>
+        </button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[420px_1fr]">
@@ -687,12 +734,24 @@ export function AdminKnowledgeBase({
                   </button>
                 ))}
               </div>
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari judul, rumus, soal…"
-                className="w-full rounded-xl border border-slate-600 bg-slate-900/70 px-3 py-1.5 text-xs text-white outline-none focus:border-cyan-400 sm:w-52"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari judul, rumus, soal…"
+                  className="w-full rounded-xl border border-slate-600 bg-slate-900/70 px-3 py-1.5 text-xs text-white outline-none focus:border-cyan-400 sm:w-48"
+                />
+                {onRefresh && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRefreshCloud()}
+                    disabled={refreshing}
+                    className="rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-100 hover:bg-cyan-500/25 disabled:opacity-50"
+                  >
+                    {refreshing ? 'Memuat…' : '🔄 Segarkan'}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="thin-scroll max-h-[650px] space-y-2.5 overflow-y-auto pr-1">
